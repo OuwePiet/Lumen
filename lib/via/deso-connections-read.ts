@@ -1,4 +1,4 @@
-import { fetchDeSo } from "../../app/deso-api"
+import { getFollowersForUser } from "deso-protocol"
 import { readPublicProfile } from "./deso-profile-read"
 
 export type ViaConnection = {
@@ -49,21 +49,13 @@ export async function readConnections(
   const profile = await readPublicProfile(usernameOrPublicKey)
   if (!profile?.publicKey) return { entries: [] as ViaConnection[], total: 0 }
 
-  const response = await fetchDeSo("get-follows-stateless", {
-    method: "POST",
-    headers: { "content-type": "application/json", accept: "application/json" },
-    body: JSON.stringify({
+  const data = await getFollowersForUser({
       PublicKeyBase58Check: profile.publicKey,
       Username: "",
       GetEntriesFollowingUsername: mode === "followers",
       LastPublicKeyBase58Check: "",
       NumToFetch: Math.max(1, Math.min(100, limit)),
-    }),
-  })
-
-  if (!response.ok) return { entries: [] as ViaConnection[], total: 0 }
-
-  const data = (await response.json()) as DeSoFollowsResponse
+    }, { nodeURI: "https://node.deso.org" })
   const rawMap = data.PublicKeyToProfileEntry
   const entries = rawMap && typeof rawMap === "object" && !Array.isArray(rawMap)
     ? Object.entries(rawMap as Record<string, DeSoProfileEntry | null>)

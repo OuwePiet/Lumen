@@ -1,7 +1,6 @@
-import {sendDMMessage,identity} from "deso-protocol"
+import {sendDMMessage,identity,checkPartyAccessGroups} from "deso-protocol"
 import {replyExtraData} from "./via-rich-metadata"
 import {viaModernIdentity} from "../deso-identity-modern"
-import { fetchDeSo } from "../deso-api"
 
 type AccessGroup = {
   OwnerPublicKeyBase58Check?: string
@@ -22,19 +21,7 @@ type PartyAccessGroupsResponse = {
 
 export async function getViaDefaultDMGroups(senderPublicKey: string, recipientPublicKey: string) {
   if (!senderPublicKey || !recipientPublicKey) throw new Error("Incomplete DeSo DM parties.")
-  const response = await fetchDeSo("check-party-access-groups", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      SenderPublicKeyBase58Check: senderPublicKey,
-      SenderAccessGroupKeyName: "default-key",
-      RecipientPublicKeyBase58Check: recipientPublicKey,
-      RecipientAccessGroupKeyName: "default-key",
-    }),
-    cache: "no-store",
-  })
-  if (!response.ok) throw new Error("DeSo could not resolve DM access groups.")
-  const data = await response.json() as PartyAccessGroupsResponse
+  const data = await checkPartyAccessGroups({ SenderPublicKeyBase58Check: senderPublicKey, SenderAccessGroupKeyName: "default-key", RecipientPublicKeyBase58Check: recipientPublicKey, RecipientAccessGroupKeyName: "default-key" })
   if (!data.SenderAccessGroupPublicKeyBase58Check || !data.SenderAccessGroupKeyName || !data.RecipientAccessGroupPublicKeyBase58Check || !data.RecipientAccessGroupKeyName) {
     throw new Error("DeSo did not return complete DM access groups.")
   }

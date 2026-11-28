@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { fetchDeSo } from "../../../deso-api"
+import { getExchangeRates } from "deso-protocol"
 
 export const dynamic = "force-dynamic"
 
@@ -32,13 +32,7 @@ function positiveNumber(value: unknown) {
 
 async function readDeSoNodeUsdReference() {
   try {
-    const response = await fetchDeSo("get-exchange-rate", {
-      method: "GET",
-      headers: { accept: "application/json" },
-      cache: "no-store",
-    })
-    if (!response.ok) return null
-    const payload = (await response.json()) as DeSoExchangeRatePayload
+    const payload = await getExchangeRates({ nodeURI: "https://node.deso.org" })
     const satoshisPerDeSo = positiveNumber(payload.SatoshisPerDeSoExchangeRate)
     const usdCentsPerBitcoin = positiveNumber(payload.USDCentsPerBitcoinExchangeRate)
     if (satoshisPerDeSo === null || usdCentsPerBitcoin === null) return null

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { fetchDeSo } from "../../../../deso-api"
+import { getPostAssociations } from "deso-protocol"
 
 const POLL_ASSOCIATION_TYPE = "POLL_RESPONSE"
 const MAX_RESULTS = 100
@@ -47,11 +47,7 @@ export async function GET(request: Request) {
     const seen = new Set<string>();
     let cursor = "";
     while (true) {
-    const response = await fetchDeSo("post-associations/query", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      cache: "no-store",
-      body: JSON.stringify({
+    const data = await getPostAssociations({
         PostHashHex: postHash,
         TransactorPublicKeyBase58Check: voter || "",
         AssociationType: POLL_ASSOCIATION_TYPE,
@@ -62,11 +58,7 @@ export async function GET(request: Request) {
         IncludePostEntry: false,
         IncludePostAuthorProfile: false,
         IncludeAppProfile: false,
-      }),
-    })
-
-    if (!response.ok) throw new Error("DESO_POLL_READ_FAILED")
-    const data = await response.json() as QueryResponse
+      }, { nodeURI: "https://node.deso.org" })
     if (!Array.isArray(data.Associations)) throw new Error("INVALID_DESO_POLL_RESPONSE");
     const page = data.Associations;
     raw.push(...page);

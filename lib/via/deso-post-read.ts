@@ -1,4 +1,4 @@
-import { fetchDeSo } from "../../app/deso-api"
+import { getPostsForUser, getSinglePost } from "deso-protocol"
 
 export type ViaPublicPost = {
   postHash: string
@@ -119,21 +119,13 @@ export async function readPublicPosts(
   const numToFetch = Math.max(1, Math.min(50, Math.trunc(limit) || 20))
   const isPublicKey = identity.startsWith("BC1")
 
-  const response = await fetchDeSo("get-posts-for-public-key", {
-    method: "POST",
-    headers: { "content-type": "application/json", accept: "application/json" },
-    body: JSON.stringify({
+  const data = await getPostsForUser({
       PublicKeyBase58Check: isPublicKey ? identity : "",
       Username: isPublicKey ? "" : identity,
       ReaderPublicKeyBase58Check: "",
       NumToFetch: numToFetch,
       MediaRequired: mediaRequired,
-    }),
-  })
-
-  if (!response.ok) return []
-
-  const data = (await response.json()) as DeSoPostsResponse
+    }, { nodeURI: "https://node.deso.org" }) as DeSoPostsResponse
   const rawPosts = Array.isArray(data.Posts)
     ? data.Posts
     : Array.isArray(data.PostsFound)
@@ -154,22 +146,14 @@ export async function readPublicPostByHash(postHash: string, readerPublicKey = "
   const hash = postHash.trim().toLowerCase()
   if (!/^[0-9a-f]{64}$/.test(hash)) return null
 
-  const response = await fetchDeSo("get-single-post", {
-    method: "POST",
-    headers: { "content-type": "application/json", accept: "application/json" },
-    body: JSON.stringify({
+  const data = await getSinglePost({
       PostHashHex: hash,
       FetchParents: false,
       CommentOffset: 0,
       CommentLimit: 0,
       ReaderPublicKeyBase58Check: readerPublicKey.trim(),
       AddGlobalFeedBool: false,
-    }),
-  })
-
-  if (!response.ok) return null
-
-  const data = (await response.json()) as DeSoSinglePostResponse
+    }, { nodeURI: "https://node.deso.org" }) as DeSoSinglePostResponse
   const value = data.PostFound
   if (!value || typeof value !== "object") return null
   const post = value as DeSoPost
@@ -183,10 +167,7 @@ export async function readPublicPostByHash(postHash: string, readerPublicKey = "
 export async function readPublicPostComments(postHash: string, offset = 0, limit = 20, readerPublicKey = ""): Promise<ViaPublicPost[] | null> {
   const hash = postHash.trim().toLowerCase()
   if (!/^[0-9a-f]{64}$/.test(hash)) return null
-  const response = await fetchDeSo("get-single-post", {
-    method: "POST",
-    headers: { "content-type": "application/json", accept: "application/json" },
-    body: JSON.stringify({
+  const data = await getSinglePost({
       PostHashHex: hash,
       FetchParents: false,
       CommentOffset: Math.max(0, Math.trunc(offset)),
@@ -195,10 +176,7 @@ export async function readPublicPostComments(postHash: string, offset = 0, limit
       ThreadLeafLimit: 10,
       ReaderPublicKeyBase58Check: readerPublicKey.trim(),
       AddGlobalFeedBool: false,
-    }),
-  })
-  if (!response.ok) return null
-  const data = (await response.json()) as DeSoSinglePostResponse
+    }, { nodeURI: "https://node.deso.org" }) as DeSoSinglePostResponse
   const parent = data.PostFound as DeSoPost | undefined
   if (!parent || parent.IsHidden === true || text(parent.PostHashHex).toLowerCase() !== hash) return null
   // DeSo may encode a nil Go comments slice as JSON null for posts without replies.
