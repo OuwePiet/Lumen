@@ -9,14 +9,11 @@ import SponsorPlatform from "../sponsor-platform"
 
 
 
-// DeSo backend MaxRequestBodySizeBytes (decimal MB).
-const MAX_IMAGE_BYTES = 10_000_000
 
 
 const SOCIAL_DRAFT_STORAGE_KEY = "via:social:draft:v1"
 const SOCIAL_REPLY_DRAFT_PREFIX = "via:social:reply-draft:v1:"
 const COMPOSER_EMOJI = ["😀", "😄", "😂", "😍", "😎", "🤔", "👏", "👍", "❤️", "🔥", "🎉", "🚀", "🌍", "🎨", "🎵", "✨"] as const
-const ALLOWED_IMAGE_TYPES = new Set(["image/gif", "image/jpeg", "image/png", "image/webp"])
 const POST_REQUEST_TIMEOUT_MS = 20_000
 const DESO_NODE = "https://node.deso.org"
 
@@ -189,16 +186,6 @@ export default function PostComposer({ parentStakeID = "", compact = false, onDo
   async function uploadImage(file: File | null) {
     if (!session || !file || uploadingImageRef.current || publishingRef.current) return
 
-    if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
-      setImageUploadStatus("error")
-      setImageUploadMessage("Choose a GIF, JPEG, PNG or WebP image.")
-      return
-    }
-    if (file.size <= 0 || file.size > MAX_IMAGE_BYTES) {
-      setImageUploadStatus("error")
-      setImageUploadMessage("DeSo accepts images up to 10 MB.")
-      return
-    }
 
     const previewUrl = URL.createObjectURL(file)
     uploadingImageRef.current = true
