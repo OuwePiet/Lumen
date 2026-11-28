@@ -1,8 +1,6 @@
 "use client"
 
-import Link from "next/link"
 import { useEffect, useState } from "react"
-import { useViaIdentitySession } from "../use-via-identity-session"
 import { fetchViaRates, type ViaRates } from "../via-live-rates"
 import {
   readViaLocalSettings,
@@ -19,8 +17,6 @@ const flags: Record<ViaLanguage | "Hindi", string> = {
 export default function NfViaTopbar() {
   const [language, setLanguage] = useState<ViaLanguage>("English")
   const [rates, setRates] = useState<ViaRates | null>(null)
-  const session = useViaIdentitySession()
-  const hasDeSo = Boolean(session)
 
   useEffect(() => {
     const sync = () => {
@@ -36,16 +32,12 @@ export default function NfViaTopbar() {
   const eur = rates?.rates?.EUR
 
   return (
-    <div className="nf-via-topbar" aria-label="NF.VIA controls">
-      <Link href="/" className="nf-via-topbar-item nf-via-home">Home</Link>
+    <div className="nf-via-topbar" aria-label="VIAnft controls">
       <div className="nf-via-topbar-item nf-via-rate" aria-label="DeSo price">
         <strong>DESO</strong>
         <span>{typeof usd === "number" ? `$${usd.toLocaleString(undefined, { maximumFractionDigits: 3 })}` : "—"}</span>
         <span className="nf-via-eur">{typeof eur === "number" ? `€${eur.toLocaleString(undefined, { maximumFractionDigits: 3 })}` : ""}</span>
       </div>
-      <Link href="/wallet" className="nf-via-topbar-item nf-via-my-deso">
-        My DESO{hasDeSo ? "" : " · Login"}
-      </Link>
       <label className="nf-via-language">
         <span aria-hidden="true">{flags[language] ?? "🌐"}</span>
         <select
