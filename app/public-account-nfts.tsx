@@ -13,7 +13,7 @@ import XShareButton from "./x-share-button"
 import { isViaSensitiveContent } from "../lib/via/sensitive-content"
 
 const PAGE_SIZE = 25
-const CACHE_VERSION = 3
+const CACHE_VERSION = 4
 const QUERY_LIMIT = 120
 const VIDEO_EXTENSIONS = [".mp4", ".webm", ".mov", ".m4v"]
 const AUDIO_EXTENSIONS = [".mp3", ".wav", ".m4a", ".aac", ".flac", ".oga"]
@@ -357,7 +357,7 @@ export default function PublicAccountNFTs({
     setQuery((params.get("query") ?? "").slice(0, QUERY_LIMIT))
     const requestedShown = Number(params.get("shown"))
     if (Number.isSafeInteger(requestedShown) && requestedShown >= PAGE_SIZE) {
-      setVisibleCount(Math.min(requestedShown, 1000))
+      setVisibleCount(requestedShown)
     }
 
     const requestedSort = params.get("sort")
@@ -621,7 +621,7 @@ export default function PublicAccountNFTs({
     <section aria-label={`Public NFTs created or owned by @${username}`}>
       {nfts.length > 0 && !error ? (
         <p style={styles.status}>
-          @{username} owns {totalOwnedCopies} NFT {totalOwnedCopies === 1 ? "copy" : "copies"}; {nfts.length} created or owned NFT{nfts.length === 1 ? "" : "s"} displayed.
+          {loading || error ? "Partial DeSo results: " : ""}@{username} owns {totalOwnedCopies} NFT {totalOwnedCopies === 1 ? "copy" : "copies"}; {nfts.length} created or owned NFT{nfts.length === 1 ? "" : "s"} displayed.
         </p>
       ) : null}
 

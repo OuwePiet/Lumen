@@ -345,6 +345,7 @@ const COPY: Record<ViaLanguage | "Hindi", Copy> = {
 }
 
 const textSource = new WeakMap<Text, string>()
+const lastRendered = new WeakMap<Text, string>()
 const attributeSource = new WeakMap<Element, Map<string, string>>()
 
 function translate(source: string, copy: Copy) {
@@ -365,10 +366,11 @@ function translateRoot(root: HTMLElement, language: ViaLanguage | "Hindi") {
     const textNode = node as Text
     const current = textNode.nodeValue ?? ""
     const trimmed = current.trim()
-    if (trimmed) {
+    if (trimmed && !textNode.parentElement?.closest("[data-via-localized], script, style")) {
       const source = textSource.get(textNode) ?? trimmed
       if (!textSource.has(textNode)) textSource.set(textNode, source)
       const next = language === "English" ? source : translate(source, copy)
+      lastRendered.set(textNode, next)
       if (trimmed !== next) {
         const leading = current.slice(0, current.length - current.trimStart().length)
         const trailing = current.slice(current.trimEnd().length)
@@ -379,6 +381,7 @@ function translateRoot(root: HTMLElement, language: ViaLanguage | "Hindi") {
   }
 
   for (const element of Array.from(root.querySelectorAll<HTMLElement>("[placeholder], [aria-label], [title]"))) {
+    if (element.closest("[data-via-localized]")) continue
     for (const attribute of ["placeholder", "aria-label", "title"] as const) {
       const current = element.getAttribute(attribute)
       if (!current) continue
