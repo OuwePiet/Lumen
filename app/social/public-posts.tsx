@@ -388,7 +388,7 @@ export default function PublicPosts({ initialPost, bookmarkHashes }: { initialPo
   }, [sharedPostView, feedChoice, hasMore, loading, posts.length])
 
   return (
-    <section className="rounded-b-2xl border border-t-0 border-white/10 bg-black/35 p-2" aria-labelledby="public-posts-heading">
+    <section className="border-0 bg-transparent px-1 pb-2" aria-labelledby="public-posts-heading">
       <h2 id="public-posts-heading" className="sr-only">Posts</h2>
       <details className="group mb-1">
 
@@ -431,11 +431,7 @@ export default function PublicPosts({ initialPost, bookmarkHashes }: { initialPo
       ) : null}
 
       {posts.length === 0 && (loading || sharedPostHash === undefined || (feedChoice === "following" && session === undefined)) ? (
-        <div aria-hidden="true" className="mt-2 space-y-2 rounded-xl border border-white/10 p-3">
-          <div className="h-3 w-28 rounded bg-white/10" />
-          <div className="h-3 w-3/4 rounded bg-white/5" />
-          <div className="h-3 w-1/2 rounded bg-white/5" />
-        </div>
+        <p role="status" className="py-1 text-xs text-zinc-400">Loading DeSo posts...</p>
       ) : null}
 
       {!sharedPostView ? published.filter(item => item.publicKey === session?.publicKey && !posts.some(post => post.postHash === item.hash)).map(item => (

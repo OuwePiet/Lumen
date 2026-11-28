@@ -57,7 +57,7 @@ export default function FeedChoice() {
   const inactiveClass = "min-h-11 sm:min-h-9 rounded-full border border-zinc-800 px-4 py-1.5 text-sm text-zinc-400 transition hover:border-zinc-700 hover:text-zinc-200"
 
   return (
-    <section className="rounded-t-2xl border border-b-0 border-white/10 bg-black/35 px-3 py-2" aria-labelledby="feed-choice-heading">
+    <section className="border-0 bg-transparent px-1 py-2" aria-labelledby="feed-choice-heading">
       <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
         <div className="hidden sm:block">
           <h2 id="feed-choice-heading" className="text-sm font-semibold text-zinc-100">{active.title}</h2>
