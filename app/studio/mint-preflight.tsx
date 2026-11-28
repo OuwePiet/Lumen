@@ -102,7 +102,7 @@ const visibleCostBoundaryNanos = result?.resolved ? sumKnownNanos(result.quote?.
   const validationMessage = useMemo(() => {
     if (!session) return "Log in with DeSo Identity to request a mint quote."
     if (!/^[0-9a-fA-F]{64}$/.test(postHash.trim())) return "Enter a valid 64-character DeSo NFT post hash."
-    if (!Number.isSafeInteger(Number(copies)) || Number(copies) < 1 || Number(copies) > 10000) return "Copies must be a whole number from 1 to 10,000."
+    if (!Number.isSafeInteger(Number(copies)) || Number(copies) < 1) return "Copies must be a positive whole number. DeSo determines the maximum."
     if (![minBid, buyNowPrice, creatorRoyalty, coinRoyalty].map(Number).every((n) => Number.isSafeInteger(n) && n >= 0)) return "Prices and royalties must be non-negative whole numbers."
     if (Number(creatorRoyalty) + Number(coinRoyalty) > 10000) return "Creator and coin royalties together cannot exceed 100%."
     if (buyNow && (!forSale || Number(buyNowPrice) <= 0 || unlockable)) return "Buy Now requires a sale price above zero and cannot be combined with unlockable content in this flow."
@@ -111,7 +111,7 @@ const visibleCostBoundaryNanos = result?.resolved ? sumKnownNanos(result.quote?.
 
   const valid = useMemo(() => {
     const ints = [copies, minBid, buyNowPrice, creatorRoyalty, coinRoyalty].map(Number)
-    return Boolean(session && /^[0-9a-fA-F]{64}$/.test(postHash.trim()) && ints.every(Number.isSafeInteger) && ints.every((n) => n >= 0) && Number(copies) >= 1 && Number(copies) <= 10000 && Number(creatorRoyalty) + Number(coinRoyalty) <= 10000 && (!buyNow || (forSale && Number(buyNowPrice) > 0 && !unlockable)))
+    return Boolean(session && /^[0-9a-fA-F]{64}$/.test(postHash.trim()) && ints.every(Number.isSafeInteger) && ints.every((n) => n >= 0) && Number(copies) >= 1 && Number(creatorRoyalty) + Number(coinRoyalty) <= 10000 && (!buyNow || (forSale && Number(buyNowPrice) > 0 && !unlockable)))
   }, [session, postHash, copies, minBid, buyNowPrice, creatorRoyalty, coinRoyalty, buyNow, forSale, unlockable])
 
   async function switchMintAccount(publicKey: string) {
@@ -194,7 +194,7 @@ const visibleCostBoundaryNanos = result?.resolved ? sumKnownNanos(result.quote?.
       <form onSubmit={runPreflight} className="mt-5 grid gap-4">
         <label className="grid gap-2"><span className="text-sm font-semibold text-zinc-200">NFT post hash</span><input className={field} value={postHash} onChange={(e)=>setPostHash(e.target.value)} maxLength={64} autoCapitalize="none" autoCorrect="off" placeholder="64-character DeSo post hash"/></label>
         <div className="grid gap-4 sm:grid-cols-3">
-          <label className="grid gap-2"><span className="text-sm font-semibold text-zinc-200">Copies</span><input className={field} type="number" min="1" max="10000" step="1" value={copies} onChange={(e)=>setCopies(e.target.value)}/></label>
+          <label className="grid gap-2"><span className="text-sm font-semibold text-zinc-200">Copies</span><input className={field} type="number" min="1" step="1" value={copies} onChange={(e)=>setCopies(e.target.value)}/></label>
           <label className="grid gap-2"><span className="text-sm font-semibold text-zinc-200">Creator royalty</span><span className="text-xs text-zinc-500">100 basis points = 1%. Creator + coin royalty may not exceed 100%.</span><input className={field} type="number" min="0" max="10000" step="1" value={creatorRoyalty} onChange={(e)=>setCreatorRoyalty(e.target.value)}/></label>
           <label className="grid gap-2"><span className="text-sm font-semibold text-zinc-200">Coin royalty</span><span className="text-xs text-zinc-500">Optional creator-coin royalty, entered in basis points.</span><input className={field} type="number" min="0" max="10000" step="1" value={coinRoyalty} onChange={(e)=>setCoinRoyalty(e.target.value)}/></label>
         </div>
