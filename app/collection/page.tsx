@@ -3,7 +3,7 @@ import "../home-wide.css"
 import "../creator-nft-watermark.css"
 
 export const metadata: Metadata = {
-  title: "SUPER NFT",
+  title: "VIAnft",
   description: "Create, collect and discover DeSo NFTs on VIA.",
 }
 
