@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 import NFTGrid from "../nft-grid"
 import ViaStoragePriceBoard from "../via-storage-price-board"
 import CollectionHub from "./collection-hub"
-import NfViaTopbar from "./nf-via-topbar"
+
 import CreatorCollectionLocalizer from "./creator-collection-localizer"
 
 export const dynamic = "force-dynamic"
@@ -31,7 +31,7 @@ export default function CollectionPage() {
       <CreatorCollectionLocalizer />
 
 <div style={{ position: "relative", zIndex: 2 }}>
-        <NfViaTopbar />
+        
         <CollectionHub><NFTGrid /></CollectionHub>
         <div style={{ maxWidth: 1480, margin: "0 auto", padding: "0 20px 8px" }}>
           <ViaStoragePriceBoard />
