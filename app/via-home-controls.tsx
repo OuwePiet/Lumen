@@ -112,7 +112,7 @@ const accountMenuCopy: Record<ViaLanguage, { active: string; signedOut: string; 
 const copy: Record<ViaLanguage | "Hindi", HomeText> = {
   Dutch: {
     standard: "", viaExtra: "", account: "Taal", home: "Home",
-    social: "Postkantoor", discover: "Ontdekken", nfts: "SUPER NFT", live: "Live",
+    social: "Postkantoor", discover: "Ontdekken", nfts: "VIAnft", live: "Live",
     communities: "Community's", games: "Spellen", world: "Wereld", calendar: "Wereldkalender", profile: "Mijn profiel", myVia: "Mijn VIA",
     bookmarks: "Bookmarks", messages: "Berichten", more: "Meer",
     search: "Zoek leden", publicEntrance: "Publieke ingang", wallet: "Mijn Wallet", notifications: "Meldingen",
@@ -121,7 +121,7 @@ const copy: Record<ViaLanguage | "Hindi", HomeText> = {
   },
   English: {
     standard: "", viaExtra: "", account: "Language", home: "Home",
-    social: "Post Office", discover: "Discover", nfts: "SUPER NFT", live: "Live",
+    social: "Post Office", discover: "Discover", nfts: "VIAnft", live: "Live",
     communities: "Communities", games: "Games", world: "World", calendar: "World Calendar", profile: "My Profile", myVia: "My VIA",
     bookmarks: "Bookmarks", messages: "Messages", more: "More",
     search: "Search members", publicEntrance: "Public Entrance", wallet: "My Wallet", notifications: "Notifications",
@@ -130,7 +130,7 @@ const copy: Record<ViaLanguage | "Hindi", HomeText> = {
   },
   French: {
     standard: "", viaExtra: "", account: "Langue", home: "Accueil",
-    social: "Bureau de poste", discover: "Découvrir", nfts: "SUPER NFT", live: "Live",
+    social: "Bureau de poste", discover: "Découvrir", nfts: "VIAnft", live: "Live",
     communities: "Communautés", games: "Jeux", world: "Monde", calendar: "Calendrier mondial", profile: "Mon profil", myVia: "Mon VIA",
     bookmarks: "Favoris", messages: "Messages", more: "Plus",
     search: "Rechercher des membres", publicEntrance: "Entrée publique", wallet: "Mon Wallet", notifications: "Notifications",
@@ -139,7 +139,7 @@ const copy: Record<ViaLanguage | "Hindi", HomeText> = {
   },
   Spanish: {
     standard: "", viaExtra: "", account: "Idioma", home: "Inicio",
-    social: "Oficina de correos", discover: "Descubrir", nfts: "SUPER NFT", live: "Live",
+    social: "Oficina de correos", discover: "Descubrir", nfts: "VIAnft", live: "Live",
     communities: "Comunidades", games: "Juegos", world: "Mundo", calendar: "Calendario mundial", profile: "Mi perfil", myVia: "Mi VIA",
     bookmarks: "Guardados", messages: "Mensajes", more: "Más",
     search: "Buscar miembros", publicEntrance: "Entrada pública", wallet: "Mi Wallet", notifications: "Notificaciones",
@@ -148,7 +148,7 @@ const copy: Record<ViaLanguage | "Hindi", HomeText> = {
   },
   Chinese: {
     standard: "", viaExtra: "", account: "语言", home: "首页",
-    social: "邮局", discover: "发现", nfts: "SUPER NFT", live: "直播",
+    social: "邮局", discover: "发现", nfts: "VIAnft", live: "直播",
     communities: "社区", games: "游戏", world: "世界", calendar: "世界日历", profile: "我的资料", myVia: "我的 VIA",
     bookmarks: "书签", messages: "消息", more: "更多",
     search: "搜索成员", publicEntrance: "公开入口", wallet: "我的钱包", notifications: "通知",
@@ -157,7 +157,7 @@ const copy: Record<ViaLanguage | "Hindi", HomeText> = {
   },
   Hindi: {
     standard: "", viaExtra: "", account: "भाषा", home: "होम",
-    social: "डाकघर", discover: "खोजें", nfts: "SUPER NFT", live: "लाइव", communities: "समुदाय", games: "गेम्स", world: "दुनिया", calendar: "विश्व कैलेंडर",
+    social: "डाकघर", discover: "खोजें", nfts: "VIAnft", live: "लाइव", communities: "समुदाय", games: "गेम्स", world: "दुनिया", calendar: "विश्व कैलेंडर",
     profile: "मेरी प्रोफ़ाइल", myVia: "मेरा VIA", bookmarks: "बुकमार्क", messages: "संदेश", more: "और",
     search: "सदस्य खोजें", publicEntrance: "सार्वजनिक प्रवेश", wallet: "मेरा वॉलेट", notifications: "सूचनाएँ",
     login: "DeSo लॉगिन", connecting: "कनेक्ट हो रहा है…", logout: "लॉग आउट", blocked: "Safari ने DeSo Identity विंडो को ब्लॉक कर दिया।",
