@@ -44,7 +44,7 @@ export default function NFTBidControl({ postHash, editions }: Props) {
   const edition = useMemo(() => editions.find((item) => item.serialNumber === serialNumber) ?? editions[0], [editions, serialNumber])
   const bidNanos = desoToSafeNanos(amount)
   const minBid = edition?.minBidAmountNanos ?? 0
-  const amountValid = typeof bidNanos === "number" && bidNanos >= minBid
+  const amountValid = typeof bidNanos === "number"
   const isOwner = Boolean(session && edition?.ownerPublicKey === session.publicKey)
   const canBuyNow = Boolean(edition?.isBuyNow && typeof edition?.buyNowPriceNanos === "number" && edition.buyNowPriceNanos > 0)
   const busy = status === "preparing" || status === "approval" || status === "submitting"
@@ -85,7 +85,7 @@ export default function NFTBidControl({ postHash, editions }: Props) {
           <input value={amount} onChange={(event) => { setAmount(event.target.value) }} inputMode="decimal" placeholder={minBid ? formatDeso(minBid) : "0.01"} className="mt-2 block w-full rounded-lg border border-zinc-800 bg-black px-3 py-2 text-sm" />
         </label>
         {isOwner ? <p className="mt-2 text-xs text-amber-300">The active DeSo account owns this edition and cannot bid on itself through VIA.</p> : null}
-        {!isOwner && amount && !amountValid ? <p className="mt-2 text-xs text-amber-300">Enter a valid amount of at least {formatDeso(minBid)} DESO.</p> : null}
+        {!isOwner && amount && amountValid && bidNanos < minBid ? <p className="mt-2 text-xs text-amber-300">Last reported minimum: {formatDeso(minBid)} DESO. DeSo validates the current minimum.</p> : null}
         <p className="mt-3 text-xs text-amber-200">This creates a real on-chain bid that may reserve/spend $DESO according to DeSo rules.</p>
         {feeNanos !== null ? <p className="mt-2 text-xs text-zinc-500">Prepared network fee: {feeNanos.toLocaleString()} nanos.</p> : null}
         <div className="mt-3 flex flex-wrap gap-2">
