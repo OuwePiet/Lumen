@@ -367,8 +367,8 @@ function translateRoot(root: HTMLElement, language: ViaLanguage | "Hindi") {
     const current = textNode.nodeValue ?? ""
     const trimmed = current.trim()
     if (trimmed && !textNode.parentElement?.closest("[data-via-localized], script, style")) {
-      const source = textSource.get(textNode) ?? trimmed
-      if (!textSource.has(textNode)) textSource.set(textNode, source)
+      const source = lastRendered.get(textNode) === trimmed ? (textSource.get(textNode) ?? trimmed) : trimmed
+      textSource.set(textNode, source)
       const next = language === "English" ? source : translate(source, copy)
       lastRendered.set(textNode, next)
       if (trimmed !== next) {
