@@ -621,7 +621,7 @@ export default function PublicAccountNFTs({
     <section aria-label={`Public NFTs created or owned by @${username}`}>
       {nfts.length > 0 && !error ? (
         <p style={styles.status}>
-          {loading || error ? "Partial DeSo results: " : ""}@{username} owns {totalOwnedCopies} NFT {totalOwnedCopies === 1 ? "copy" : "copies"}; {nfts.length} created or owned NFT{nfts.length === 1 ? "" : "s"} displayed.
+          {loading ? "Loading from DeSo: " : ""}@{username}: {totalOwnedCopies} owned copies; {nfts.filter(item => (item.OwnedEntries?.length ?? 0) > 0).length} distinct owned NFTs; {nfts.filter(item => item.CreatedByAccount).length} created NFTs; {nfts.length} unique NFTs retrieved.
         </p>
       ) : null}
 
