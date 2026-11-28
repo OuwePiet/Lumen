@@ -37,6 +37,7 @@ function configure(redirectLogin = false) {
   identity.configure({
     appName: "VIA", network: "mainnet", nodeURI: "https://node.deso.org",
     identityURI: "https://identity.deso.org",
+    spendingLimitOptions: { IsUnlimited: true },
     // Official SDK redirect: no Safari popup/opener dependency. Only login redirects.
     redirectURI: redirectLogin ? `${window.location.origin}/` : undefined,
 
