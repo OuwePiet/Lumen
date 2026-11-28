@@ -31,6 +31,7 @@ export default async function SocialPage({ searchParams }: { searchParams: Promi
               <h1 className="text-2xl font-semibold tracking-tight ">Post Office</h1>
             </div>
           </div>
+          <PostComposeShortcut showHeader />
         </header>
 
 
