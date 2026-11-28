@@ -1,6 +1,6 @@
-import { fetchDeSo } from "../../app/deso-api"
+import { getPostsStateless } from "deso-protocol"
 import type { ViaPublicPost } from "./deso-post-read"
-import { readPublicProfile } from "./deso-profile-read"
+
 
 type DeSoPost = {
   PostHashHex?: unknown
@@ -84,25 +84,18 @@ export async function readFollowingPosts(
   usernameOrPublicKey: string,
   limit = 30,
 ): Promise<ViaFollowingPost[]> {
-  const profile = await readPublicProfile(usernameOrPublicKey)
-  if (!profile?.publicKey) return []
+  const publicKey = usernameOrPublicKey
+
 
   const numToFetch = Math.max(1, Math.min(50, Math.trunc(limit) || 30))
-  const response = await fetchDeSo("get-posts-stateless", {
-    method: "POST",
-    headers: { "content-type": "application/json", accept: "application/json" },
-    body: JSON.stringify({
-      GetPostsForFollowFeed: true,
-      ReaderPublicKeyBase58Check: profile.publicKey,
-      NumToFetch: numToFetch,
-      FetchSubcomments: false,
-      MediaRequired: false,
-    }),
-  })
-
-  if (!response.ok) return []
-
-  const data = (await response.json()) as DeSoPostsResponse
+  const data = await getPostsStateless({
+    GetPostsForFollowFeed: true,
+    ReaderPublicKeyBase58Check: publicKey,
+    NumToFetch: numToFetch,
+    FetchSubcomments: false,
+    MediaRequired: false,
+  }, { nodeURI: "https://node.deso.org" })
+  if (data.PostsFound !== null && !Array.isArray(data.PostsFound)) throw new Error("INVALID_FOLLOWING_RESPONSE")
   const rawPosts = Array.isArray(data.PostsFound) ? (data.PostsFound as DeSoPost[]) : []
 
   return rawPosts

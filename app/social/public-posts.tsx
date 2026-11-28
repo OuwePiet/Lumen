@@ -274,11 +274,6 @@ export default function PublicPosts({ initialPost, bookmarkHashes }: { initialPo
     setLoading(true)
     setHasMore(!sharedPostHash)
     setMessage(sharedPostHash ? "Loading shared post…" : "Loading…")
-    const timeout = window.setTimeout(() => {
-      if (requestController.current !== controller) return
-      controller.abort()
-      setMessage(sharedPostHash ? "This shared post is temporarily unavailable." : "Posts are temporarily unavailable.")
-    }, 15000)
     try {
       if (bookmarkHashes) {
         setHasMore(false)
@@ -325,7 +320,6 @@ export default function PublicPosts({ initialPost, bookmarkHashes }: { initialPo
         setMessage(sharedPostHash ? "This shared post is unavailable." : "Posts are temporarily unavailable. Previous posts remain visible.")
       }
     } finally {
-      window.clearTimeout(timeout)
       if (requestController.current === controller) {
         requestController.current = null
         setLoading(false)

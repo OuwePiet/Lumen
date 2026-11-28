@@ -1,6 +1,6 @@
 import type { Metadata } from "next"
 import Link from "next/link"
-import { fetchDeSo } from "../deso-api"
+import { getNFTsForUser } from "deso-protocol"
 import MarketLocalizedText from "./market-localized-text"
 import MarketIdentityRedirect from "./market-identity-redirect"
 export const metadata: Metadata = {
@@ -22,12 +22,12 @@ type NFTEntry = {
 
 type Post = {
   Body?: string
-  ProfileEntryResponse?: { Username?: string }
+  ProfileEntryResponse?: { Username?: string } | null
 }
 
 type NFTRecord = {
-  PostEntryResponse?: Post
-  NFTEntryResponses?: NFTEntry[]
+  PostEntryResponse?: Post | null
+  NFTEntryResponses?: NFTEntry[] | null
 }
 
 type NFTMapResponse = {
@@ -45,18 +45,7 @@ function formatDeso(nanos?: number) {
 }
 
 async function loadNFTs(publicKey: string, filter: { IsForSale?: boolean; IsPending?: boolean }) {
-  const response = await fetchDeSo("get-nfts-for-user", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      UserPublicKeyBase58Check: publicKey,
-      ReaderPublicKeyBase58Check: publicKey,
-      ...filter,
-    }),
-    cache: "no-store",
-  })
-  if (!response.ok) throw new Error("DESO_NFTS_UNAVAILABLE")
-  return await response.json() as NFTMapResponse
+  return await getNFTsForUser({ UserPublicKeyBase58Check: publicKey, ReaderPublicKeyBase58Check: publicKey, ...filter }, { nodeURI: "https://node.deso.org" })
 }
 
 function flatten(map?: Record<string, NFTRecord>) {

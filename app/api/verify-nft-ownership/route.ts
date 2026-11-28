@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
-import { fetchDeSo } from "../../deso-api"
+import { getNFTEntriesForPost } from "deso-protocol"
 import { verifyOwnershipFromEntries } from "../../../lib/via/ownership-proof"
 
 const HASH = /^[0-9a-fA-F]{64}$/
@@ -14,19 +14,8 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const response = await fetchDeSo("get-nft-entries-for-nft-post", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ PostHashHex: postHash, ReaderPublicKeyBase58Check: "" }),
-      cache: "no-store",
-    })
-
-    if (!response.ok) {
-      return NextResponse.json({ ok: false, error: "DeSo ownership data unavailable." }, { status: 502 })
-    }
-
-    const data = await response.json()
-    const entries = data.NFTEntryResponses ?? data.NFTEntries ?? data.NFTEntryResponse ?? []
+    const data = await getNFTEntriesForPost({ PostHashHex: postHash, ReaderPublicKeyBase58Check: "" }, { nodeURI: "https://node.deso.org" })
+    const entries = data.NFTEntryResponses ?? []
     const proof = verifyOwnershipFromEntries(publicKey, Array.isArray(entries) ? entries : [])
 
     return NextResponse.json({

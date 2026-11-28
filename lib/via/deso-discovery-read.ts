@@ -1,4 +1,4 @@
-import { fetchDeSo } from "../../app/deso-api"
+import { getHotFeed } from "deso-protocol"
 import type { ViaPublicPost } from "./deso-post-read"
 
 type DeSoPost = {
@@ -52,22 +52,14 @@ function safePostExtraData(value: unknown) {
  */
 export async function readDiscoveryPosts(limit = 20, sortByNew = false, seenPosts: string[] = [], readerPublicKey = "", strict = false): Promise<ViaPublicPost[]> {
   const responseLimit = Math.max(1, Math.min(30, Math.trunc(limit) || 20))
-  const response = await fetchDeSo("get-hot-feed", {
-    method: "POST",
-    headers: { "content-type": "application/json", accept: "application/json" },
-    body: JSON.stringify({
-      ReaderPublicKeyBase58Check: readerPublicKey,
-      SeenPosts: seenPosts.filter((hash) => /^[0-9a-f]{64}$/i.test(hash)).slice(0, 100),
-      ResponseLimit: responseLimit,
-      Tag: "",
-      SortByNew: sortByNew,
-    }),
-  })
-
-  if (!response.ok) { if(strict) throw new Error("DISCOVERY_SOURCE_UNAVAILABLE"); return [] }
-
-  const data = (await response.json()) as HotFeedResponse
-  if(strict && !Array.isArray(data.HotFeedPage)) throw new Error("INVALID_DISCOVERY_RESPONSE")
+  const data = await getHotFeed({
+    ReaderPublicKeyBase58Check: readerPublicKey,
+    SeenPosts: seenPosts,
+    ResponseLimit: responseLimit,
+    Tag: "",
+    SortByNew: sortByNew,
+  }, { nodeURI: "https://node.deso.org" })
+  if (data.HotFeedPage !== null && !Array.isArray(data.HotFeedPage)) throw new Error("INVALID_DISCOVERY_RESPONSE")
   const rawPosts = Array.isArray(data.HotFeedPage) ? (data.HotFeedPage as DeSoPost[]) : []
 
   return rawPosts

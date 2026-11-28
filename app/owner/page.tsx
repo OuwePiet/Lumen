@@ -1,18 +1,11 @@
 import Link from "next/link"
-import { fetchDeSo } from "../deso-api"
+import { getSingleProfile } from "deso-protocol"
 import CentralIdeasInbox from "./central-ideas-inbox"
 import OwnerDashboard from "./owner-dashboard"
 
 async function getOwnerPublicKey() {
   try {
-    const response = await fetchDeSo("get-single-profile", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ PublicKeyBase58Check: "", Username: "OuwePiet" }),
-      cache: "no-store",
-    })
-    if (!response.ok) return null
-    const data = await response.json() as { Profile?: { PublicKeyBase58Check?: unknown } }
+    const data = await getSingleProfile({ Username: "OuwePiet" }, { nodeURI: "https://node.deso.org" })
     const key = data.Profile?.PublicKeyBase58Check
     return typeof key === "string" && key.length > 20 ? key : null
   } catch {

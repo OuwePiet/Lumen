@@ -1,18 +1,18 @@
 import Link from "next/link"
-import { fetchDeSo } from "../../deso-api"
+import { getNFTBidsForUser } from "deso-protocol"
 import MyBidsIdentityRedirect from "./my-bids-identity-redirect"
 
 export const dynamic = "force-dynamic"
 
 type Bid = {
-  PostHashHex?: string
+  PostHashHex?: string | null
   SerialNumber?: number
   BidAmountNanos?: number
 }
 
 type Post = {
   Body?: string
-  ProfileEntryResponse?: { Username?: string }
+  ProfileEntryResponse?: { Username?: string } | null
 }
 
 function title(body?: string) {
@@ -33,17 +33,7 @@ export default async function MarketMyBidsPage({ searchParams }: { searchParams:
 
   if (publicKey) {
     try {
-      const response = await fetchDeSo("get-nft-bids-for-user", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ UserPublicKeyBase58Check: publicKey, ReaderPublicKeyBase58Check: publicKey }),
-        cache: "no-store",
-      })
-      if (!response.ok) throw new Error("DeSo rejected request")
-      const data = await response.json() as {
-        NFTBidEntries?: Bid[]
-        PostHashHexToPostEntryResponse?: Record<string, Post>
-      }
+      const data = await getNFTBidsForUser({ UserPublicKeyBase58Check: publicKey, ReaderPublicKeyBase58Check: publicKey }, { nodeURI: "https://node.deso.org" })
       bids = (data.NFTBidEntries ?? []).filter((bid) =>
         typeof bid.BidAmountNanos === "number" &&
         bid.BidAmountNanos > 0 &&

@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { fetchDeSo } from "./deso-api"
+import { getSingleProfile, getPostsForUser } from "deso-protocol"
 
 type DeSoProfile = { PublicKeyBase58Check?: string }
 type DeSoPost = {
@@ -10,7 +10,7 @@ type DeSoPost = {
   ProfileEntryResponse?: { Username?: string }
 }
 
-function safeHttps(value?: string) {
+function safeHttps(value?: string | null) {
   if (!value) return undefined
   try {
     const parsed = new URL(value)
@@ -28,32 +28,18 @@ function titleFromBody(body?: string) {
 
 async function loadFeatured() {
   try {
-    const profileResponse = await fetchDeSo("get-single-profile", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ Username: "OuwePiet" }),
-      cache: "no-store",
-    })
-    if (!profileResponse.ok) return []
-    const profileData = await profileResponse.json()
-    const profile: DeSoProfile = profileData.Profile ?? profileData.ProfileEntryResponse ?? {}
-    if (!profile.PublicKeyBase58Check) return []
+    const profileData = await getSingleProfile({ Username: "OuwePiet" }, { nodeURI: "https://node.deso.org" })
+    const profile = profileData.Profile
+    if (!profile?.PublicKeyBase58Check) return []
 
-    const postsResponse = await fetchDeSo("get-posts-for-public-key", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+    const postsData = await getPostsForUser({
         PublicKeyBase58Check: profile.PublicKeyBase58Check,
         ReaderPublicKeyBase58Check: "",
         LastPostHashHex: "",
         NumToFetch: 24,
         MediaRequired: false,
-      }),
-      cache: "no-store",
-    })
-    if (!postsResponse.ok) return []
-    const postsData = await postsResponse.json()
-    const posts: DeSoPost[] = postsData.Posts ?? []
+      }, { nodeURI: "https://node.deso.org" })
+    const posts = postsData.Posts ?? []
     return posts
       .filter((post) => post.IsNFT === true && post.PostHashHex && safeHttps(post.ImageURLs?.[0]))
       .slice(0, 6)
