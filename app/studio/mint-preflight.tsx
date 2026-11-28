@@ -198,8 +198,8 @@ const visibleCostBoundaryNanos = result?.resolved ? sumKnownNanos(result.quote?.
         </div>
         <div className="flex flex-wrap gap-5 rounded-[11px] border border-zinc-800/80 bg-black/20 p-4 text-sm text-zinc-300">
           <label className="flex items-center gap-2"><input className={check} type="checkbox" checked={forSale} onChange={(e)=>{setForSale(e.target.checked); if(!e.target.checked)setBuyNow(false)}}/>Offer for sale</label>
-          <label className="flex items-center gap-2"><input className={check} type="checkbox" checked={buyNow} disabled={!forSale} onChange={(e)=>setBuyNow(e.target.checked)}/>Buy Now</label>
-          <label className="flex items-center gap-2"><input className={check} type="checkbox" checked={unlockable} onChange={(e)=>{setUnlockable(e.target.checked)}}/>Has unlockable</label>
+          <label className="flex items-center gap-2"><input className={check} type="checkbox" checked={buyNow} disabled={!forSale || unlockable} onChange={(e)=>setBuyNow(e.target.checked)}/>Buy Now</label>
+          <label className="flex items-center gap-2"><input className={check} type="checkbox" checked={unlockable} onChange={(e)=>{{setUnlockable(e.target.checked); if(e.target.checked)setBuyNow(false)}}}/>Has unlockable</label>
         </div>
         {forSale ? <div className="grid gap-4 sm:grid-cols-2"><label className="grid gap-2"><span className="text-sm font-semibold text-zinc-200">Minimum bid</span><span className="text-xs text-zinc-500">DeSo nanos; 1 DESO = 1,000,000,000 nanos. No fiat conversion is assumed here.</span><input className={field} type="number" min="0" step="1" value={minBid} onChange={(e)=>setMinBid(e.target.value)}/></label>{buyNow?<label className="grid gap-2"><span className="text-sm font-semibold text-zinc-200">Buy Now price</span><span className="text-xs text-zinc-500">DeSo nanos; VIA does not treat this as an EUR/USD checkout price.</span><input className={field} type="number" min="0" step="1" value={buyNowPrice} onChange={(e)=>setBuyNowPrice(e.target.value)}/></label>:null}</div> : null}
 

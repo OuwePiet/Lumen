@@ -75,7 +75,7 @@ export default function NFTOwnerSaleControl({ postHash, editions, hasUnlockable 
     const minimum=mode==="remove"?0:desoToSafeNanos(minBid)
     const buy=mode!=="remove"&&buyNowEnabled&&!hasUnlockable
     const price=buy?desoToSafeNanos(buyNowPrice):0
-    if(sale&&(minimum===null||price===null||(buy&&price<minimum))){setMessage("Enter valid sale prices.");return}
+    if(sale&&(minimum===null||price===null)){setMessage("Enter valid sale prices.");return}
     lock.current=true;setStatus("preparing");setFeeNanos(null);pendingMode.current=mode
     let submitting=false
     const assertAccount=async()=>{if((await viaModernIdentity.currentUser())?.publicKey!==key||(await identity.snapshot()).currentUser?.publicKey!==key)throw new Error("Account changed")}
