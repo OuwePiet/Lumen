@@ -23,12 +23,6 @@ type Props = {
   hasUnlockable: boolean
 }
 
-type PrepareResponse = {
-  ok?: boolean
-  transactionHex?: string
-  feeNanos?: number | null
-  error?: string
-}
 
 function formatDeso(nanos: number) {
   return new Intl.NumberFormat("en-US", { maximumFractionDigits: 9 }).format(nanos / 1_000_000_000)

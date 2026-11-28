@@ -18,7 +18,6 @@ type Props = {
   editions: SaleEdition[]
 }
 
-type PrepareResponse = { ok?: boolean; transactionHex?: string; feeNanos?: number | null; spendAmountNanos?: number | null; error?: string }
 
 function desoToSafeNanos(input: string) {
   const trimmed = input.trim()

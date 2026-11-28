@@ -20,8 +20,6 @@ type Props = {
   variant?: "default" | "icon"
 }
 
-type PrepareResponse = { ok?: boolean; transactionHex?: string; feeNanos?: number | null; error?: string }
-type SubmitResponse = { ok?: boolean; postHashHex?: string | null; error?: string }
 type UploadResponse = { ok?: boolean; imageUrl?: string; error?: string }
 
 function httpsUrl(value: string) {
