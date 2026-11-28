@@ -17,7 +17,7 @@ type HubCopy = {
 }
 
 const COPY: Partial<Record<ViaLanguage | "Hindi", HubCopy>> = {
-  Dutch: { kicker: "VIAnft", title: "NFT's, eenvoudig bij elkaar", intro: "Maak NFT's, beheer je collectie of ontdek werk van makers.", mint: "Cre?ren", myNfts: "Mijn NFT's", creatorsMarket: "Makers & Handel", navLabel: "VIAnft hoofdingangen" },
+  Dutch: { kicker: "VIAnft", title: "NFT's, eenvoudig bij elkaar", intro: "Maak NFT's, beheer je collectie of ontdek werk van makers.", mint: "Creëren", myNfts: "Mijn NFT's", creatorsMarket: "Makers & Handel", navLabel: "VIAnft hoofdingangen" },
   English: { kicker: "VIAnft", title: "NFTs, kept simple", intro: "Mint your work, manage your NFTs or discover work from creators.", mint: "Mint", myNfts: "My NFTs", creatorsMarket: "Creators & Market", navLabel: "VIAnft main sections" },
   French: { kicker: "VIAnft", title: "Les NFT, simplement", intro: "Mintez votre travail, gérez vos NFT ou découvrez les créations d'autres artistes.", mint: "Minter", myNfts: "Mes NFT", creatorsMarket: "Créateurs & Marché", navLabel: "Sections principales VIAnft" },
   Spanish: { kicker: "VIAnft", title: "NFT, de forma sencilla", intro: "Mintea tu obra, gestiona tus NFT o descubre el trabajo de otros creadores.", mint: "Mintear", myNfts: "Mis NFT", creatorsMarket: "Creadores & Mercado", navLabel: "Secciones principales VIAnft" },
@@ -29,7 +29,10 @@ const hubLink = {
   display: "inline-flex",
   alignItems: "center",
   minHeight: 38,
-  padding: "8px 12px",
+  padding: "8px 16px",
+  flexShrink: 0,
+  whiteSpace: "nowrap",
+  justifyContent: "center",
   border: "1px solid rgba(143,212,169,.28)",
   borderRadius: 11,
   color: "#b9e8c9",
@@ -62,10 +65,10 @@ export default function CollectionHub({ children }: { children: ReactNode }) {
         {tab === "mint" && <div className="via-super-nft-categories" aria-label={language === "Dutch" ? "NFT-categorieen" : "NFT categories"}>
           {categories.map((category) => <button key={category} type="button" onClick={() => setCategory(category)} className="via-super-nft-category">{category}</button>)}
         </div>}
-        <p style={{color:"#b3beb8",fontSize:13,margin:"10px 0"}}>{language === "Dutch" ? "Keuze / Voorwaarden / Kosten" : "Choice / Terms / Costs"} ? DeSo SDK 3.4.1</p>
+        <p style={{color:"#b3beb8",fontSize:13,margin:"10px 0"}}>{language === "Dutch" ? "Keuze / Voorwaarden / Kosten" : "Choice / Terms / Costs"} — DeSo SDK 3.4.1</p>
         <nav className="via-collection-hub-nav" style={{ display: "flex", flexWrap: "wrap", gap: 6 }} aria-label={t.navLabel}>
           <button type="button" style={hubLink} onClick={() => setTab("browse")}>{language === "Dutch" ? "Ontdekken" : "Discover"}</button>
-          <button type="button" style={hubLink} onClick={() => setTab("mint")}>{t.mint}</button>
+          <button type="button" style={{...hubLink, minWidth: 104}} onClick={() => setTab("mint")}>{t.mint}</button>
           <a href="#collection-controls" onClick={() => setTab("browse")} style={hubLink}>{t.myNfts}</a>
           <Link href="/market" style={hubLink}>{t.creatorsMarket}</Link>
         </nav>
