@@ -1,4 +1,4 @@
-import { fetchDeSo } from "../../app/deso-api"
+import { getFollowersForUser, getPostsForUser, getProfiles, getSingleProfile } from "deso-protocol"
 
 export type ViaPublicProfile = {
   publicKey: string
@@ -162,20 +162,14 @@ async function readTrustedVerificationSources(
 }
 
 async function readFollowCount(publicKey: string, followers: boolean) {
-  const response = await fetchDeSo("get-follows-stateless", {
-    method: "POST",
-    headers: { "content-type": "application/json", accept: "application/json" },
-    body: JSON.stringify({
+  const data = await getFollowersForUser({
       PublicKeyBase58Check: publicKey,
       Username: "",
       GetEntriesFollowingUsername: followers,
       LastPublicKeyBase58Check: "",
       NumToFetch: 1,
-    }),
-  })
-
-  if (!response.ok) return null
-  const data = (await response.json()) as DeSoFollowsResponse
+    }, { nodeURI: "https://node.deso.org" }).catch(() => null) as DeSoFollowsResponse | null
+  if (!data) return null
   return numberOrNull(data.NumFollowers)
 }
 
@@ -194,20 +188,14 @@ function timestampFromNanos(value: unknown) {
 }
 
 async function readLatestPublicActivity(publicKey: string) {
-  const response = await fetchDeSo("get-posts-for-public-key", {
-    method: "POST",
-    headers: { "content-type": "application/json", accept: "application/json" },
-    body: JSON.stringify({
+  const data = await getPostsForUser({
       PublicKeyBase58Check: publicKey,
       ReaderPublicKeyBase58Check: "",
       LastPostHashHex: "",
       NumToFetch: 1,
       MediaRequired: false,
-    }),
-  })
-
-  if (!response.ok) return null
-  const data = (await response.json()) as DeSoPostsResponse
+    }, { nodeURI: "https://node.deso.org" }).catch(() => null) as DeSoPostsResponse | null
+  if (!data) return null
   return timestampFromNanos(data.Posts?.[0]?.TimestampNanos)
 }
 
@@ -226,10 +214,7 @@ export async function searchPublicProfilesByPrefix(prefix: string, limit = 8) {
   if (!usernamePrefix || usernamePrefix.length > 64) return []
 
   const numToFetch = Math.max(1, Math.min(20, Math.trunc(limit)))
-  const response = await fetchDeSo("get-profiles", {
-    method: "POST",
-    headers: { "content-type": "application/json", accept: "application/json" },
-    body: JSON.stringify({
+  const data = await getProfiles({
       PublicKeyBase58Check: "",
       UsernamePrefix: usernamePrefix,
       Description: "",
@@ -239,11 +224,8 @@ export async function searchPublicProfilesByPrefix(prefix: string, limit = 8) {
       ModerationType: "",
       FetchUsersThatHODL: false,
       AddGlobalFeedBool: false,
-    }),
-  })
-
-  if (!response.ok) throw new Error("DeSo profile search failed: " + response.status)
-  const data = await response.json() as { ProfilesFound?: DeSoProfileResponse["Profile"][] | null }
+      Username: "",
+    }, { nodeURI: "https://node.deso.org" }) as { ProfilesFound?: DeSoProfileResponse["Profile"][] | null }
   if (data.ProfilesFound === null) return []
   if (!Array.isArray(data.ProfilesFound)) throw new Error("Invalid DeSo profile search response")
   return data.ProfilesFound.flatMap((profile) => {
@@ -264,17 +246,10 @@ export async function readPublicProfileIdentity(usernameOrPublicKey: string) {
   const identity = usernameOrPublicKey.trim().replace(/^@/, "")
   if (!identity || identity.length > 128) return null
 
-  const response = await fetchDeSo("get-single-profile", {
-    method: "POST",
-    headers: { "content-type": "application/json", accept: "application/json" },
-    body: JSON.stringify({
+  const data = await getSingleProfile({
       PublicKeyBase58Check: identity.startsWith("BC1") ? identity : "",
       Username: identity.startsWith("BC1") ? "" : identity,
-    }),
-  })
-  if (response.status === 404) return null
-  if (!response.ok) throw new Error("DeSo profile read failed: " + response.status)
-  const data = (await response.json()) as DeSoProfileResponse
+    }, { nodeURI: "https://node.deso.org" }) as DeSoProfileResponse
   const profile = data.Profile
   if (profile === null) return null
   if (!profile) throw new Error("Invalid DeSo profile response")
@@ -297,19 +272,10 @@ export async function readPublicProfile(
   const identity = usernameOrPublicKey.trim().replace(/^@/, "")
   if (!identity || identity.length > 128) return null
 
-  const response = await fetchDeSo("get-single-profile", {
-    method: "POST",
-    headers: { "content-type": "application/json", accept: "application/json" },
-    body: JSON.stringify({
+  const data = await getSingleProfile({
       PublicKeyBase58Check: identity.startsWith("BC1") ? identity : "",
       Username: identity.startsWith("BC1") ? "" : identity,
-    }),
-  })
-
-  if (response.status === 404) return null
-  if (!response.ok) throw new Error("DeSo profile read failed: " + response.status)
-
-  const data = (await response.json()) as DeSoProfileResponse
+    }, { nodeURI: "https://node.deso.org" }) as DeSoProfileResponse
   const profile = data.Profile
   if (profile === null) return null
   if (!profile) throw new Error("Invalid DeSo profile response")

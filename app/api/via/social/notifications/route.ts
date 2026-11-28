@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { fetchDeSo } from "../../../../deso-api"
+import { getNotifications, getUnreadNotificationsCount } from "deso-protocol"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -37,16 +37,7 @@ export async function POST(request: Request) {
 
   if (body.action === "unread") {
     try {
-      const response = await fetchDeSo("get-unread-notifications-count", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ PublicKeyBase58Check: publicKey }),
-        cache: "no-store",
-      })
-      if (!response.ok) {
-        return NextResponse.json({ ok: false, error: "DESO_UNREAD_COUNT_UNAVAILABLE" }, { status: 502 })
-      }
-      const data = await response.json() as Record<string, unknown>
+      const data = await getUnreadNotificationsCount({ PublicKeyBase58Check: publicKey }, { nodeURI: "https://node.deso.org" }) as unknown as Record<string, unknown>
       const count = data.NotificationsCount
       if (typeof count !== "number" || !Number.isSafeInteger(count) || count < 0) {
         return NextResponse.json({ ok: false, error: "INVALID_DESO_UNREAD_COUNT" }, { status: 502 })
@@ -69,25 +60,7 @@ export async function POST(request: Request) {
   const numToFetch = parseInteger(body.numToFetch, 40, 1, 50)
 
   try {
-    const response = await fetchDeSo("get-notifications", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        PublicKeyBase58Check: publicKey,
-        FetchStartIndex: fetchStartIndex,
-        NumToFetch: numToFetch,
-      }),
-      cache: "no-store",
-    })
-
-    if (!response.ok) {
-      return NextResponse.json(
-        { ok: false, error: "DESO_NOTIFICATIONS_UNAVAILABLE" },
-        { status: response.status >= 500 ? 503 : 502 },
-      )
-    }
-
-    const data = await response.json() as Record<string, unknown>
+    const data = await getNotifications({ PublicKeyBase58Check: publicKey, FetchStartIndex: fetchStartIndex, NumToFetch: numToFetch }, { nodeURI: "https://node.deso.org" }) as unknown as Record<string, unknown>
     const notifications = Array.isArray(data.Notifications) ? data.Notifications : []
 
     return NextResponse.json({

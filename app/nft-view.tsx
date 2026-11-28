@@ -1,6 +1,6 @@
 import BackToCollection from "./back-to-collection"
 import CopyNFTLink from "./copy-nft-link"
-import { fetchDeSo } from "./deso-api"
+import { getSingleProfile, getSinglePost, getNFTEntriesForPost, getAllBidsForNFT } from "deso-protocol"
 import EditionOwners from "./edition-owners"
 import NFTMedia from "./nft-media"
 import ViaWatermark from "./via-watermark"
@@ -25,8 +25,8 @@ import { isViaSensitiveContent } from "../lib/via/sensitive-content"
 
 type DeSoPost = {
   Body?: string
-  ImageURLs?: string[]
-  VideoURLs?: string[]
+  ImageURLs?: string[] | null
+  VideoURLs?: string[] | null
   NumNFTCopies?: number
   HasUnlockable?: boolean
   PosterPublicKeyBase58Check?: string
@@ -35,7 +35,7 @@ type DeSoPost = {
   ExtraData?: Record<string, unknown>
   ProfileEntryResponse?: {
     Username?: string
-  }
+  } | null
 }
 
 type DeSoProfile = {
@@ -58,40 +58,12 @@ type NFTEntry = {
   SerialNumber?: number
 }
 
-async function requestDeSo(endpoint: string, postHash: string) {
-  const response = await fetchDeSo(endpoint, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      PostHashHex: postHash,
-      ReaderPublicKeyBase58Check: "",
-    }),
-    cache: "no-store",
-  })
-
-  if (!response.ok) {
-    throw new Error(`DeSo API returned ${response.status}`)
-  }
-
-  return response.json()
-}
-
 async function loadProfileUsername(publicKey?: string) {
   if (!publicKey) return undefined
 
   try {
-    const response = await fetchDeSo("get-single-profile", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ PublicKeyBase58Check: publicKey }),
-      cache: "no-store",
-    })
-
-    if (!response.ok) return undefined
-
-    const data = await response.json()
-    const profile: DeSoProfile =
-      data.Profile ?? data.ProfileEntryResponse ?? {}
+    const data = await getSingleProfile({ PublicKeyBase58Check: publicKey }, { nodeURI: "https://node.deso.org" })
+    const profile: DeSoProfile = data.Profile ?? {}
 
     return typeof profile.Username === "string" ? profile.Username : undefined
   } catch {
@@ -391,20 +363,19 @@ export default async function NFTView({
   backLabel?: string
 }) {
   try {
+    const params = { PostHashHex: postHash, ReaderPublicKeyBase58Check: "" }
+    const options = { nodeURI: "https://node.deso.org" }
     const [postResponse, nftResponse, bidsResponse] = await Promise.all([
-      requestDeSo("get-single-post", postHash),
-      requestDeSo("get-nft-entries-for-nft-post", postHash),
-      requestDeSo("get-nft-bids-for-nft-post", postHash),
+      getSinglePost(params, options),
+      getNFTEntriesForPost(params, options),
+      getAllBidsForNFT(params, options),
     ])
 
     const post: DeSoPost =
-      postResponse.PostFound ?? postResponse.PostFoundResponse ?? {}
+      postResponse.PostFound ?? {}
 
     const entries: NFTEntry[] =
-      nftResponse.NFTEntryResponses ??
-      nftResponse.NFTEntries ??
-      nftResponse.NFTEntryResponse ??
-      []
+      nftResponse.NFTEntryResponses ?? []
     const bidEntries: NFTBidEntry[] = bidsResponse.BidEntryResponses ?? []
 
     const sortedEntries = [...entries].sort(
@@ -521,8 +492,8 @@ export default async function NFTView({
     const nftRecord = normalizeNftRecord({
       postHash,
       creatorPublicKey: post.PosterPublicKeyBase58Check,
-      imageUrls: post.ImageURLs,
-      videoUrls: post.VideoURLs,
+      imageUrls: post.ImageURLs ?? undefined,
+      videoUrls: post.VideoURLs ?? undefined,
       entries,
     })
     const mediaIntegrity = inspectMediaIntegrity(nftRecord.mediaUrls)

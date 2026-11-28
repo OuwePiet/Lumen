@@ -1,4 +1,3 @@
-import { fetchDeSo } from "./deso-api"
 import { getNFTsForUser as sdkGetNFTsForUser } from "deso-protocol"
 
 export type DeSoNFTPost = {
@@ -106,8 +105,8 @@ export async function getCreatedNFTs(publicKey: string, signal?: AbortSignal, on
   const cursors = new Set<string>()
   let cursor = ""
   while (true) {
-    const response = await fetchDeSo("get-nfts-created-by-public-key", {
-      method: "POST", headers: { "Content-Type": "application/json" }, signal,
+    const response = await fetch("https://node.deso.org/api/v0/get-nfts-created-by-public-key", {
+      method: "POST", headers: { "Content-Type": "application/json" }, signal, credentials: "omit", redirect: "error",
       body: JSON.stringify({ PublicKeyBase58Check: publicKey, ReaderPublicKeyBase58Check: "", LastPostHashHex: cursor, NumToFetch: 12 }),
     })
     if (!response.ok) throw new Error("DESO_CREATED_NFTS_UNAVAILABLE")
