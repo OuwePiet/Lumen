@@ -14,32 +14,6 @@ import SponsorPlatform from "../sponsor-platform"
 const SOCIAL_DRAFT_STORAGE_KEY = "via:social:draft:v1"
 const SOCIAL_REPLY_DRAFT_PREFIX = "via:social:reply-draft:v1:"
 const COMPOSER_EMOJI = ["😀", "😄", "😂", "😍", "😎", "🤔", "👏", "👍", "❤️", "🔥", "🎉", "🚀", "🌍", "🎨", "🎵", "✨"] as const
-const POST_REQUEST_TIMEOUT_MS = 20_000
-const DESO_NODE = "https://node.deso.org"
-
-async function fetchJsonWithTimeout<T>(input: RequestInfo | URL, init: RequestInit = {}) {
-  const controller = new AbortController()
-  const timeout = window.setTimeout(() => controller.abort(), POST_REQUEST_TIMEOUT_MS)
-  try {
-    const response = await fetch(input, { ...init, signal: controller.signal })
-    const data = await response.json() as T
-    return { response, data }
-  } catch (error) {
-    if (error instanceof DOMException && error.name === "AbortError") {
-      throw new Error(`DeSo request timed out after ${POST_REQUEST_TIMEOUT_MS / 1000}s`)
-    }
-    if (error instanceof Error) {
-      throw new Error(`DeSo browser request failed: ${error.name}: ${error.message}`)
-    }
-    throw new Error("DeSo browser request failed")
-  } finally {
-    window.clearTimeout(timeout)
-  }
-}
-
-type PrepareResponse = { ok?: boolean; transactionHex?: string; feeNanos?: number | null; error?: string }
-type SubmitResponse = { ok?: boolean; postHashHex?: string | null; transaction?: Record<string, unknown>; error?: string }
-type UploadResponse = { ok?: boolean; imageUrl?: string; error?: string }
 type PostComposerProps = { parentStakeID?: string; compact?: boolean; onDone?: () => void; onCancel?: () => void }
 
 function httpsUrl(value: string) {
