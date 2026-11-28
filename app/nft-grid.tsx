@@ -1,20 +1,20 @@
 import accessibilityStyles from "./accessibility.module.css"
 import CollectionBrowser from "./collection-browser"
 import CollectionLocalizedText from "./collection-localized-text"
-import { fetchDeSo } from "./deso-api"
+import { getSingleProfile, getPostsForUser, getSinglePost, getNFTEntriesForPost } from "deso-protocol"
 import MediaFilter, { type MediaFilterType } from "./media-filter"
 import NFTMedia from "./nft-media"
 import ViaWatermark from "./via-watermark"
 import { isViaSensitiveContent } from "../lib/via/sensitive-content"
 
 type DeSoPost = {
-  PostHashHex?: string
+  PostHashHex?: string | null
   Body?: string
-  ImageURLs?: string[]
-  VideoURLs?: string[]
+  ImageURLs?: string[] | null
+  VideoURLs?: string[] | null
   NumNFTCopies?: number
   IsNFT?: boolean
-  ProfileEntryResponse?: { Username?: string }
+  ProfileEntryResponse?: { Username?: string } | null
   PostExtraData?: Record<string, unknown>
   ExtraData?: Record<string, unknown>
 }
@@ -42,15 +42,8 @@ function mediaFilterType(post: DeSoPost): MediaFilterType {
 }
 
 async function loadCollectionOwner(username: string) {
-  const response = await fetchDeSo("get-single-profile", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ Username: username }),
-    cache: "no-store",
-  })
-  if (!response.ok) return null
-  const data = await response.json()
-  const profile: DeSoProfile = data.Profile ?? data.ProfileEntryResponse ?? {}
+  const data = await getSingleProfile({ Username: username }, { nodeURI: "https://node.deso.org" })
+  const profile: DeSoProfile = data.Profile ?? {}
   if (!profile.Username || !profile.PublicKeyBase58Check) return null
   return profile
 }
@@ -62,20 +55,13 @@ async function loadAutomaticNFTCount(publicKey: string) {
   const discoveredNFTPostHashes: string[] = []
   const seenCursors = new Set<string>()
   while (true) {
-    const response = await fetchDeSo("get-posts-for-public-key", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+    const data = await getPostsForUser({
         PublicKeyBase58Check: publicKey,
         ReaderPublicKeyBase58Check: "",
         LastPostHashHex: lastPostHashHex,
         NumToFetch: 12,
         MediaRequired: false,
-      }),
-      cache: "no-store",
-    })
-    if (!response.ok) return null
-    const data = await response.json()
+      }, { nodeURI: "https://node.deso.org" })
     const posts: DeSoPost[] = data.Posts ?? []
     if (posts.length === 0) break
     checkedPosts += posts.length
@@ -96,20 +82,11 @@ async function loadAutomaticNFTCount(publicKey: string) {
 }
 
 async function loadNFT(postHash: string) {
-  const requestOptions = {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ PostHashHex: postHash, ReaderPublicKeyBase58Check: "" }),
-    cache: "no-store" as const,
-  }
-  const [postResponse, nftResponse] = await Promise.all([
-    fetchDeSo("get-single-post", requestOptions),
-    fetchDeSo("get-nft-entries-for-nft-post", requestOptions),
-  ])
-  if (!postResponse.ok || !nftResponse.ok) return null
-  const [postData, nftData] = await Promise.all([postResponse.json(), nftResponse.json()])
-  const post: DeSoPost = postData.PostFound ?? postData.PostFoundResponse ?? {}
-  const entries: NFTEntry[] = nftData.NFTEntryResponses ?? nftData.NFTEntries ?? nftData.NFTEntryResponse ?? []
+  const params = { PostHashHex: postHash, ReaderPublicKeyBase58Check: "" }
+  const options = { nodeURI: "https://node.deso.org" }
+  const [postData, nftData] = await Promise.all([getSinglePost(params, options), getNFTEntriesForPost(params, options)])
+  const post: DeSoPost = postData.PostFound ?? {}
+  const entries: NFTEntry[] = nftData.NFTEntryResponses ?? []
   const forSaleCount = entries.filter((entry) => entry.IsForSale).length
   const buyNowPrices = entries.filter((entry) => entry.IsForSale).map((entry) => entry.BuyNowPriceNanos).filter((price): price is number => typeof price === "number" && price > 0)
   const lowestBuyNowPrice = buyNowPrices.length > 0 ? Math.min(...buyNowPrices) : undefined

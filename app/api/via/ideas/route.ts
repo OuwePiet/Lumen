@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto"
 import { NextResponse } from "next/server"
-import { fetchDeSo } from "../../../deso-api"
+import { getSingleProfile } from "deso-protocol"
 import { isViaIdeasStorageConfigured, listPrivateJson, putPrivateJson } from "../../../via-private-blob"
 
 export const dynamic = "force-dynamic"
@@ -11,14 +11,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 async function resolveOwnerPublicKey() {
   try {
-    const response = await fetchDeSo("get-single-profile", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ PublicKeyBase58Check: "", Username: "OuwePiet" }),
-      cache: "no-store",
-    })
-    if (!response.ok) return null
-    const data = await response.json() as { Profile?: { PublicKeyBase58Check?: unknown } }
+    const data = await getSingleProfile({ Username: "OuwePiet" }, { nodeURI: "https://node.deso.org" })
     const key = data.Profile?.PublicKeyBase58Check
     return typeof key === "string" && PUBLIC_KEY_RE.test(key) ? key : null
   } catch {
@@ -41,11 +34,11 @@ function anonymousFingerprint(request: Request) {
 
 async function validateOwnerJwt(publicKey: string, jwt: string) {
   try {
-    const response = await fetchDeSo("get-user-global-metadata", {
+    const response = await fetch("https://node.deso.org/api/v0/get-user-global-metadata", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ UserPublicKeyBase58Check: publicKey, JWT: jwt }),
-      cache: "no-store",
+      cache: "no-store", redirect: "error", credentials: "omit",
     })
     return response.ok
   } catch {

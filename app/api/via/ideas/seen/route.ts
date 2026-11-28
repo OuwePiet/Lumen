@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { fetchDeSo } from "../../../../deso-api"
+import { getSingleProfile } from "deso-protocol"
 import { isViaIdeasStorageConfigured, listPrivateJson, putPrivateJson } from "../../../../via-private-blob"
 
 export const dynamic = "force-dynamic"
@@ -12,16 +12,11 @@ async function authorized(request: Request) {
   const jwt = auth.startsWith("Bearer ") ? auth.slice(7).trim() : ""
   if (!KEY_RE.test(key) || !jwt) return false
   try {
-    const owner = await fetchDeSo("get-single-profile", {
-      method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ PublicKeyBase58Check: "", Username: "OuwePiet" }), cache: "no-store",
-    })
-    if (!owner.ok) return false
-    const profile = await owner.json() as { Profile?: { PublicKeyBase58Check?: string } }
+    const profile = await getSingleProfile({ Username: "OuwePiet" }, { nodeURI: "https://node.deso.org" })
     if (profile.Profile?.PublicKeyBase58Check !== key) return false
-    const verification = await fetchDeSo("get-user-global-metadata", {
+    const verification = await fetch("https://node.deso.org/api/v0/get-user-global-metadata", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ UserPublicKeyBase58Check: key, JWT: jwt }), cache: "no-store",
+      body: JSON.stringify({ UserPublicKeyBase58Check: key, JWT: jwt }), cache: "no-store", redirect: "error", credentials: "omit",
     })
     return verification.ok
   } catch { return false }

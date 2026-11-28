@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
-import { fetchDeSo } from "./deso-api"
+import { getProfiles } from "deso-protocol"
 import PublicAccountNFTs from "./public-account-nfts"
 
 type DeSoProfile = {
@@ -153,23 +153,9 @@ export default function AccountLookup({ onAccountSelected }: { onAccountSelected
         return
       }
 
-      const response = await fetchDeSo("get-profiles", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ UsernamePrefix: requested, NumToFetch: 25, ReaderPublicKeyBase58Check: "" }),
-        signal: controller.signal,
-      })
-      if (!response.ok) {
-        setError("The DeSo account could not be checked right now.")
-        return
-      }
-
-      const data = await response.json()
-      const profiles: DeSoProfile[] = Array.isArray(data.ProfilesFound)
-        ? data.ProfilesFound
-        : Array.isArray(data.Profiles)
-          ? data.Profiles
-          : []
+      const data = await getProfiles({ UsernamePrefix: requested, NumToFetch: 25, ReaderPublicKeyBase58Check: "", PublicKeyBase58Check: "", Username: "", Description: "", OrderBy: "", ModerationType: "", FetchUsersThatHODL: false, AddGlobalFeedBool: false }, { nodeURI: "https://node.deso.org" })
+      if (controller.signal.aborted) return
+      const profiles: DeSoProfile[] = data.ProfilesFound ?? []
       const usableProfiles = profiles.filter((candidate) =>
         typeof candidate.Username === "string" &&
         candidate.Username.length <= MAX_USERNAME_LENGTH &&
@@ -183,7 +169,7 @@ export default function AccountLookup({ onAccountSelected }: { onAccountSelected
       }
       setMatches(usableProfiles.slice(0, 10))
     } catch (lookupError) {
-      if (!(lookupError instanceof DOMException && lookupError.name === "AbortError")) setError("The DeSo account could not be checked right now.")
+      if (!controller.signal.aborted && !(lookupError instanceof DOMException && lookupError.name === "AbortError")) setError("The DeSo account could not be checked right now.")
     } finally {
       if (lookupController.current === controller) {
         lookupController.current = null

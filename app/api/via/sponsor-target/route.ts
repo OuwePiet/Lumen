@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { fetchDeSo } from "../../../deso-api"
+import { getSingleProfile, getPostsForUser } from "deso-protocol"
 
 export const dynamic = "force-dynamic"
 
@@ -12,38 +12,19 @@ type Post = {
 
 export async function GET() {
   try {
-    const [profileResponse, postsResponse] = await Promise.all([
-      fetchDeSo("get-single-profile", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ PublicKeyBase58Check: "", Username: "OuwePiet" }),
-        cache: "no-store",
-      }),
-      fetchDeSo("get-posts-for-public-key", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          PublicKeyBase58Check: "",
-          Username: "OuwePiet",
-          ReaderPublicKeyBase58Check: "",
-          NumToFetch: 25,
-          MediaRequired: false,
-        }),
-        cache: "no-store",
-      }),
+    const options = { nodeURI: "https://node.deso.org" }
+    const [profileData, postsData] = await Promise.all([
+      getSingleProfile({ Username: "OuwePiet" }, options),
+      getPostsForUser({ Username: "OuwePiet", ReaderPublicKeyBase58Check: "", NumToFetch: 25, MediaRequired: false }, options).catch(() => null),
     ])
-
-    if (!profileResponse.ok) return NextResponse.json({ ok: false }, { status: 503 })
-    const profileData = await profileResponse.json() as { Profile?: { PublicKeyBase58Check?: unknown } }
     const publicKey = profileData.Profile?.PublicKeyBase58Check
     if (typeof publicKey !== "string" || publicKey.length < 40) return NextResponse.json({ ok: false }, { status: 503 })
 
     let postHash: string | null = null
-    if (postsResponse.ok) {
-      const postsData = await postsResponse.json() as { Posts?: Post[] }
+    if (postsData) {
       const posts = Array.isArray(postsData.Posts) ? postsData.Posts : []
       const marked = posts.find((post) => {
-        const extra = post.PostExtraData ?? post.ExtraData
+        const extra = post.PostExtraData
         return extra && typeof extra === "object" && !Array.isArray(extra) && String(extra.ViaSponsorPlatform ?? "").trim() === "1"
       })
       const named = posts.find((post) => /sponsors+via|sponsors+platform/i.test(post.Body ?? ""))

@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from "react"
 import { ArrowLeft, Search, SquarePen } from "lucide-react"
 import { viaModernIdentity } from "../deso-identity-modern"
 import ParticipationGate from "../participation-gate"
-import { fetchDeSo } from "../deso-api"
+import { getDMThreads, getPaginatedDMThread, getProfiles } from "deso-protocol"
 import { sendViaDMTransaction, getViaDefaultDMGroups } from "./deso-dm-transaction"
 import { readViaLocalSettings, VIA_SETTINGS_EVENT, type ViaLanguage } from "../via-local-settings"
 
@@ -269,18 +269,10 @@ export default function MessagesClient() {
     const controller = new AbortController()
     setLoading(true)
     setError("")
-    void fetchDeSo("get-user-dm-threads-ordered-by-timestamp", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ UserPublicKeyBase58Check: publicKey }),
-      cache: "no-store",
-      signal: controller.signal,
-    })
-      .then(async (response) => {
-        if (!response.ok) throw new Error("MESSAGES_UNAVAILABLE")
-        return await response.json() as ThreadsResponse
-      })
-      .then((data) => {
+    void getDMThreads({ UserPublicKeyBase58Check: publicKey }, { nodeURI: "https://node.deso.org" })
+      .then((result) => {
+        if (controller.signal.aborted) return
+        const data = result as unknown as ThreadsResponse
         const nextThreads = threadList(data)
         setThreads(nextThreads)
         setProfiles(data.PublicKeyToProfileEntryResponse ?? data.PublicKeyToProfileEntry ?? {})
@@ -288,9 +280,9 @@ export default function MessagesClient() {
         setSelectedKey((current) => current || first)
       })
       .catch((reason) => {
-        if (!(reason instanceof DOMException && reason.name === "AbortError")) setError("MESSAGES_UNAVAILABLE")
+        if (!controller.signal.aborted && !(reason instanceof DOMException && reason.name === "AbortError")) setError("MESSAGES_UNAVAILABLE")
       })
-      .finally(() => setLoading(false))
+      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
   }, [publicKey])
 
@@ -330,33 +322,25 @@ export default function MessagesClient() {
     const controller = new AbortController()
     setThreadLoading(true)
     setThreadError("")
-    void fetchDeSo("get-paginated-messages-for-dm-thread", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+    void getPaginatedDMThread({
         UserGroupOwnerPublicKeyBase58Check: publicKey,
         UserGroupKeyName: userGroup.AccessGroupKeyName,
         PartyGroupOwnerPublicKeyBase58Check: selected.key,
         PartyGroupKeyName: partyGroup.AccessGroupKeyName,
         StartTimeStampString: (Date.now() * 1_000_000).toString(),
         MaxMessagesToFetch: 25,
-      }),
-      cache: "no-store",
-      signal: controller.signal,
-    })
-      .then(async (response) => {
-        if (!response.ok) throw new Error("MESSAGES_UNAVAILABLE")
-        return await response.json() as DMThreadResponse
-      })
-      .then((data) => {
+      }, { nodeURI: "https://node.deso.org" })
+      .then((result) => {
+        if (controller.signal.aborted) return
+        const data = result as unknown as DMThreadResponse
         const messages = Array.isArray(data.ThreadMessages) ? data.ThreadMessages : []
         setThreadMessages(messages)
         setThreadHasMore(messages.length === 25)
       })
       .catch((reason) => {
-        if (!(reason instanceof DOMException && reason.name === "AbortError")) setThreadError("MESSAGES_UNAVAILABLE")
+        if (!controller.signal.aborted && !(reason instanceof DOMException && reason.name === "AbortError")) setThreadError("MESSAGES_UNAVAILABLE")
       })
-      .finally(() => setThreadLoading(false))
+      .finally(() => { if (!controller.signal.aborted) setThreadLoading(false) })
 
     return () => controller.abort()
   }, [publicKey, selected?.key, selected?.thread])
@@ -396,21 +380,14 @@ export default function MessagesClient() {
     setThreadLoading(true)
     setThreadError("")
     try {
-      const response = await fetchDeSo("get-paginated-messages-for-dm-thread", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const data = await getPaginatedDMThread({
           UserGroupOwnerPublicKeyBase58Check: publicKey,
           UserGroupKeyName: userGroup.AccessGroupKeyName,
           PartyGroupOwnerPublicKeyBase58Check: selected.key,
           PartyGroupKeyName: partyGroup.AccessGroupKeyName,
           StartTimeStampString: oldestTimestampString,
           MaxMessagesToFetch: 25,
-        }),
-        cache: "no-store",
-      })
-      if (!response.ok) throw new Error("MESSAGES_UNAVAILABLE")
-      const data = await response.json() as DMThreadResponse
+        }, { nodeURI: "https://node.deso.org" }) as unknown as DMThreadResponse
       const next = Array.isArray(data.ThreadMessages) ? data.ThreadMessages : []
       setThreadMessages((current) => [...current, ...next])
       setThreadHasMore(next.length === 25)
@@ -432,10 +409,7 @@ export default function MessagesClient() {
         setRecipientResults([{ PublicKeyBase58Check: query }])
         return
       }
-      const response = await fetchDeSo("get-profiles", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const data = await getProfiles({
           PublicKeyBase58Check: "",
           Username: "",
           UsernamePrefix: query.replace(/^@/, ""),
@@ -446,11 +420,7 @@ export default function MessagesClient() {
           ModerationType: "",
           FetchUsersThatHODL: false,
           AddGlobalFeedBool: false,
-        }),
-        cache: "no-store",
-      })
-      if (!response.ok) throw new Error("PROFILE_SEARCH_UNAVAILABLE")
-      const data = await response.json() as { ProfilesFound?: Profile[] | null }
+        }, { nodeURI: "https://node.deso.org" }) as unknown as { ProfilesFound?: Profile[] | null }
       setRecipientResults((data.ProfilesFound ?? []).filter((profile) => profile.PublicKeyBase58Check && profile.PublicKeyBase58Check !== publicKey))
     } catch {
       setSendError("MESSAGES_UNAVAILABLE")
@@ -495,21 +465,16 @@ export default function MessagesClient() {
     const encryptedMessage = await viaModernIdentity.encryptMessage(recipientGroup.AccessGroupPublicKeyBase58Check, message)
     await sendViaDMTransaction(senderGroup, recipientGroup, encryptedMessage, activeReply?.timestamp)
     setDraft("")
-    const response = await fetchDeSo("get-paginated-messages-for-dm-thread", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+    const refreshed = await getPaginatedDMThread({
         UserGroupOwnerPublicKeyBase58Check: publicKey,
         UserGroupKeyName: senderGroup.AccessGroupKeyName,
         PartyGroupOwnerPublicKeyBase58Check: selected.key,
         PartyGroupKeyName: recipientGroup.AccessGroupKeyName,
         StartTimeStampString: (Date.now() * 1_000_000).toString(),
         MaxMessagesToFetch: 25,
-      }),
-      cache: "no-store",
-    })
-    if (response.ok) {
-      const data = await response.json() as DMThreadResponse
+      }, { nodeURI: "https://node.deso.org" }).catch(() => null)
+    if (refreshed) {
+      const data = refreshed as unknown as DMThreadResponse
       const messages = Array.isArray(data.ThreadMessages) ? data.ThreadMessages : []
       setThreadMessages(messages)
       setThreadHasMore(messages.length === 25)
