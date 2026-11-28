@@ -11,6 +11,7 @@ import LikeButton from "./like-button"
 import FollowButton from "./follow-button"
 import RepostButton from "./repost-button"
 import DiamondButton from "./diamond-button"
+import NFTSaleStrip from "./nft-sale-strip"
 import ScrollTopButton from "./scroll-top-button"
 import LocalSaveButton from "./local-save-button"
 import PollVoteControl from "./poll-vote-control"
@@ -503,6 +504,8 @@ export default function PublicPosts({ initialPost, bookmarkHashes }: { initialPo
                   <PostActionsMenu postHash={post.postHash} body={post.body} publicKey={post.publicKey} authenticated={Boolean(session)} />
                   {isOwnPost ? <Link href={`/edit-post?post=${encodeURIComponent(post.postHash)}`} className="rounded-full border border-[#8fd4a9]/45 px-3 py-1 text-[#9adbb2]">Edit</Link> : null}
                 </div>
+
+                {post.isNft ? <NFTSaleStrip postHash={post.postHash} /> : null}
 
                 {actionLoginPost === post.postHash && !session ? (
                   <div role="status" className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-[#8fd4a9]/35 p-3 text-sm text-zinc-300">
