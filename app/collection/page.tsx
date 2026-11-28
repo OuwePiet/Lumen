@@ -37,8 +37,7 @@ export default function CollectionPage() {
 
       <div style={{ position: "relative", zIndex: 2 }}>
         <NfViaTopbar />
-        <CollectionHub />
-        <NFTGrid />
+        <CollectionHub><NFTGrid /></CollectionHub>
         <div style={{ maxWidth: 1480, margin: "0 auto", padding: "0 20px 8px" }}>
           <ViaPriceBoard />
           <ViaStoragePriceBoard />
