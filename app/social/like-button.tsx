@@ -12,8 +12,6 @@ type Props = {
   variant?: "default" | "icon"
 }
 
-type PrepareResponse = { ok?: boolean; transactionHex?: string; feeNanos?: number | null; error?: string }
-type SubmitResponse = { ok?: boolean; error?: string }
 
 export default function LikeButton({ postHash, initialCount, initialLiked = false, variant = "default" }: Props) {
   const [session, setSession] = useState<ViaModernIdentityUser | null>(null)

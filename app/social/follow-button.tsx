@@ -10,8 +10,6 @@ type Props = {
   followedUsername?: string
 }
 
-type PrepareResponse = { ok?: boolean; transactionHex?: string; feeNanos?: number | null; error?: string }
-type SubmitResponse = { ok?: boolean; error?: string }
 type StatusResponse = { ok?: boolean; following?: boolean; self?: boolean; error?: string }
 
 export default function FollowButton({ followedPublicKey, variant = "default", followedUsername = "this user" }: Props) {

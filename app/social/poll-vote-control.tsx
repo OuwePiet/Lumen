@@ -11,16 +11,7 @@ type Props = {
   options: string[]
 }
 
-type PrepareResponse = {
-  ok?: boolean
-  transactionHex?: string
-  feeNanos?: number | null
-  spendAmountNanos?: number | null
-  option?: string
-  error?: string
-}
 
-type SubmitResponse = { ok?: boolean; error?: string }
 
 function safeOptions(options: string[]) {
   return options

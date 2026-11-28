@@ -22,13 +22,6 @@ type Props = {
   hasUnlockable: boolean
 }
 
-type PrepareResponse = {
-  ok?: boolean
-  transactionHex?: string
-  feeNanos?: number | null
-  error?: string
-}
-
 function desoToSafeNanos(input: string) {
   const trimmed = input.trim()
   if (!/^\d+(?:\.\d{0,9})?$/.test(trimmed)) return null
