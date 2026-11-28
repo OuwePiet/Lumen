@@ -24,7 +24,7 @@ export default async function SocialPage({ searchParams }: { searchParams: Promi
       <SocialLocalizer />
       <PostComposeShortcut />
       <div className="mx-auto w-full min-w-0 max-w-5xl [&_article]:min-w-0 [&_section]:min-w-0 [&_input]:max-w-full [&_textarea]:max-w-full">
-        <header className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
+        <header className="mb-0 flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
           <div data-via-postoffice-title>
             <img data-via-postoffice-pen src="/92D560F9-D984-4958-93C6-00C657796928.png" alt="" aria-hidden="true" />
             <div>
@@ -35,13 +35,10 @@ export default async function SocialPage({ searchParams }: { searchParams: Promi
 
 
 
-        <div className="mt-2">
+        <div aria-label="VIA Post Office feed" className="min-w-0">
           <FeedChoice />
-        </div>
-
-        <section className="mt-0" aria-label="VIA Post Office feed">
           <PublicPosts initialPost={initialPost} />
-        </section>
+        </div>
 
 
         <details className="mt-3 rounded-2xl border border-white/10 bg-black/25 p-3 text-sm text-zinc-500 sm:mt-5 sm:p-4">
