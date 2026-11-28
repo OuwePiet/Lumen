@@ -1,7 +1,6 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { fetchViaRates, type ViaRates } from "../via-live-rates"
 import {
   readViaLocalSettings,
   saveViaLocalSettings,
@@ -16,7 +15,6 @@ const flags: Record<ViaLanguage | "Hindi", string> = {
 
 export default function NfViaTopbar() {
   const [language, setLanguage] = useState<ViaLanguage>("English")
-  const [rates, setRates] = useState<ViaRates | null>(null)
 
   useEffect(() => {
     const sync = () => {
@@ -24,21 +22,14 @@ export default function NfViaTopbar() {
     }
     sync()
     window.addEventListener(VIA_SETTINGS_EVENT, sync)
-    void fetchViaRates().then(setRates).catch(() => setRates(null))
     return () => window.removeEventListener(VIA_SETTINGS_EVENT, sync)
   }, [])
 
-  const usd = rates?.rates?.USD
-  const eur = rates?.rates?.EUR
 
   return (
     <div className="nf-via-topbar" aria-label="VIAnft controls">
-      <div className="nf-via-topbar-item nf-via-rate" aria-label="DeSo price">
-        <strong>DESO</strong>
-        <span>{typeof usd === "number" ? `$${usd.toLocaleString(undefined, { maximumFractionDigits: 3 })}` : "—"}</span>
-        <span className="nf-via-eur">{typeof eur === "number" ? `€${eur.toLocaleString(undefined, { maximumFractionDigits: 3 })}` : ""}</span>
-      </div>
-      <label className="nf-via-language">
+
+      <label data-via-localized className="nf-via-language">
         <span aria-hidden="true">{flags[language] ?? "🌐"}</span>
         <select
           aria-label="Language"
