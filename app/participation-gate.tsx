@@ -37,9 +37,11 @@ export default function ParticipationGate({
     }
   }
 
+  if (session) return null
+
   return (
     <aside
-      aria-label="VIA participation boundary"
+      aria-label="DeSo login"
       style={{
         marginTop: compact ? 12 : 20,
         border: "1px solid rgba(143,212,169,.32)",
@@ -53,7 +55,7 @@ export default function ParticipationGate({
       </p>
       <p style={{ margin: "7px 0 0", color: "#aebbb4", lineHeight: 1.55, fontSize: 13 }}>
         {session
-          ? `VIA received a successful DeSo Identity login for ${shortPublicKey(session.publicKey)}. Released Social write controls can use this participation state; each write still follows its own guarded approval path.`
+          ? `DeSo Identity connected.`
           : text}
       </p>
       <div style={{ marginTop: 12, display: "flex", gap: 9, flexWrap: "wrap" }}>
@@ -71,7 +73,7 @@ export default function ParticipationGate({
       {status === "waiting" ? <p style={{ margin: "10px 0 0", color: "#9adbb2", fontSize: 12 }}>Waiting for DeSo Identity…</p> : null}
       {status === "blocked" ? <p role="status" style={{ margin: "10px 0 0", color: "#d7b98e", fontSize: 12 }}>DeSo Identity could not complete the login. Try again.</p> : null}
       <p style={{ margin: "10px 0 0", color: "#7f8c85", fontSize: 11, lineHeight: 1.45 }}>
-        VIA accepts the login only from the DeSo Identity origin and only when Identity returns credentials for the selected account. A login is an access step, not a VIA trust badge. Financial and NFT transactions still need their own approval/signing flow.
+        DeSo Identity manages account authorization and transaction signing.
       </p>
     </aside>
   )
