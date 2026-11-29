@@ -60,12 +60,7 @@ export default async function MarketMyBidsPage({ searchParams }: { searchParams:
       </div>
 
       {!publicKey ? (
-        <><MyBidsIdentityRedirect /><form className="mt-4 rounded-xl border border-zinc-800 bg-black/20 p-3">
-          <label className="text-sm text-zinc-300">DeSo public key
-            <input name="publicKey" required placeholder="BC1…" className="mt-2 block w-full rounded-lg border border-zinc-800 bg-black px-3 py-2 text-sm" />
-          </label>
-          <button className="mt-3 rounded-lg border border-[#285f40] px-4 py-2 text-sm font-semibold text-[#9adbb2]">Show bids</button>
-        </form></>
+        <><MyBidsIdentityRedirect /><p className="mt-4 rounded-xl border border-zinc-800 bg-black/20 p-4 text-sm text-zinc-400">Connect your DeSo account from the VIA homepage to view your bids.</p></>
       ) : error ? <p className="mt-4 text-sm text-amber-300">{error}</p> : bids.length === 0 ? (
         <p className="mt-4 rounded-xl border border-zinc-800 p-5 text-sm text-zinc-400">No active NFT bids found for this DeSo account.</p>
       ) : (

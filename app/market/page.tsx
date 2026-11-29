@@ -97,14 +97,7 @@ export default async function MarketPage({ searchParams }: { searchParams: Promi
       </nav>
 
       {!publicKey ? (
-        <><MarketIdentityRedirect /><section className="mt-4 rounded-xl border border-zinc-800 bg-black/20 p-3" aria-labelledby="market-account-heading">
-          <h2 id="market-account-heading" className="text-sm font-semibold text-zinc-200"><MarketLocalizedText kind="chooseAccount" /></h2>
-          <p className="mt-1 text-sm text-zinc-500"><MarketLocalizedText kind="readOnly" /></p>
-          <form className="mt-4 flex flex-wrap gap-3">
-            <input name="publicKey" required placeholder="DeSo public key (BC1…)" aria-label="DeSo public key" className="min-w-0 flex-1 rounded-lg border border-zinc-800 bg-black px-3 py-2 text-sm" />
-            <button className="rounded-lg border border-[#285f40] px-4 py-2 text-sm font-semibold text-[#9adbb2]"><MarketLocalizedText kind="openMarket" /></button>
-          </form>
-        </section></>
+        <><MarketIdentityRedirect /><p className="mt-4 rounded-xl border border-zinc-800 bg-black/20 p-4 text-sm text-zinc-400">Connect your DeSo account from the VIA homepage to view its listings and transfers.</p></>
       ) : error ? <p className="mt-4 text-sm text-amber-300"><MarketLocalizedText kind="loadError" /></p> : (
         <>
           <section id="listings" className="mt-5 scroll-mt-24">
