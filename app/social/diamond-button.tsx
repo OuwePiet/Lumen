@@ -2,11 +2,11 @@
 import {sendDiamonds,identity,getDiamondsForPost,getSinglePost} from "deso-protocol"
 import { DIAMOND_LEVEL_MAP } from "deso-protocol/src/identity/constants.js"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { Popover } from "@base-ui/react/popover"
 import { Gem, TrendingUp } from "lucide-react"
 import { viaModernIdentity } from "../deso-identity-modern"
-import { fetchViaRates } from "../via-live-rates"
+import { getViaUsdRate, getViaUsdServerRate, subscribeViaUsdRate } from "../via-live-rates"
 import { readViaLocalSettings, VIA_SETTINGS_EVENT, type ViaLanguage } from "../via-local-settings"
 import PublicAccountLabel from "../public-account-label"
 import { useViaIdentitySession } from "../use-via-identity-session"
@@ -33,7 +33,7 @@ export default function DiamondButton({ postHash, receiverPublicKey, initialCoun
   const leafRain = celebrate ? <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-[90] overflow-hidden">{Array.from({ length: 28 }, (_, i) => <span key={i} className="absolute top-[-12%] animate-[viaLeafFall_4s_ease-in_forwards]" style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 10) * 0.20}s`, transform: `rotate(${i * 41}deg)` }}><img src="/via-leaf.svg" alt="" width="36" height="34" className="h-9 w-9 object-contain" /></span>)}<style>{`@keyframes viaLeafFall { from { translate: 0 -10vh; opacity: 1 } to { translate: 8vw 115vh; opacity: 0 } }`}</style></div> : null
   const [status, setStatus] = useState<"idle" | "preparing" | "submitting" | "done" | "error">("idle")
   const [message, setMessage] = useState("")
-  const [desoUsd, setDesoUsd] = useState<number | null>(null)
+  const desoUsd = useSyncExternalStore(subscribeViaUsdRate, getViaUsdRate, getViaUsdServerRate)
   const [recipientOpen, setRecipientOpen] = useState(false)
   const reader = useViaIdentitySession()?.publicKey
   const ownPost = reader === receiverPublicKey
@@ -58,11 +58,6 @@ export default function DiamondButton({ postHash, receiverPublicKey, initialCoun
     return () => controller.abort()
   }, [menuOpen, postHash, reader])
 
-  useEffect(() => {
-    const controller = new AbortController()
-    fetchViaRates(controller.signal).then((rates) => setDesoUsd(rates.rates?.USD ?? null)).catch(() => setDesoUsd(null))
-    return () => controller.abort()
-  }, [])
 
   function diamondUsd(nanos: number) {
     if (!Number.isFinite(nanos) || !desoUsd) return null
@@ -193,7 +188,7 @@ export default function DiamondButton({ postHash, receiverPublicKey, initialCoun
                   {language === "Dutch" ? "Je kunt geen diamant aan je eigen bericht geven." : "You can’t give a Diamond to your own post."}
                 </span>
               ) : diamondValues.map(({ level, nanos }) => {
-                const price = diamondUsd(nanos) ?? (nanos / 1_000_000_000) + " DESO"
+                const price = diamondUsd(nanos) ?? `L${level}`
                 return (
                   <button key={level} type="button" disabled={busy || (previousLevel !== null && level <= previousLevel)}
                     onClick={() => void prepare(level)} aria-label={"Verstuur diamantniveau " + level + " · " + price}
