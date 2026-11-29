@@ -16,7 +16,6 @@ import LocalSaveButton from "../social/local-save-button"
 import PostShareButton from "../social/post-share-button"
 import PostActionsMenu from "../social/post-actions-menu"
 import XShareButton from "../x-share-button"
-import { translateViaTextLocally } from "../via-local-translation"
 
 type PublicProfile = {
   publicKey: string
@@ -234,7 +233,6 @@ export default function ProfilePage() {
   const [replyCommentsBusy, setReplyCommentsBusy] = useState(false)
   const [replyCommentsError, setReplyCommentsError] = useState(false)
   const [commentsRefresh, setCommentsRefresh] = useState(0)
-  const [replyTranslation, setReplyTranslation] = useState<{ hash: string; text: string; message: string } | null>(null)
   useEffect(() => {
     if (!replyingToOwnPost) { setReplyComments([]); setReplyParent(null); return }
     const controller = new AbortController()
@@ -353,7 +351,6 @@ export default function ProfilePage() {
       <PostShareButton postHash={reply.postHash} />
       {reply.publicKey ? <LocalSaveButton postHash={reply.postHash} body={reply.body} publicKey={reply.publicKey} timestampNanos={0} /> : null}
       <PostActionsMenu postHash={reply.postHash} body={reply.body} publicKey={reply.publicKey} authenticated={Boolean(true)} />
-      {replyTranslation?.hash === reply.postHash ? <span className="basis-full rounded-lg border border-zinc-800 p-2 text-xs text-zinc-300">{replyTranslation.text || replyTranslation.message}</span> : null}
     </>
   }
 

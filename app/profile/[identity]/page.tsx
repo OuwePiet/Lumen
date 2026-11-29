@@ -17,7 +17,6 @@ import { viaModernIdentity } from "../../deso-identity-modern"
 import FollowButton from "../../social/follow-button"
 import ProfileActionMenu from "../profile-action-menu"
 import ViaIdentityStatusMarks from "../../via-identity-status"
-import { translateViaTextLocally } from "../../via-local-translation"
 import { readViaLocalSettings } from "../../via-local-settings"
 
 type PublicProfile = {
@@ -97,7 +96,6 @@ export default function PublicProfilePage() {
   const [postsError, setPostsError] = useState("")
   const [hasSession, setHasSession] = useState(false)
   const [replyingTo, setReplyingTo] = useState<string | null>(null)
-  const [translation, setTranslation] = useState<{ hash: string; text: string; message: string } | null>(null)
 
   useEffect(() => viaModernIdentity.subscribe((user) => setHasSession(Boolean(user))), [])
 
@@ -304,7 +302,6 @@ export default function PublicProfilePage() {
                         <LocalSaveButton postHash={post.postHash} body={post.body} publicKey={post.publicKey} timestampNanos={post.timestampNanos} />
                         <PostActionsMenu postHash={post.postHash} body={post.body} publicKey={post.publicKey} authenticated={Boolean(hasSession)} />
                       </div>
-                      {translation?.hash === post.postHash ? <div className="mt-3 rounded-xl border border-[#8fd4a9]/35 bg-black/40 p-3 text-sm text-zinc-300"><div className="flex justify-end"><button type="button" onClick={() => setTranslation(null)} className="rounded-md border border-zinc-700 px-2 py-1">Sluiten</button></div><p className="mt-2 whitespace-pre-wrap break-words">{translation.text || translation.message}</p></div> : null}
                       {hasSession && replyingTo === post.postHash ? <div className="mt-3"><PostComposer parentStakeID={post.postHash} compact onDone={() => setReplyingTo(null)} /></div> : null}
                     </article>
                   ))}

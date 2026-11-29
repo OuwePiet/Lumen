@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import { Mic, MicOff } from "lucide-react"
 import { usePathname } from "next/navigation"
-import { readViaLocalSettings } from "./via-local-settings"
+import { readViaWorldLocale } from "./via-local-settings"
 
 // @OuwePiet2026 provenance; not a cryptographic signature.
 type Recognition = {
@@ -36,8 +36,7 @@ export default function ViaHeaderMicrophone({ onTranscript, onFallback }: { onTr
     const Factory = w.SpeechRecognition || w.webkitSpeechRecognition
     if (!window.isSecureContext || !Factory) { setStatus("Spraakherkenning niet beschikbaar; gebruik het zoekveld."); onFallback(); return }
     const next = new Factory()
-    const viaLanguage = readViaLocalSettings().interfaceLanguage
-    next.lang = ({ Dutch: "nl-NL", English: "en-US", French: "fr-FR", Spanish: "es-ES", Chinese: "zh-CN", Hindi: "hi-IN" } as const)[viaLanguage] ?? "en-US"
+    next.lang = readViaWorldLocale()
     next.continuous = false
     next.interimResults = false
     next.onresult = event => {
