@@ -190,9 +190,11 @@ export default function ViaSiteHeader() {
       refreshKnownAccounts()
     })
     window.addEventListener(VIA_SETTINGS_EVENT, syncSettings)
+    window.addEventListener("languagechange", syncSettings)
     return () => {
       unsubscribeIdentity()
       window.removeEventListener(VIA_SETTINGS_EVENT, syncSettings)
+      window.removeEventListener("languagechange", syncSettings)
     }
   }, [])
 
