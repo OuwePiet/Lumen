@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from "react"
 import { MoreHorizontal } from "lucide-react"
 import XShareButton from "../x-share-button"
 import FollowButton from "./follow-button"
-import { readViaLocalSettings } from "../via-local-settings"
+import { readViaWorldLocale } from "../via-local-settings"
 import { translateViaTextLocally } from "../via-local-translation"
 export default function PostActionsMenu({postHash,body,publicKey,authenticated=false,onReward}:{postHash:string;body:string;publicKey?:string;authenticated?:boolean;onReward?:()=>void}) {
  const [translation,setTranslation]=useState("")
@@ -27,7 +27,8 @@ export default function PostActionsMenu({postHash,body,publicKey,authenticated=f
  <button type="button" className={item} onClick={async()=>{try{await navigator.clipboard.writeText(url());setCopied(true)}catch{window.prompt("Copy link",url())}}}>{copied?"Copied":"Link to Post"}</button>
  <XShareButton href={href} text={body.slice(0,180)} label="X" className={item}/>
  <button type="button" className={item} onClick={()=>window.open("https://wa.me/?text="+encodeURIComponent(url()),"_blank","noopener,noreferrer")}>WhatsApp</button>
- <button type="button" className={item} onClick={async()=>{const lang=readViaLocalSettings().interfaceLanguage;const target=({Dutch:"nl",English:"en",French:"fr",Spanish:"es",Chinese:"zh",Hindi:"hi"} as Record<string,string>)[lang]??"en";const result=await translateViaTextLocally(body,target);setTranslation(result.text||result.message)}}>Translate / Vertalen</button>
+ <button type="button" className={item} onClick={async()=>{const result=await translateViaTextLocally(body,readViaWorldLocale());setTranslation(result.text||result.message)}}>Translate / Vertalen</button>
+ {body.trim()?<a className={item} href={"https://translate.google.com/?sl=auto&tl="+encodeURIComponent(readViaWorldLocale().split("-")[0])+"&text="+encodeURIComponent(body)+"&op=translate"} target="_blank" rel="noopener noreferrer">Google Translate (external)</a>:null}
  {translation?<p className="whitespace-pre-wrap break-words p-2 text-xs">{translation}</p>:null}
  {opened&&authenticated&&publicKey?<div className="[&_button]:w-full"><FollowButton followedPublicKey={publicKey}/></div>:null}
  {onReward?<button type="button" className={item} onClick={e=>{e.currentTarget.closest("details")?.removeAttribute("open");onReward()}}>Reward in $</button>:null}

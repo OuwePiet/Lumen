@@ -19,6 +19,7 @@ import ViaWorldClock from "./via-world-clock"
 import {
   readViaLocalSettings,
   saveViaLocalSettings,
+  resetViaWorldLocale,
   VIA_LANGUAGES,
   VIA_SETTINGS_EVENT,
   type ViaLanguage,
@@ -413,7 +414,7 @@ export default function ViaHomeControls() {
   }, [knownAccounts])
 
   function changeLanguage(next: ViaLanguage) {
-    saveViaLocalSettings({ interfaceLanguage: next, defaultLanguage: next })
+    saveViaLocalSettings({ interfaceLanguage: next }, true)
     setLanguage(next)
     setLanguageOpen(false)
   }
@@ -550,6 +551,7 @@ export default function ViaHomeControls() {
               <span>{languageCodes[language]}</span>
             </button>
             {languageOpen ? <div className="via-home-language-menu" role="menu" aria-label="VIA language">
+              <button type="button" role="menuitem" onClick={() => { resetViaWorldLocale(); setLanguageOpen(false) }}>Auto</button>
               {VIA_LANGUAGES.map((item) => <button key={item} type="button" role="menuitemradio" aria-checked={item === language} onClick={() => changeLanguage(item)} className={item === language ? "is-active" : ""}>
                 <LanguageFlag language={item} /><span>{languageCodes[item]}</span>
               </button>)}

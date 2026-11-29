@@ -16,6 +16,7 @@ import { viaModernIdentity } from "./deso-identity-modern"
 import {
   readViaLocalSettings,
   saveViaLocalSettings,
+  resetViaWorldLocale,
   VIA_LANGUAGES,
   VIA_SETTINGS_EVENT,
   type ViaLanguage,
@@ -271,7 +272,7 @@ export default function ViaSiteHeader() {
   }, [isHomepage, knownAccounts])
 
   function changeLanguage(next: ViaLanguage) {
-    saveViaLocalSettings({ interfaceLanguage: next })
+    saveViaLocalSettings({ interfaceLanguage: next }, true)
     document.documentElement.lang = ({ Dutch: "nl", English: "en", French: "fr", Spanish: "es", Chinese: "zh", Hindi: "hi" } as const)[next]
     setLanguage(next)
   }
@@ -327,6 +328,7 @@ export default function ViaSiteHeader() {
               <LanguageFlag language={language} /><span>{languageCodes[language]}</span>
             </button>
             {languageOpen ? <div role="menu" aria-label="VIA taal" style={{ ...styles.menu, top: "42px", width: 140, zIndex: 220 }}>
+              <button type="button" role="menuitem" onClick={() => { resetViaWorldLocale(); setLanguageOpen(false) }}>Auto</button>
               {VIA_LANGUAGES.map(item => <button key={item} type="button" role="menuitemradio" aria-checked={item === language} onClick={() => { changeLanguage(item); setLanguageOpen(false) }} style={{ ...styles.menuButton, display: "flex", alignItems: "center", gap: 8 }}>
                 <LanguageFlag language={item} />{languageCodes[item]}
               </button>)}
@@ -371,6 +373,7 @@ export default function ViaSiteHeader() {
               <span className="via-site-header-language-flag" aria-hidden="true"><LanguageFlag language={language} /></span><span className="via-site-header-language-code">{languageCodes[language]}</span>
             </button>
             {languageOpen ? <div className="via-site-header-language-menu" role="menu" aria-label="VIA language">
+              <button type="button" role="menuitem" onClick={() => { resetViaWorldLocale(); setLanguageOpen(false) }}>Auto</button>
               {VIA_LANGUAGES.map((item) => <button key={item} type="button" role="menuitemradio" aria-checked={item === language} onClick={() => { changeLanguage(item); setLanguageOpen(false) }} className={item === language ? "is-active" : ""} data-via-language={item}>
                 <span aria-hidden="true"><LanguageFlag language={item} /></span><span>{languageCodes[item]}</span>
               </button>)}
