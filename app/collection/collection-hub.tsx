@@ -83,7 +83,7 @@ export default function CollectionHub({ children }: { children: ReactNode }) {
           }
         `}</style>
       </div>
-    <div hidden={tab !== "mint"} className="mt-3">{category && <p className="text-sm text-zinc-300">{category}</p>}<MintFlow /></div><div hidden={tab !== "browse"}>{children}</div>
+    <div hidden={tab !== "mint"} className="mt-3"><MintFlow category={category} /></div><div hidden={tab !== "browse"}>{children}</div>
     </section>
   )
 }

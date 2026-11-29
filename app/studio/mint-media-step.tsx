@@ -14,7 +14,7 @@ const choices: Array<{id:StorageMode; title:string; text:string}> = [
   { id:"advanced", title:"Advanced", text:"Use a supported external/IPFS provider, your own server, or an existing durable media URL." },
 ]
 
-export default function MintMediaStep({ onPostHash }: { onPostHash?: (postHash: string) => void }) {
+export default function MintMediaStep({ category = "", onPostHash }: { category?: string; onPostHash?: (postHash: string) => void }) {
   const [mode,setMode]=useState<StorageMode>("deso")
   const [fileName,setFileName]=useState("")
   const [file,setFile]=useState<File | null>(null)
@@ -83,10 +83,10 @@ export default function MintMediaStep({ onPostHash }: { onPostHash?: (postHash: 
     finally { setUploading(false) }
   }
   return (
-    <section className="mb-4 rounded-[14px] border border-zinc-800/80 bg-zinc-950/55 p-5 sm:p-6" aria-labelledby="mint-media-heading">
+    <section id="mint-choice" className="mb-4 scroll-mt-24 rounded-[14px] border border-zinc-800/80 bg-zinc-950/55 p-5 sm:p-6" aria-labelledby="mint-media-heading">
       <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#8fd4a9]">Step 1 · Media</p>
       <h2 id="mint-media-heading" className="mt-2 text-2xl font-semibold tracking-tight">Choose media and storage</h2>
-      <p className="mt-3 text-sm leading-6 text-zinc-400">Your original stays yours. Keep a master copy on your iPad, computer, SSD/HDD or NAS. The public NFT media can use the route you choose below.</p>
+      <p className="mt-3 text-sm leading-6 text-zinc-400">Your original stays yours. Keep a master copy on your iPad, computer, SSD/HDD or NAS. The public NFT media can use the route you choose below.</p>{category ? <p className="mt-2 rounded-lg border border-[#8fd4a9]/25 px-3 py-2 text-xs text-[#b9e8c9]">VIA display category: {category} (not a DeSo protocol field)</p> : null}
 
       <label className="mt-5 grid gap-2">
         <span className="text-sm font-semibold text-zinc-200">Choose image or video for DeSo, or use Advanced for other NFT media</span>
