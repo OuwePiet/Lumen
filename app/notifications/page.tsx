@@ -36,19 +36,20 @@ export default function NotificationsPage() {
     if (!session?.publicKey) return
     const publicKey = session.publicKey
     const controller = new AbortController()
+    let requestId = 0
     const loadUnread = async () => {
+      const id = ++requestId
       try {
         const data = await readNativeUnread(publicKey)
-        if (!controller.signal.aborted) {
-          const count = data.ok && typeof data.unreadCount === "number" && Number.isSafeInteger(data.unreadCount) && data.unreadCount >= 0 ? data.unreadCount : null
-          const seen = readSeenNotificationIndex(publicKey)
-          const latest = count && seen !== null ? await readNativeNotifications(publicKey,-1,40) : null
-          if (controller.signal.aborted) return
-          const remaining = latest ? latest.notifications.filter(item => typeof item.Index === "number" && item.Index > seen!).length : count
-          setUnreadCount(remaining && remaining > 0 ? remaining : null)
-        }
+        if (controller.signal.aborted || id !== requestId) return
+        const count = data.ok && typeof data.unreadCount === "number" && Number.isSafeInteger(data.unreadCount) && data.unreadCount >= 0 ? data.unreadCount : null
+        const seen = readSeenNotificationIndex(publicKey)
+        const latest = count && seen !== null ? await readNativeNotifications(publicKey,-1,40) : null
+        if (controller.signal.aborted || id !== requestId) return
+        const remaining = latest ? latest.notifications.filter(item => typeof item.Index === "number" && item.Index > seen!).length : count
+        setUnreadCount(remaining && remaining > 0 ? remaining : null)
       } catch {
-        if (!controller.signal.aborted) setUnreadCount(null)
+        if (!controller.signal.aborted && id === requestId) setUnreadCount(null)
       }
     }
     void loadUnread()
