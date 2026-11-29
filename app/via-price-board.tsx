@@ -62,8 +62,7 @@ export default function ViaPriceBoard() {
       {usable ? (
         <>
           <span>${state.rates!.rates!.USD.toLocaleString(undefined, { maximumFractionDigits: 4 })}</span>
-          <span aria-hidden="true"> · </span>
-          <span>€{state.rates!.rates!.EUR.toLocaleString(undefined, { maximumFractionDigits: 4 })}</span>
+
         </>
       ) : (
         <span>rate unavailable</span>

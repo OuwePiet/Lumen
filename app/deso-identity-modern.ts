@@ -30,6 +30,7 @@ export type ViaModernIdentityAdapter = {
 let configured = false
 let subscribed = false
 let loginPending = false
+let sessionRevision = 0
 const identityListeners = new Set<(user: ViaModernIdentityUser | null) => void>()
 
 function configure(redirectLogin = false) {
@@ -46,10 +47,14 @@ function configure(redirectLogin = false) {
 }
 function ensureConfigured() { if (!configured) configure() }
 function publish(user: ViaModernIdentityUser | null) {
+  sessionRevision++
   identityListeners.forEach(listener => listener(user))
 }
 function notify() {
-  void viaModernIdentity.currentUser().then(publish).catch(() => {})
+  const revision = ++sessionRevision
+  void viaModernIdentity.currentUser().then(user => {
+    if (revision === sessionRevision) publish(user)
+  }).catch(() => {})
 }
 export const viaModernIdentity: ViaModernIdentityAdapter = {
   async currentUser() { ensureConfigured(); const { currentUser } = await identity.snapshot(); return currentUser ? { publicKey: currentUser.publicKey } : null },
@@ -86,7 +91,10 @@ export const viaModernIdentity: ViaModernIdentityAdapter = {
       window.addEventListener("pageshow", notify)
       window.addEventListener("focus", notify)
     }
-    void viaModernIdentity.currentUser().then(user => { if (identityListeners.has(listener)) listener(user) }).catch(() => {})
+    const revision = sessionRevision
+    void viaModernIdentity.currentUser().then(user => {
+      if (revision === sessionRevision && identityListeners.has(listener)) listener(user)
+    }).catch(() => {})
 
     return () => { identityListeners.delete(listener) }
   },
