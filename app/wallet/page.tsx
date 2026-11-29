@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import WalletDex from "./wallet-dex"
 import { ArrowUpRight, ArrowDownLeft, Coins, Gem, Database } from "lucide-react"
 import { identity, sendDeso, getUsersStateless } from "deso-protocol"
 import { useEffect, useState, useRef } from "react"
@@ -162,7 +163,7 @@ export default function WalletPage() {
   const activeAccount = useRef(session?.publicKey)
   activeAccount.current = session?.publicKey
   useEffect(() => { setRecipient(""); setAmount(""); setSendStatus(""); setCopied(false); setPanel(null) }, [session?.publicKey])
-  const [panel, setPanel] = useState<"send" | "receive" | null>(null)
+  const [panel, setPanel] = useState<"send" | "receive" | "dex" | null>(null)
   async function submitTransfer() {
     if (sendLock.current || !session) return
     const max = amount === "MAX"; const raw = amount.trim().replace(",", ".")
@@ -205,12 +206,14 @@ export default function WalletPage() {
 
         {session ? (
           <nav aria-label="Wallet" className="mb-5 grid grid-cols-3 gap-2 sm:gap-3">
+<button type="button" className={quietAction} onClick={()=>setPanel("dex")}>DEX</button>
               <button type="button" className={quietAction} onClick={()=>setPanel("send")}><ArrowUpRight aria-hidden="true" className="mr-2 h-5 w-5" />{actions[0]}</button>
               <button type="button" className={quietAction} onClick={()=>setPanel("receive")}><ArrowDownLeft aria-hidden="true" className="mr-2 h-5 w-5" />{actions[1]}</button>
               {[["Coins","Coins","/profile/coin"],["NFT's","NFTs","/collection"],["Opslag","Storage","/storage"]].map(([nl,en,href],index) => <Link key={href} href={href} className="flex min-h-16 items-center justify-center rounded-xl border border-[#a38e5e]/40 bg-[#14271e] p-3 text-center text-sm font-semibold text-[#e8d6a7]">{[<Coins key="coins" aria-hidden="true" className="mr-2 h-5 w-5" />,<Gem key="nft" aria-hidden="true" className="mr-2 h-5 w-5" />,<Database key="storage" aria-hidden="true" className="mr-2 h-5 w-5" />][index]}{actions[index+2]}</Link>)}
             </nav>
         ) : null}
 
+        {session && panel === "dex" ? <WalletDex key={session.publicKey} publicKey={session.publicKey} /> : null}
         {session && panel === "send" ? <form className="mb-5 grid gap-3 rounded-xl border border-zinc-700 p-4" onSubmit={e=>{e.preventDefault();void submitTransfer()}}><label>{actions[5]}<input className="block w-full rounded border border-zinc-600 bg-transparent p-2" value={recipient} onChange={e=>setRecipient(e.target.value)} required /></label><label>DESO<input className="block w-full rounded border border-zinc-600 bg-transparent p-2" inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)} required /></label><button type="button" className={quietAction} onClick={()=>setAmount("MAX")}>Max</button><button className={quietAction} disabled={sending}>{actions[0]} DESO</button><p role="status">{sendStatus}</p></form> : null}
         {session && panel === "receive" ? <section className="mb-5 rounded-xl border border-zinc-700 p-4"><p>{copy.publicKey}</p><p className="break-all select-all">{session.publicKey}</p><button type="button" onClick={() => void copyPublicKey()} className={quietAction}>{copied ? copy.copied : copy.copyKey}</button></section> : null}
         {!session ? (
