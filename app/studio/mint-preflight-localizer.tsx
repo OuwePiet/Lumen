@@ -35,12 +35,12 @@ const en = {
   "Retrying…": "Retrying…",
   "Retry current quote": "Retry current quote",
   "Enter mint terms to request a fresh DeSo constructor quote.": "Enter mint terms to request a fresh DeSo constructor quote.",
-  "Terms changed. Refresh the DeSo quote before approval.": "Terms changed. Refresh the DeSo quote before approval.",
+
   "Requesting current DeSo mint fee and spend context…": "Requesting current DeSo mint fee and spend context…",
   "Fresh unsigned DeSo mint quote loaded. Nothing has been signed or submitted.": "Fresh unsigned DeSo mint quote loaded. Nothing has been signed or submitted.",
   "Preflight stopped: quote account did not match the active DeSo Identity.": "Preflight stopped: quote account did not match the active DeSo Identity.",
   "Preflight stopped: current DeSo quote could not be loaded.": "Preflight stopped: current DeSo quote could not be loaded.",
-  "Quote safety checks passed: supported contract, trusted DeSo constructor source, active Identity matched, quote owner matched, device clock acceptable and quote still fresh. This is preflight readiness only; no mint has been signed or submitted.": "Quote safety checks passed: supported contract, trusted DeSo constructor source, active Identity matched, quote owner matched, device clock acceptable and quote still fresh. This is preflight readiness only; no mint has been signed or submitted.",
+
   "Preflight status": "Preflight status",
   "Fresh · account matched": "Fresh · account matched",
   "Mint terms confirmed by DeSo preflight": "Mint terms confirmed by DeSo preflight",
@@ -54,29 +54,29 @@ const en = {
   "Post hash": "Post hash",
   "Network fee": "Network fee",
   "Spend amount": "Spend amount",
-  "VIA service fee": "VIA service fee",
-  "Visible cost boundary": "Visible cost boundary",
-  "Network fee + constructor spend + VIA service fee. Storage/provider costs are not included unless separately resolved.": "Network fee + constructor spend + VIA service fee. Storage/provider costs are not included unless separately resolved.",
-  "Quote valid until": "Quote valid until",
+
+
+
+
   "Quote created": "Quote created",
-  "Server TTL": "Server TTL",
-  "Server clock": "Server clock",
-  "Device clock difference": "Device clock difference",
+
+
+
   "Quote source": "Quote source",
-  "Quote contract": "Quote contract",
+
   "Quote reference": "Quote reference",
   "Unavailable": "Unavailable",
   "supported": "supported",
   "unsupported": "unsupported",
-  "This mint quote uses an unsupported VIA quote contract and cannot become approval-ready.": "This mint quote uses an unsupported VIA quote contract and cannot become approval-ready.",
-  "Your device clock differs from VIA server time by more than one minute. Correct the device clock, then request a fresh quote.": "Your device clock differs from VIA server time by more than one minute. Correct the device clock, then request a fresh quote.",
+
+
   "The active DeSo Identity changed after this quote was created. This quote is no longer valid for approval.": "The active DeSo Identity changed after this quote was created. This quote is no longer valid for approval.",
-  "This mint quote has expired. Refresh the current DeSo cost before approval.": "This mint quote has expired. Refresh the current DeSo cost before approval.",
+
   "Refreshing…": "Refreshing…",
   "Request fresh quote": "Request fresh quote",
   "Quote active account": "Quote active account",
   "Refresh quote": "Refresh quote",
-  "Any changed mint term invalidates the displayed quote. Before approval, VIA refreshes the exact mint transaction and requires DeSo Identity confirmation. Payment/provider checkout remain separate from this native mint flow; NFT transfer is handled by the released owner controls on NFT detail.": "Any changed mint term invalidates the displayed quote. Before approval, VIA refreshes the exact mint transaction and requires DeSo Identity confirmation. Payment/provider checkout remain separate from this native mint flow; NFT transfer is handled by the released owner controls on NFT detail.",
+
   "Clear quote": "Clear quote",
   "Preparing mint…": "Preparing mint…",
   "Review in DeSo…": "Review in DeSo…",
@@ -132,12 +132,12 @@ const nl: Dictionary = {
   "Retrying…": "Opnieuw proberen…",
   "Retry current quote": "Actuele offerte opnieuw proberen",
   "Enter mint terms to request a fresh DeSo constructor quote.": "Voer mintvoorwaarden in om een nieuwe DeSo-constructorofferte op te vragen.",
-  "Terms changed. Refresh the DeSo quote before approval.": "Voorwaarden gewijzigd. Vernieuw de DeSo-offerte vóór goedkeuring.",
+
   "Requesting current DeSo mint fee and spend context…": "Actuele DeSo-mintfee en kostencontext opvragen…",
   "Fresh unsigned DeSo mint quote loaded. Nothing has been signed or submitted.": "Nieuwe ongetekende DeSo-mintofferte geladen. Er is niets ondertekend of verzonden.",
   "Preflight stopped: quote account did not match the active DeSo Identity.": "Controle gestopt: het offerte-account kwam niet overeen met de actieve DeSo Identity.",
   "Preflight stopped: current DeSo quote could not be loaded.": "Controle gestopt: de actuele DeSo-offerte kon niet worden geladen.",
-  "Quote safety checks passed: supported contract, trusted DeSo constructor source, active Identity matched, quote owner matched, device clock acceptable and quote still fresh. This is preflight readiness only; no mint has been signed or submitted.": "Veiligheidscontroles geslaagd: ondersteund contract, vertrouwde DeSo-constructorbron, actieve Identity en offerte-eigenaar komen overeen, apparaatklok is acceptabel en de offerte is nog geldig. Dit is alleen gereedheid voor controle; er is niets ondertekend of verzonden.",
+
   "Preflight status": "Controlestatus",
   "Fresh · account matched": "Actueel · account komt overeen",
   "Mint terms confirmed by DeSo preflight": "Mintvoorwaarden bevestigd door DeSo-controle",
@@ -151,29 +151,29 @@ const nl: Dictionary = {
   "Post hash": "Posthash",
   "Network fee": "Netwerkfee",
   "Spend amount": "Te besteden bedrag",
-  "VIA service fee": "VIA-servicefee",
-  "Visible cost boundary": "Zichtbare kostengrens",
-  "Network fee + constructor spend + VIA service fee. Storage/provider costs are not included unless separately resolved.": "Netwerkfee + constructor-uitgave + VIA-servicefee. Opslag-/providerkosten zijn niet inbegrepen tenzij die apart zijn vastgesteld.",
-  "Quote valid until": "Offerte geldig tot",
+
+
+
+
   "Quote created": "Offerte aangemaakt",
-  "Server TTL": "Server-TTL",
-  "Server clock": "Serverklok",
-  "Device clock difference": "Verschil apparaatklok",
+
+
+
   "Quote source": "Offertebron",
-  "Quote contract": "Offertecontract",
+
   "Quote reference": "Offertreferentie",
   "Unavailable": "Niet beschikbaar",
   "supported": "ondersteund",
   "unsupported": "niet ondersteund",
-  "This mint quote uses an unsupported VIA quote contract and cannot become approval-ready.": "Deze mintofferte gebruikt een niet-ondersteund VIA-offertecontract en kan niet gereed worden voor goedkeuring.",
-  "Your device clock differs from VIA server time by more than one minute. Correct the device clock, then request a fresh quote.": "De klok van je apparaat wijkt meer dan één minuut af van de VIA-servertijd. Corrigeer de klok en vraag daarna een nieuwe offerte aan.",
+
+
   "The active DeSo Identity changed after this quote was created. This quote is no longer valid for approval.": "De actieve DeSo Identity is gewijzigd nadat deze offerte is gemaakt. Deze offerte is niet meer geldig voor goedkeuring.",
-  "This mint quote has expired. Refresh the current DeSo cost before approval.": "Deze mintofferte is verlopen. Vernieuw de actuele DeSo-kosten vóór goedkeuring.",
+
   "Refreshing…": "Vernieuwen…",
   "Request fresh quote": "Nieuwe offerte aanvragen",
   "Quote active account": "Offerte voor actief account",
   "Refresh quote": "Offerte vernieuwen",
-  "Any changed mint term invalidates the displayed quote. Before approval, VIA refreshes the exact mint transaction and requires DeSo Identity confirmation. Payment/provider checkout remain separate from this native mint flow; NFT transfer is handled by the released owner controls on NFT detail.": "Elke wijziging in de mintvoorwaarden maakt de getoonde offerte ongeldig. Voor goedkeuring vernieuwt VIA de exacte minttransactie en is bevestiging via DeSo Identity vereist. Betaling/provider-checkout blijft gescheiden van deze native mintflow; NFT-overdracht wordt afgehandeld via de vrijgegeven eigenaarsfuncties op NFT-detail.",
+
   "Clear quote": "Offerte wissen",
   "Preparing mint…": "Mint voorbereiden…",
   "Review in DeSo…": "Controleren in DeSo…",
@@ -194,13 +194,13 @@ const nl: Dictionary = {
 
 const simpleOverrides: Record<Exclude<ViaLanguage, "Dutch" | "English" | "Hindi">, Partial<Dictionary>> = {
   French: {
-    "NFT mint preflight": "Contrôle avant mint NFT", "Set terms. Check live cost. Approve later.": "Définissez les conditions. Vérifiez le coût en direct. Approuvez ensuite.", "No blockchain write": "Aucune écriture blockchain", "Copies": "Exemplaires", "Creator royalty": "Royalty créateur", "Coin royalty": "Royalty coin", "Offer for sale": "Mettre en vente", "Buy Now": "Acheter maintenant", "Has unlockable": "Contenu déverrouillable", "Minimum bid": "Enchère minimale", "Buy Now price": "Prix d'achat immédiat", "Checking current DeSo cost…": "Vérification du coût DeSo…", "Check current mint cost": "Vérifier le coût du mint", "Preflight status": "État du contrôle", "Fresh · account matched": "Récent · compte correspondant", "Sale": "Vente", "Not for sale": "Pas à vendre", "Yes": "Oui", "No": "Non", "Network fee": "Frais réseau", "Spend amount": "Montant dépensé", "VIA service fee": "Frais de service VIA", "Quote valid until": "Devis valable jusqu'à", "Quote created": "Devis créé", "Server clock": "Horloge serveur", "Device clock difference": "Écart de l'horloge de l'appareil", "Quote source": "Source du devis", "Quote contract": "Contrat du devis", "Quote reference": "Référence du devis", "Unavailable": "Indisponible", "Request fresh quote": "Demander un nouveau devis", "Refresh quote": "Actualiser le devis", "Clear quote": "Effacer le devis", "Preparing mint…": "Préparation du mint…", "Review in DeSo…": "Vérifier dans DeSo…", "Submitting…": "Envoi…", "Review & mint in DeSo": "Vérifier et minter dans DeSo"
+    "NFT mint preflight": "Contrôle avant mint NFT", "Set terms. Check live cost. Approve later.": "Définissez les conditions. Vérifiez le coût en direct. Approuvez ensuite.", "No blockchain write": "Aucune écriture blockchain", "Copies": "Exemplaires", "Creator royalty": "Royalty créateur", "Coin royalty": "Royalty coin", "Offer for sale": "Mettre en vente", "Buy Now": "Acheter maintenant", "Has unlockable": "Contenu déverrouillable", "Minimum bid": "Enchère minimale", "Buy Now price": "Prix d'achat immédiat", "Checking current DeSo cost…": "Vérification du coût DeSo…", "Check current mint cost": "Vérifier le coût du mint", "Preflight status": "État du contrôle", "Fresh · account matched": "Récent · compte correspondant", "Sale": "Vente", "Not for sale": "Pas à vendre", "Yes": "Oui", "No": "Non", "Network fee": "Frais réseau", "Spend amount": "Montant dépensé",   "Quote created": "Devis créé",   "Quote source": "Source du devis",  "Quote reference": "Référence du devis", "Unavailable": "Indisponible", "Request fresh quote": "Demander un nouveau devis", "Refresh quote": "Actualiser le devis", "Clear quote": "Effacer le devis", "Preparing mint…": "Préparation du mint…", "Review in DeSo…": "Vérifier dans DeSo…", "Submitting…": "Envoi…", "Review & mint in DeSo": "Vérifier et minter dans DeSo"
   },
   Spanish: {
-    "NFT mint preflight": "Comprobación previa del mint NFT", "Set terms. Check live cost. Approve later.": "Define las condiciones. Comprueba el coste en vivo. Aprueba después.", "No blockchain write": "Sin escritura en blockchain", "Copies": "Copias", "Creator royalty": "Royalty del creador", "Coin royalty": "Royalty de coin", "Offer for sale": "Ofrecer en venta", "Buy Now": "Comprar ahora", "Has unlockable": "Tiene desbloqueable", "Minimum bid": "Puja mínima", "Buy Now price": "Precio de compra inmediata", "Checking current DeSo cost…": "Comprobando coste DeSo…", "Check current mint cost": "Comprobar coste actual del mint", "Preflight status": "Estado de comprobación", "Fresh · account matched": "Actual · cuenta coincidente", "Sale": "Venta", "Not for sale": "No está en venta", "Yes": "Sí", "No": "No", "Network fee": "Comisión de red", "Spend amount": "Importe de gasto", "VIA service fee": "Comisión de servicio VIA", "Quote valid until": "Cotización válida hasta", "Quote created": "Cotización creada", "Server clock": "Reloj del servidor", "Device clock difference": "Diferencia del reloj del dispositivo", "Quote source": "Fuente de cotización", "Quote contract": "Contrato de cotización", "Quote reference": "Referencia de cotización", "Unavailable": "No disponible", "Request fresh quote": "Solicitar nueva cotización", "Refresh quote": "Actualizar cotización", "Clear quote": "Borrar cotización", "Preparing mint…": "Preparando mint…", "Review in DeSo…": "Revisar en DeSo…", "Submitting…": "Enviando…", "Review & mint in DeSo": "Revisar y mintear en DeSo"
+    "NFT mint preflight": "Comprobación previa del mint NFT", "Set terms. Check live cost. Approve later.": "Define las condiciones. Comprueba el coste en vivo. Aprueba después.", "No blockchain write": "Sin escritura en blockchain", "Copies": "Copias", "Creator royalty": "Royalty del creador", "Coin royalty": "Royalty de coin", "Offer for sale": "Ofrecer en venta", "Buy Now": "Comprar ahora", "Has unlockable": "Tiene desbloqueable", "Minimum bid": "Puja mínima", "Buy Now price": "Precio de compra inmediata", "Checking current DeSo cost…": "Comprobando coste DeSo…", "Check current mint cost": "Comprobar coste actual del mint", "Preflight status": "Estado de comprobación", "Fresh · account matched": "Actual · cuenta coincidente", "Sale": "Venta", "Not for sale": "No está en venta", "Yes": "Sí", "No": "No", "Network fee": "Comisión de red", "Spend amount": "Importe de gasto",   "Quote created": "Cotización creada",   "Quote source": "Fuente de cotización",  "Quote reference": "Referencia de cotización", "Unavailable": "No disponible", "Request fresh quote": "Solicitar nueva cotización", "Refresh quote": "Actualizar cotización", "Clear quote": "Borrar cotización", "Preparing mint…": "Preparando mint…", "Review in DeSo…": "Revisar en DeSo…", "Submitting…": "Enviando…", "Review & mint in DeSo": "Revisar y mintear en DeSo"
   },
   Chinese: {
-    "NFT mint preflight": "NFT 铸造预检", "Set terms. Check live cost. Approve later.": "设置条款。检查实时费用。随后批准。", "No blockchain write": "不写入区块链", "Copies": "份数", "Creator royalty": "创作者版税", "Coin royalty": "Coin 版税", "Offer for sale": "出售", "Buy Now": "立即购买", "Has unlockable": "含可解锁内容", "Minimum bid": "最低出价", "Buy Now price": "立即购买价格", "Checking current DeSo cost…": "正在检查 DeSo 当前费用…", "Check current mint cost": "检查当前铸造费用", "Preflight status": "预检状态", "Fresh · account matched": "最新 · 账户匹配", "Sale": "出售", "Not for sale": "不出售", "Yes": "是", "No": "否", "Network fee": "网络费用", "Spend amount": "支出金额", "VIA service fee": "VIA 服务费", "Quote valid until": "报价有效期至", "Quote created": "报价创建时间", "Server clock": "服务器时间", "Device clock difference": "设备时间差", "Quote source": "报价来源", "Quote contract": "报价合约", "Quote reference": "报价参考", "Unavailable": "不可用", "Request fresh quote": "请求新报价", "Refresh quote": "刷新报价", "Clear quote": "清除报价", "Preparing mint…": "正在准备铸造…", "Review in DeSo…": "在 DeSo 中检查…", "Submitting…": "正在提交…", "Review & mint in DeSo": "在 DeSo 中检查并铸造"
+    "NFT mint preflight": "NFT 铸造预检", "Set terms. Check live cost. Approve later.": "设置条款。检查实时费用。随后批准。", "No blockchain write": "不写入区块链", "Copies": "份数", "Creator royalty": "创作者版税", "Coin royalty": "Coin 版税", "Offer for sale": "出售", "Buy Now": "立即购买", "Has unlockable": "含可解锁内容", "Minimum bid": "最低出价", "Buy Now price": "立即购买价格", "Checking current DeSo cost…": "正在检查 DeSo 当前费用…", "Check current mint cost": "检查当前铸造费用", "Preflight status": "预检状态", "Fresh · account matched": "最新 · 账户匹配", "Sale": "出售", "Not for sale": "不出售", "Yes": "是", "No": "否", "Network fee": "网络费用", "Spend amount": "支出金额",   "Quote created": "报价创建时间",   "Quote source": "报价来源",  "Quote reference": "报价参考", "Unavailable": "不可用", "Request fresh quote": "请求新报价", "Refresh quote": "刷新报价", "Clear quote": "清除报价", "Preparing mint…": "正在准备铸造…", "Review in DeSo…": "在 DeSo 中检查…", "Submitting…": "正在提交…", "Review & mint in DeSo": "在 DeSo 中检查并铸造"
   }
 }
 
@@ -215,19 +215,19 @@ const hi: Dictionary = {
   "Creator and coin royalties together cannot exceed 100%.": "Creator और coin royalties मिलाकर 100% से अधिक नहीं हो सकतीं।",
   "Buy Now requires a sale price above zero and cannot be combined with unlockable content in this flow.": "Buy Now के लिए sale price शून्य से अधिक होना चाहिए और इस flow में इसे unlockable content के साथ नहीं जोड़ा जा सकता।",
   "Enter mint terms to request a fresh DeSo constructor quote.": "नया DeSo constructor quote माँगने के लिए mint की शर्तें दर्ज करें।",
-  "Terms changed. Refresh the DeSo quote before approval.": "शर्तें बदल गई हैं। मंज़ूरी से पहले DeSo quote रीफ़्रेश करें।",
+
   "Requesting current DeSo mint fee and spend context…": "वर्तमान DeSo mint fee और spend संदर्भ माँगा जा रहा है…",
   "Fresh unsigned DeSo mint quote loaded. Nothing has been signed or submitted.": "नया unsigned DeSo mint quote लोड हो गया। कुछ भी sign या submit नहीं किया गया है।",
   "Preflight stopped: quote account did not match the active DeSo Identity.": "पूर्व-जाँच रोकी गई: quote account सक्रिय DeSo Identity से मेल नहीं खाता।",
   "Preflight stopped: current DeSo quote could not be loaded.": "पूर्व-जाँच रोकी गई: वर्तमान DeSo quote लोड नहीं हो सका।",
-  "Quote safety checks passed: supported contract, trusted DeSo constructor source, active Identity matched, quote owner matched, device clock acceptable and quote still fresh. This is preflight readiness only; no mint has been signed or submitted.": "Quote की सुरक्षा जाँच सफल रही: contract समर्थित है, DeSo constructor source विश्वसनीय है, सक्रिय Identity और quote owner मेल खाते हैं, device clock स्वीकार्य है और quote अभी ताज़ा है। यह केवल पूर्व-जाँच की तैयारी है; कोई mint sign या submit नहीं हुआ है।",
+
   "Mint terms confirmed by DeSo preflight": "Mint की शर्तें DeSo पूर्व-जाँच द्वारा पुष्टि की गईं",
-  "Network fee + constructor spend + VIA service fee. Storage/provider costs are not included unless separately resolved.": "Network fee + constructor spend + VIA service fee। Storage/provider लागत तब तक शामिल नहीं है जब तक उसे अलग से निर्धारित न किया गया हो।",
-  "This mint quote uses an unsupported VIA quote contract and cannot become approval-ready.": "यह mint quote असमर्थित VIA quote contract का उपयोग करता है और approval-ready नहीं हो सकता।",
-  "Your device clock differs from VIA server time by more than one minute. Correct the device clock, then request a fresh quote.": "आपके device का समय VIA server समय से एक मिनट से अधिक अलग है। Device clock ठीक करें और फिर नया quote माँगें।",
+
+
+
   "The active DeSo Identity changed after this quote was created. This quote is no longer valid for approval.": "यह quote बनने के बाद सक्रिय DeSo Identity बदल गई है। यह quote अब approval के लिए मान्य नहीं है।",
-  "This mint quote has expired. Refresh the current DeSo cost before approval.": "यह mint quote समाप्त हो गया है। Approval से पहले वर्तमान DeSo cost रीफ़्रेश करें।",
-  "Any changed mint term invalidates the displayed quote. Before approval, VIA refreshes the exact mint transaction and requires DeSo Identity confirmation. Payment/provider checkout remain separate from this native mint flow; NFT transfer is handled by the released owner controls on NFT detail.": "Mint की किसी भी बदली हुई शर्त से दिखाया गया quote अमान्य हो जाता है। Approval से पहले VIA सटीक mint transaction रीफ़्रेश करता है और DeSo Identity confirmation आवश्यक करता है। Payment/provider checkout इस native mint flow से अलग रहते हैं; NFT transfer NFT detail पर जारी किए गए owner controls से संभाला जाता है।",
+
+
   "DeSo Identity changed. The previous mint approval was closed; request a fresh quote and approval.": "DeSo Identity बदल गई है। पिछला mint approval बंद कर दिया गया; नया quote और approval माँगें।",
   "The approved NFT mint could not be submitted. VIA changed nothing.": "स्वीकृत NFT mint submit नहीं किया जा सका। VIA ने कुछ नहीं बदला।",
   "Mint terms changed. The previous DeSo approval was closed; request a fresh quote and approval.": "Mint की शर्तें बदल गई हैं। पिछला DeSo approval बंद कर दिया गया; नया quote और approval माँगें।",
@@ -249,9 +249,9 @@ const hi: Dictionary = {
   "Retrying…": "फिर प्रयास हो रहा है…", "Retry current quote": "वर्तमान quote फिर जाँचें",
   "Preflight status": "पूर्व-जाँच स्थिति", "Fresh · account matched": "ताज़ा · खाता मेल खाता है", "Sale": "बिक्री", "Auction / bids": "नीलामी / बोलियाँ",
   "Not for sale": "बिक्री के लिए नहीं", "Unlockable": "Unlockable", "Yes": "हाँ", "No": "नहीं", "Not applicable": "लागू नहीं",
-  "Post hash": "पोस्ट हैश", "Network fee": "नेटवर्क शुल्क", "Spend amount": "खर्च राशि", "VIA service fee": "VIA सेवा शुल्क", "Visible cost boundary": "दिखाई गई लागत सीमा",
-  "Quote valid until": "Quote मान्य है", "Quote created": "Quote बनाया गया", "Server TTL": "Server TTL", "Server clock": "सर्वर समय", "Device clock difference": "डिवाइस समय अंतर",
-  "Quote source": "Quote स्रोत", "Quote contract": "Quote contract", "Quote reference": "Quote संदर्भ", "Unavailable": "उपलब्ध नहीं", "supported": "समर्थित", "unsupported": "असमर्थित",
+  "Post hash": "पोस्ट हैश", "Network fee": "नेटवर्क शुल्क", "Spend amount": "खर्च राशि",
+   "Quote created": "Quote बनाया गया",
+  "Quote source": "Quote स्रोत",  "Quote reference": "Quote संदर्भ", "Unavailable": "उपलब्ध नहीं", "supported": "समर्थित", "unsupported": "असमर्थित",
   "Refreshing…": "रीफ़्रेश हो रहा है…", "Request fresh quote": "नया quote माँगें", "Quote active account": "Quote सक्रिय खाता", "Refresh quote": "Quote रीफ़्रेश करें",
   "Clear quote": "Quote साफ़ करें", "Preparing mint…": "Mint तैयार हो रहा है…", "Review in DeSo…": "DeSo में समीक्षा करें…", "Submitting…": "जमा हो रहा है…",
   "Review & mint in DeSo": "DeSo में समीक्षा और mint करें", "Submitting approved mint to DeSo…": "स्वीकृत mint DeSo पर जमा हो रहा है…",
