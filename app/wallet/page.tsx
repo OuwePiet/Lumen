@@ -1,9 +1,9 @@
 "use client"
 
 import Link from "next/link"
-import WalletDex from "./wallet-dex"
+
 import { ArrowUpRight, ArrowDownLeft, Coins, Gem, Database } from "lucide-react"
-import { identity, sendDeso, getUsersStateless } from "deso-protocol"
+
 import { useEffect, useState, useRef } from "react"
 import { viaModernIdentity, type ViaModernIdentityUser } from "../deso-identity-modern"
 import ViaAuraCompact from "../via-aura-compact"
@@ -155,35 +155,10 @@ export default function WalletPage() {
   const balanceEur = wallet && desoEur !== null ? wallet.balanceDeSo * desoEur : null
 
   const actions = ["Send","Receive","Coins","NFTs","Storage","Recipient"]
-  const [recipient, setRecipient] = useState("")
-  const [amount, setAmount] = useState("")
-  const [sendStatus, setSendStatus] = useState("")
-  const [sending, setSending] = useState(false)
-  const sendLock = useRef(false)
   const activeAccount = useRef(session?.publicKey)
   activeAccount.current = session?.publicKey
-  useEffect(() => { setRecipient(""); setAmount(""); setSendStatus(""); setCopied(false); setPanel(null) }, [session?.publicKey])
-  const [panel, setPanel] = useState<"send" | "receive" | "dex" | null>(null)
-  async function submitTransfer() {
-    if (sendLock.current || !session) return
-    const max = amount === "MAX"; const raw = amount.trim().replace(",", ".")
-    if ((!max && !/^\d+(\.\d{1,9})?$/.test(raw)) || !recipient.trim()) { setSendStatus("Enter recipient and DESO amount (up to 9 decimals)."); return }
-    const [whole, fraction = ""] = raw.split(".")
-    const nanos = max ? -1 : Number(whole + fraction.padEnd(9, "0"))
-    if (!max && (!Number.isSafeInteger(nanos) || nanos <= 0)) { setSendStatus("Invalid DESO amount."); return }
-    sendLock.current = true; setSending(true); setSendStatus("")
-    try {
-      const maxBalance = max ? (await getUsersStateless({PublicKeysBase58Check: [session.publicKey], SkipForLeaderboard: false, IncludeBalance: true, GetUnminedBalance: true})).UserList?.find(user => user.PublicKeyBase58Check === session.publicKey)?.BalanceNanos : undefined
-      if (max && typeof maxBalance !== "number") { setSendStatus("DeSo balance unavailable. Try again."); return }
-      const active = (await identity.snapshot()).currentUser
-      if (active?.publicKey !== session.publicKey) { if (activeAccount.current === session.publicKey) setSendStatus("Account changed. Review the transfer again."); return }
-      const result = await sendDeso({SenderPublicKeyBase58Check: session.publicKey, RecipientPublicKeyOrUsername: recipient.trim(), AmountNanos: nanos, TransactionFees: []}, {localConstruction: false, ...(max ? {spendingLimitAmountNanos: maxBalance} : {})})
-      if (activeAccount.current !== session.publicKey) return
-      if (!result.submittedTransactionResponse) { setSendStatus("Transfer not confirmed. Check DeSo before retrying."); return }
-      setAmount(""); setSendStatus("Submitted to DeSo.")
-    } catch (error) { if (activeAccount.current === session.publicKey) setSendStatus(error instanceof Error ? error.message : "Transfer not confirmed. Check DeSo before retrying.") }
-    finally { sendLock.current = false; setSending(false) }
-  }
+  const [panel, setPanel] = useState<"receive" | null>(null)
+  useEffect(() => { setCopied(false); setPanel(null) }, [session?.publicKey])
   async function copyPublicKey() {
     if (!session?.publicKey || !navigator.clipboard) return
     try { await navigator.clipboard.writeText(session.publicKey) } catch { return }
@@ -206,15 +181,11 @@ export default function WalletPage() {
 
         {session ? (
           <nav aria-label="Wallet" className="mb-5 grid grid-cols-3 gap-2 sm:gap-3">
-<button type="button" className={quietAction} onClick={()=>setPanel("dex")}>DEX</button>
-              <button type="button" className={quietAction} onClick={()=>setPanel("send")}><ArrowUpRight aria-hidden="true" className="mr-2 h-5 w-5" />{actions[0]}</button>
               <button type="button" className={quietAction} onClick={()=>setPanel("receive")}><ArrowDownLeft aria-hidden="true" className="mr-2 h-5 w-5" />{actions[1]}</button>
               {[["Coins","Coins","/profile/coin"],["NFT's","NFTs","/collection"],["Opslag","Storage","/storage"]].map(([nl,en,href],index) => <Link key={href} href={href} className="flex min-h-16 items-center justify-center rounded-xl border border-[#a38e5e]/40 bg-[#14271e] p-3 text-center text-sm font-semibold text-[#e8d6a7]">{[<Coins key="coins" aria-hidden="true" className="mr-2 h-5 w-5" />,<Gem key="nft" aria-hidden="true" className="mr-2 h-5 w-5" />,<Database key="storage" aria-hidden="true" className="mr-2 h-5 w-5" />][index]}{actions[index+2]}</Link>)}
             </nav>
         ) : null}
 
-        {session && panel === "dex" ? <WalletDex key={session.publicKey} publicKey={session.publicKey} /> : null}
-        {session && panel === "send" ? <form className="mb-5 grid gap-3 rounded-xl border border-zinc-700 p-4" onSubmit={e=>{e.preventDefault();void submitTransfer()}}><label>{actions[5]}<input className="block w-full rounded border border-zinc-600 bg-transparent p-2" value={recipient} onChange={e=>setRecipient(e.target.value)} required /></label><label>DESO<input className="block w-full rounded border border-zinc-600 bg-transparent p-2" inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)} required /></label><button type="button" className={quietAction} onClick={()=>setAmount("MAX")}>Max</button><button className={quietAction} disabled={sending}>{actions[0]} DESO</button><p role="status">{sendStatus}</p></form> : null}
         {session && panel === "receive" ? <section className="mb-5 rounded-xl border border-zinc-700 p-4"><p>{copy.publicKey}</p><p className="break-all select-all">{session.publicKey}</p><button type="button" onClick={() => void copyPublicKey()} className={quietAction}>{copied ? copy.copied : copy.copyKey}</button></section> : null}
         {!session ? (
           <section className="rounded-[16px] border border-zinc-800/80 bg-zinc-950/50 p-6">
