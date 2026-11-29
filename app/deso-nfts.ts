@@ -107,7 +107,7 @@ export async function getCreatedNFTs(publicKey: string, signal?: AbortSignal, on
   while (true) {
     const response = await fetch("https://node.deso.org/api/v0/get-nfts-created-by-public-key", {
       method: "POST", headers: { "Content-Type": "application/json" }, signal, credentials: "omit", redirect: "error",
-      body: JSON.stringify({ PublicKeyBase58Check: publicKey, ReaderPublicKeyBase58Check: "", LastPostHashHex: cursor, NumToFetch: 12 }),
+      body: JSON.stringify({ PublicKeyBase58Check: publicKey, ReaderPublicKeyBase58Check: "", LastPostHashHex: cursor, NumToFetch: 100 }),
     })
     if (!response.ok) throw new Error("DESO_CREATED_NFTS_UNAVAILABLE")
     const data = await response.json()

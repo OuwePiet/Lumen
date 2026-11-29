@@ -13,7 +13,7 @@ import XShareButton from "./x-share-button"
 import { isViaSensitiveContent } from "../lib/via/sensitive-content"
 
 const PAGE_SIZE = 25
-const CACHE_VERSION = 4
+const CACHE_VERSION = 5
 const QUERY_LIMIT = 120
 const VIDEO_EXTENSIONS = [".mp4", ".webm", ".mov", ".m4v"]
 const AUDIO_EXTENSIONS = [".mp3", ".wav", ".m4a", ".aac", ".flac", ".oga"]
@@ -621,7 +621,7 @@ export default function PublicAccountNFTs({
     <section aria-label={`Public NFTs created or owned by @${username}`}>
       {nfts.length > 0 && !error ? (
         <p style={styles.status}>
-          {loading ? "Loading from DeSo: " : ""}@{username}: {totalOwnedCopies} owned copies; {nfts.filter(item => (item.OwnedEntries?.length ?? 0) > 0).length} distinct owned NFTs; {nfts.filter(item => item.CreatedByAccount).length} created NFTs; {nfts.length} unique NFTs retrieved.
+          {loading ? "DeSo is still loading; counts are provisional: " : ""}@{username}: {totalOwnedCopies} owned copies; {nfts.filter(item => (item.OwnedEntries?.length ?? 0) > 0).length} distinct owned NFTs; {nfts.filter(item => item.CreatedByAccount).length} created NFTs; {nfts.length} unique NFTs retrieved.
         </p>
       ) : null}
 
