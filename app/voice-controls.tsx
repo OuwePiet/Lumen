@@ -37,6 +37,8 @@ declare global {
   }
 }
 
+import { readViaWorldLocale, VIA_SETTINGS_EVENT } from "./via-local-settings"
+
 type VoiceLanguage = "en-US" | "nl-NL" | "fr-FR" | "es-ES" | "zh-CN"
 type SpeechRate = 0.8 | 1 | 1.2
 
@@ -44,16 +46,6 @@ const speechRates: Array<{ label: string; value: SpeechRate }> = [
   { label: "Slow", value: 0.8 },
   { label: "Normal", value: 1 },
   { label: "Fast", value: 1.2 },
-]
-
-const SITE_VOICE_LANGUAGE: VoiceLanguage = "en-US"
-
-const voiceLanguages: Array<{ label: string; value: VoiceLanguage }> = [
-  { label: "English", value: "en-US" },
-  { label: "Nederlands", value: "nl-NL" },
-  { label: "Français", value: "fr-FR" },
-  { label: "Español", value: "es-ES" },
-  { label: "中文", value: "zh-CN" },
 ]
 
 const confirmationMessages: Record<
@@ -248,7 +240,7 @@ export default function VoiceControls({
   const [enabled, setEnabled] = useState(false)
   const [listening, setListening] = useState(false)
   const [status, setStatus] = useState("Microphone off")
-  const [language, setLanguage] = useState<VoiceLanguage>("en-US")
+  const [language, setLanguage] = useState<string>("en-US")
   const [readAloud, setReadAloud] = useState(false)
   const [speechRate, setSpeechRate] = useState<SpeechRate>(1)
   const [availableVoices, setAvailableVoices] =
@@ -295,9 +287,11 @@ export default function VoiceControls({
     }
   }, [])
 
-  const languagePrefix = language.slice(0, 2).toLocaleLowerCase()
+  useEffect(() => { const sync = () => setLanguage(readViaWorldLocale()); sync(); window.addEventListener(VIA_SETTINGS_EVENT, sync); window.addEventListener("languagechange", sync); return () => { window.removeEventListener(VIA_SETTINGS_EVENT, sync); window.removeEventListener("languagechange", sync) } }, [])
+  const languagePrefix = language.split("-")[0].toLowerCase()
+  const helpLanguage = (Object.keys(confirmationMessages).find(key => key.split("-")[0] === languagePrefix) || "en-US") as VoiceLanguage
   const matchingVoices = availableVoices.filter((voice) =>
-    voice.lang.toLocaleLowerCase().startsWith(languagePrefix)
+    voice.lang.toLowerCase().split("-")[0] === languagePrefix
   )
 
   useEffect(() => {
@@ -388,7 +382,7 @@ export default function VoiceControls({
       const result = event.results[0]?.[0]
       const command = result?.transcript?.trim() ?? ""
       const confidence = result?.confidence
-      const messages = confirmationMessages[language]
+      const messages = confirmationMessages[helpLanguage]
 
       if (testOnly) {
         setTestResult(command)
@@ -402,7 +396,7 @@ export default function VoiceControls({
         confidence > 0 &&
         confidence < 0.55
       ) {
-        setStatus(backgroundNoiseMessages[language])
+        setStatus(backgroundNoiseMessages[helpLanguage])
         return
       }
 
@@ -414,7 +408,7 @@ export default function VoiceControls({
       clearListeningTimeout()
       setStatus(
         event.error === "no-speech"
-          ? backgroundNoiseMessages[language]
+          ? backgroundNoiseMessages[helpLanguage]
           : "Voice unavailable"
       )
     }
@@ -460,7 +454,7 @@ export default function VoiceControls({
     stopListening()
     window.speechSynthesis?.cancel()
     setEnabled(false)
-    setLanguage(SITE_VOICE_LANGUAGE)
+    setLanguage(readViaWorldLocale())
     setReadAloud(false)
     setSpeechRate(1)
     setSelectedVoiceURI("")
@@ -507,20 +501,7 @@ export default function VoiceControls({
       {enabled ? (
         <label style={styles.panel}>
           <span style={styles.label}>Language</span>
-          <select
-            aria-label="Voice language"
-            value={language}
-            style={styles.select}
-            onChange={(event) =>
-              setLanguage(event.target.value as VoiceLanguage)
-            }
-          >
-            {voiceLanguages.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
+          <span lang={language}>{language}</span>
         </label>
       ) : null}
 
@@ -528,7 +509,7 @@ export default function VoiceControls({
         <details style={styles.help}>
           <summary style={styles.helpSummary}>Voice help</summary>
           <ul style={styles.helpList}>
-            {helpExamples[language].map((example) => (
+            {helpExamples[helpLanguage].map((example) => (
               <li key={example}>{example}</li>
             ))}
           </ul>
@@ -610,7 +591,7 @@ export default function VoiceControls({
         <div style={styles.help} aria-label="Safe microphone test">
           <strong style={styles.helpSummary}>Test microphone</strong>
           <p style={{ margin: "8px 0", fontSize: "12px" }}>
-            Say: “{testExamples[language]}”. The recognized text is shown
+            Say: “{testExamples[helpLanguage]}”. The recognized text is shown
             without changing a filter or setting.
           </p>
           <div style={styles.panel}>
