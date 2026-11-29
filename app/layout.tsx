@@ -7,7 +7,6 @@ import RadioLocalizer from './radio/radio-localizer'
 import ViaGlobalRadio from './via-global-radio'
 import ViaSiteHeader from './via-site-header'
 import ViaPersistentNavigation from './via-persistent-navigation'
-import WalletLocalizer from './wallet/wallet-localizer'
 
 const description =
   'VIA is an international DeSo platform for creators, collectors and communities: discover people, social posts, digital art, NFT collections, markets, live culture, games and world discovery.'
@@ -113,7 +112,6 @@ export default async function RootLayout({
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(viaStructuredData) }} />
         <ViaSiteHeader />
         <ViaPersistentNavigation>{children}</ViaPersistentNavigation>
-        <WalletLocalizer />
         <RadioLocalizer />
         <ViaGlobalRadio />
         {process.env.NODE_ENV === 'production' && <Analytics />}
