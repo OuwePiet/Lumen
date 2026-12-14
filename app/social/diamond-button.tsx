@@ -5,7 +5,6 @@ import { DIAMOND_LEVEL_MAP } from "deso-protocol/src/identity/constants.js"
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { Popover } from "@base-ui/react/popover"
 import { Gem, TrendingUp } from "lucide-react"
-import { viaModernIdentity } from "../deso-identity-modern"
 import { getViaUsdRate, getViaUsdServerRate, subscribeViaUsdRate } from "../via-live-rates"
 import { readViaLocalSettings, VIA_SETTINGS_EVENT, type ViaLanguage } from "../via-local-settings"
 import PublicAccountLabel from "../public-account-label"
@@ -119,47 +118,29 @@ export default function DiamondButton({ postHash, receiverPublicKey, initialCoun
   async function prepare(chosenLevel: number) {
     if (sendLock.current || (previousLevel !== null && chosenLevel <= previousLevel) || !diamondValues?.some(item => item.level === chosenLevel)) return
     sendLock.current = true
-    let sent = false, accepted = false
     try {
       const session = (await identity.snapshot()).currentUser
-      if (!session) throw new Error("DESO_LOGIN_REQUIRED")
-        setCelebrate(false); setStatus("preparing"); setMessage("")
-        sent = true
-        setStatus("submitting")
-        await sendDiamonds({
-            SenderPublicKeyBase58Check: session.publicKey,
-            ReceiverPublicKeyBase58Check: receiverPublicKey,
-            DiamondPostHashHex: postHash,
-            DiamondLevel: chosenLevel,
-            TransactionFees: [],
-          }, { localConstruction: false })
-        accepted = true
-        setEarnings(null)
-        changeMenu(false)
-        setMessage("")
-
-        for (const delay of [0, 750, 1500, 3000]) {
-          if (delay) await new Promise(resolve => window.setTimeout(resolve, delay))
-          if ((await identity.snapshot()).currentUser?.publicKey !== session.publicKey) break
-          try {
-            const { PostFound: post } = await getSinglePost({ PostHashHex: postHash, ReaderPublicKeyBase58Check: session.publicKey, FetchParents: false, CommentLimit: 0, CommentOffset: 0 })
-            const confirmedLevel = post?.PostEntryReaderState?.DiamondLevelBestowed
-            const confirmedCount = post?.DiamondCount
-            if ((await identity.snapshot()).currentUser?.publicKey !== session.publicKey || post?.PostHashHex !== postHash || typeof confirmedLevel !== "number" || !Number.isSafeInteger(confirmedLevel) || confirmedLevel < chosenLevel) continue
-            setPreviousDiamond({ reader: session.publicKey, hash: postHash, level: confirmedLevel })
-            if (typeof confirmedCount === "number" && Number.isSafeInteger(confirmedCount) && confirmedCount >= 0) setCount(confirmedCount)
-            setStatus("done")
-            setMessage("")
-            setCelebrate(true)
-            window.setTimeout(() => setCelebrate(false), 6000)
-            return
-          } catch { /* Retry the read only. */ }
-        }
-        setStatus("done")
-        setMessage("DeSo heeft de transactie ontvangen. De diamant is nog niet zichtbaar. Controleer later opnieuw.")
+      if (!session || session.publicKey !== reader) {
+        setMessage("Controleer het actieve DeSo-account.")
+        return
+      }
+      setCelebrate(false)
+      setStatus("submitting")
+      setMessage("")
+      await sendDiamonds({
+        SenderPublicKeyBase58Check: session.publicKey,
+        ReceiverPublicKeyBase58Check: receiverPublicKey,
+        DiamondPostHashHex: postHash,
+        DiamondLevel: chosenLevel,
+        TransactionFees: [],
+      }, { localConstruction: false })
+      setStatus("done")
+      setEarnings(null)
+      changeMenu(false)
+      setMessage("DeSo heeft de verzending beantwoord. Open het diamantmenu opnieuw voor de actuele DeSo-status.")
     } catch (error) {
-      setStatus(accepted ? "done" : "error")
-      setMessage(accepted ? "DeSo received the Diamond. Check DeSo for its current status." : sent ? "The Diamond outcome is uncertain. Do not resend; check DeSo." : error instanceof Error && error.message === "DESO_IDENTITY_NO_RESPONSE" ? "DeSo Identity reageert niet. Er is vanuit VIA geen diamant verzonden. Controleer de DeSo-machtiging voordat je opnieuw probeert." : error instanceof Error ? error.message : "Diamond preparation stopped. Nothing was submitted.")
+      setStatus("error")
+      setMessage(error instanceof Error ? error.message : "Controleer de DeSo-status voordat je opnieuw probeert.")
     } finally {
       sendLock.current = false
     }
