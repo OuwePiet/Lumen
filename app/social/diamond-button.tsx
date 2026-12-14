@@ -28,6 +28,8 @@ export default function DiamondButton({ postHash, receiverPublicKey, initialCoun
   const [count, setCount] = useState(initialCount)
   useEffect(() => setCount(initialCount), [initialCount])
   const [menuOpen, setMenuOpen] = useState(false)
+  const [celebrate, setCelebrate] = useState(false)
+  const leafRain = celebrate ? <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-[90] overflow-hidden">{Array.from({ length: 28 }, (_, i) => <span key={i} className="absolute top-[-12%] animate-[viaLeafFall_4s_ease-in_forwards]" style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 10) * 0.20}s`, transform: `rotate(${i * 41}deg)` }}><img src="/via-leaf.svg" alt="" width="36" height="34" className="h-9 w-9 object-contain" /></span>)}<style>{`@keyframes viaLeafFall { from { translate: 0 -10vh; opacity: 1 } to { translate: 8vw 115vh; opacity: 0 } }`}</style></div> : null
   const [status, setStatus] = useState<"idle" | "preparing" | "submitting" | "done" | "error">("idle")
   const [message, setMessage] = useState("")
   const desoUsd = useSyncExternalStore(subscribeViaUsdRate, getViaUsdRate, getViaUsdServerRate)
@@ -122,6 +124,7 @@ export default function DiamondButton({ postHash, receiverPublicKey, initialCoun
         setMessage("Controleer het actieve DeSo-account.")
         return
       }
+      setCelebrate(false)
       setStatus("submitting")
       setMessage("")
       await sendDiamonds({
@@ -132,6 +135,8 @@ export default function DiamondButton({ postHash, receiverPublicKey, initialCoun
         TransactionFees: [],
       }, { localConstruction: false })
       setStatus("done")
+      setCelebrate(true)
+      window.setTimeout(() => setCelebrate(false), 6000)
       setEarnings(null)
       changeMenu(false)
       setMessage("DeSo heeft de verzending beantwoord. Open het diamantmenu opnieuw voor de actuele DeSo-status.")
@@ -205,6 +210,7 @@ export default function DiamondButton({ postHash, receiverPublicKey, initialCoun
         </Popover.Portal>
       </Popover.Root>
     ) : null}
+    {leafRain}
     {message ? <span className="order-last w-full basis-full text-xs text-amber-200" role="status">{message}</span> : null}
   </>
 }
