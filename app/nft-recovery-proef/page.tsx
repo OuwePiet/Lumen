@@ -1,0 +1,88 @@
+"use client"
+import { viaModernIdentity } from "../deso-identity-modern"
+import { useEffect, useRef, useState } from "react"
+import { getSingleProfile, getProfiles } from "deso-protocol"
+import { readRecoveryCreated } from "../nft-recovery-read"
+import { useNftRecoveryAccount } from "../use-nft-recovery-account"
+
+export default function RecoveryTrial() {
+  const frame = useRef<HTMLIFrameElement>(null)
+  const { activePublicKey, read } = useNftRecoveryAccount()
+  const [ready, setReady] = useState(false)
+  const [approvedKey, setApprovedKey] = useState<string | null>(null)
+  const [allowedTargets, setAllowedTargets] = useState<string[] | null>([])
+  useEffect(() => {
+    setApprovedKey(null)
+    if (!activePublicKey) return
+    const controller = new AbortController()
+    void (async () => {
+      try {
+        const jwt = await viaModernIdentity.jwt()
+        const response = await fetch("/api/via/recovery-access", {method:"POST",headers:{"authorization":"Bearer "+jwt,"x-via-public-key":activePublicKey},cache:"no-store",signal:controller.signal})
+        if (response.ok) {
+          const data = await response.json()
+          if (!controller.signal.aborted && data.ok && (data.allowedTargets === null || Array.isArray(data.allowedTargets))) {
+            setAllowedTargets(data.allowedTargets)
+            setApprovedKey(activePublicKey)
+          }
+        }
+      } catch { /* fail closed */ }
+    })()
+    return () => controller.abort()
+  }, [activePublicKey])
+  useEffect(() => {
+    const target = window as Window & { viaRecovery?: unknown }
+    if (!activePublicKey || approvedKey !== activePublicKey) { setReady(false); delete target.viaRecovery; return }
+    const permitted = (key: string) => allowedTargets === null || allowedTargets.includes(key)
+    const requireTarget = (key: string) => { if (!permitted(key)) throw new Error("Dit account is niet beschikbaar in VIA Recovery.") }
+    target.viaRecovery = {
+      activePublicKey,
+      permittedCreator(key: string) { return permitted(key) },
+      async head(url: string, signal: AbortSignal, postHash?: string) {
+        const jwt = await viaModernIdentity.jwt()
+        signal.throwIfAborted()
+        const response = await fetch("/api/via/recovery-head", {method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+jwt,"x-via-public-key":activePublicKey},body:JSON.stringify({url,postHash}),signal,cache:"no-store"})
+        const data = await response.json()
+        const headers = new Headers(); const retry = response.headers.get("retry-after"); if(retry) headers.set("retry-after",retry)
+        if(data.bytes!==null && Number.isSafeInteger(data.bytes)) headers.set("content-length",String(data.bytes))
+        if(typeof data.mime==="string") headers.set("content-type",data.mime)
+        return {ok:response.ok,status:response.status,headers}
+      },
+      async authorizeDownload(url: string, signal: AbortSignal, postHash?: string) {
+        const jwt = await viaModernIdentity.jwt()
+        signal.throwIfAborted()
+        const response = await fetch("/api/via/recovery-access", {method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+jwt,"x-via-public-key":activePublicKey},body:JSON.stringify({url,postHash}),signal,cache:"no-store"})
+        if (!response.ok) throw new Error("RECOVERY_ACCESS_DENIED")
+      },
+      async media(url: string, signal: AbortSignal, postHash?: string) {
+        const jwt = await viaModernIdentity.jwt()
+        signal.throwIfAborted()
+        return fetch("/api/via/recovery-media",{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+jwt,"x-via-public-key":activePublicKey},body:JSON.stringify({url,postHash}),signal,cache:"no-store"})
+      },
+      async search(prefix: string) {
+        const requested = prefix.trim().replace(/^@/, '').slice(0,64)
+        if (requested.length < 2) return []
+        const data = await getProfiles({ UsernamePrefix: requested, NumToFetch: 25, ReaderPublicKeyBase58Check: "", PublicKeyBase58Check: "", Username: "", Description: "", OrderBy: "", ModerationType: "", FetchUsersThatHODL: false, AddGlobalFeedBool: false }, { nodeURI: "https://node.deso.org" })
+        return (data.ProfilesFound ?? []).filter(p => p.Username && p.PublicKeyBase58Check && permitted(p.PublicKeyBase58Check)).slice(0,10).map(p => ({Username:p.Username, PublicKeyBase58Check:p.PublicKeyBase58Check, ProfilePic:"https://node.deso.org/api/v0/get-single-profile-picture/" + encodeURIComponent(p.PublicKeyBase58Check)}))
+      },
+      async profile(input: string) {
+        const clean = input.trim().replace(/^@/, "")
+        const result = await getSingleProfile(/^BC1[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(clean)
+          ? { PublicKeyBase58Check: clean } : { Username: clean })
+        if (!result.Profile) throw new Error("Geen geldig DeSo-profiel gevonden.")
+        requireTarget(result.Profile.PublicKeyBase58Check)
+        return result.Profile
+      },
+      async posts(key: string) { requireTarget(key); return readRecoveryCreated(key, undefined, true) },
+      async created(key: string) { requireTarget(key); return (await read("created", key)).data },
+      async owned(key: string) { requireTarget(key); return (await read("owned", key)).data },
+    }
+    setReady(true)
+    return () => { delete target.viaRecovery }
+  }, [activePublicKey, approvedKey, allowedTargets, read])
+  if (!activePublicKey) return <p className="p-6">Log in via de centrale VIA-inlog om VIA Recovery te gebruiken.</p>
+  if (approvedKey !== activePublicKey) return <p className="p-6">VIA Recovery: toegang nog niet bevestigd.</p>
+  return ready ? <iframe key={activePublicKey} ref={frame}
+    src="/revolver-sdk-proef.html?v=49" title="VIA Recovery proef"
+    style={{width:"100%",height:"85vh",border:0}} /> : <p>Recovery SDK laden...</p>
+}

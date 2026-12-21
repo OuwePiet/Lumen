@@ -427,6 +427,7 @@ export default function ViaSiteHeader() {
                   </> : null}
                   <div style={styles.divider} />
                   <button type="button" onClick={() => void loginWithDeSo()} style={{ ...styles.menuButton, ...styles.menuLink }} role="menuitem">{t.addAccount}</button>
+                  {session?.publicKey === "BC1YLiYZREAeJgL4337px5oGWDr1c5KKRNdd4mU5b4DKTG6MdMzqt3Q" ? <Link href="/nft-recovery-beheer" style={styles.menuLink} role="menuitem">{language==="Dutch"?"Recovery Beheer":"Recovery Admin"}</Link> : null}
                   <button type="button" style={styles.menuButton} onClick={logout} role="menuitem">{t.logout}</button>
                 </div>
               ) : null}
