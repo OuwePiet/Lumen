@@ -1,6 +1,8 @@
 "use client"
 
 import Link from "next/link"
+import { viaModernIdentity } from "../deso-identity-modern"
+import { useNftRecoveryAccount } from "../use-nft-recovery-account"
 import { useEffect, useState } from "react"
 import { readViaLocalSettings, VIA_SETTINGS_EVENT, type ViaLanguage } from "../via-local-settings"
 
@@ -157,6 +159,22 @@ export default function StoragePage() {
     return () => window.removeEventListener(VIA_SETTINGS_EVENT, refresh)
   }, [])
 
+  const { activePublicKey } = useNftRecoveryAccount()
+  const [approvedKey,setApprovedKey] = useState<string|null>(null)
+  useEffect(() => {
+    setApprovedKey(null)
+    if (!activePublicKey) return
+    const controller = new AbortController()
+    void (async () => {
+      try {
+        const jwt = await viaModernIdentity.jwt()
+        const r = await fetch("/api/via/recovery-access",{method:"POST",headers:{"authorization":"Bearer "+jwt,"x-via-public-key":activePublicKey},cache:"no-store",signal:controller.signal})
+        if (r.ok && !controller.signal.aborted) setApprovedKey(activePublicKey)
+      } catch {}
+    })()
+    return () => controller.abort()
+  },[activePublicKey])
+  const recoveryVisible = !!activePublicKey && approvedKey === activePublicKey
   const t = copy[language]
 
   return (
@@ -171,7 +189,7 @@ export default function StoragePage() {
           <Link href="/" className={secondary}>{t.back}</Link>
         </header>
 
-        <section className="grid gap-4 md:grid-cols-2">
+        <section className="grid gap-4 md:grid-cols-3">
           <article className="rounded-[14px] border border-zinc-800/80 bg-zinc-950/55 p-5 sm:p-6">
             <h2 className="text-xl font-medium">{t.visitorTitle}</h2>
             <p className="mt-3 text-sm leading-6 text-zinc-400">{t.visitorText}</p>
@@ -183,6 +201,11 @@ export default function StoragePage() {
             <p className="mt-3 text-sm leading-6 text-zinc-400">{t.communityText}</p>
             <Link href="/studio" className={`${primary} mt-5`}>{t.communityAction}</Link>
           </article>
+          {recoveryVisible && <article className="rounded-[14px] border border-zinc-800/80 bg-zinc-950/55 p-5 sm:p-6">
+            <h2 className="text-xl font-medium">VIA Recovery</h2>
+            <p className="mt-3 text-sm leading-6 text-zinc-400">{({Dutch:"Haal digitale bestanden terug en stel ze veilig op je eigen apparaat. Log in via VIA.",English:"Recover digital files and save them on your own device. Sign in through VIA.",French:"Recuperez vos fichiers numeriques sur votre appareil. Connectez-vous via VIA.",Spanish:"Recupera archivos digitales en tu dispositivo. Inicia sesion mediante VIA.",Hindi:"Recover digital files on your device. Sign in through VIA.",Chinese:"Recover digital files on your device. Sign in through VIA."})[language]}</p>
+            <Link href="/nft-recovery-proef" className={`${primary} mt-5`}>{language==="Dutch"?"Open VIA Recovery":"VIA Recovery"}</Link>
+          </article>}
         </section>
 
         <section className="mt-4 rounded-[14px] border border-[#8fd4a9]/20 bg-[#08110c]/55 p-5 sm:p-6">

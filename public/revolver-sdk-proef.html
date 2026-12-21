@@ -1,0 +1,1338 @@
+<!DOCTYPE html>
+  <html lang="nl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>VIA Recovery Tool</title>
+    <script>
+      try {
+        if (window.parent === window || !window.parent.viaRecovery?.activePublicKey) {
+          window.location.replace("/nft-recovery-proef");
+        }
+      } catch {
+        window.location.replace("/nft-recovery-proef");
+      }
+    </script>
+    <script src="/recovery-zip/jszip.min.js"></script>
+    <style>
+      :root {
+         --bg: #050505;
+         --surface: #151515;
+         --border: #404040;
+         --text: #f8fafc;
+         --text-muted: #c4c4c4;
+         --primary: #353535;
+         --primary-hover: #505050;
+         --green: #10b981;
+         --green-hover: #059669;
+         --indigo: #353535;
+         --indigo-hover: #505050;
+      }
+
+      * { box-sizing: border-box; }
+      body {
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        margin: 0;
+        padding: 24px 16px;
+        line-height: 1.5;
+      }
+
+      .container { max-width: 1120px; margin: 0 auto; }
+
+      header {
+        background: linear-gradient(135deg, #151515 0%, #101010 100%);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 24px;
+        margin-bottom: 20px;
+      }
+      header h1 { margin: 0 0 8px 0; font-size: 24px; }
+      header p { margin: 0; color: var(--text-muted); font-size: 15px; }
+
+      .controls-panel {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 18px;
+        margin-bottom: 20px;
+      }
+
+      .search-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-bottom: 12px;
+      }
+
+      .gateway-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 14px;
+        padding: 10px 12px;
+
+
+
+
+        background: #101010;
+        border-radius: 8px;
+        border: 1px dashed var(--border);
+      }
+      .gateway-row label { font-size: 13px; color: var(--text-muted); white-space: nowrap; }
+
+      input[type="text"], select {
+        padding: 11px 14px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: #101010;
+        color: var(--text);
+        font-size: 14px;
+      }
+      input[type="text"] { flex: 1; min-width: 210px; }
+      select { min-width: 215px; cursor: pointer; }
+
+      button {
+        padding: 11px 16px;
+        border-radius: 8px;
+        border: none;
+        font-weight: 600;
+        font-size: 14px;
+        cursor: pointer;
+        transition: background 0.15s ease, opacity 0.15s ease;
+      }
+      button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+      .btn-primary { background: var(--primary); color: #fff; }
+      .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+
+      .btn-secondary { background: #404040; color: #f8fafc; }
+      .btn-secondary:hover:not(:disabled) { background: #505050; }
+
+      .filter-bar {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        padding-top: 12px;
+        border-top: 1px solid var(--border);
+      }
+
+      .filter-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+      .pill {
+        background: #101010;
+        color: var(--text-muted);
+        border: 1px solid var(--border);
+        padding: 6px 12px;
+        border-radius: 99px;
+        font-size: 13px;
+      }
+      .pill.active {
+        background: var(--primary);
+        color: #fff;
+        border-color: var(--primary);
+      }
+
+      .export-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+      .status-bar {
+        background: #101010;
+        border: 1px solid var(--border);
+        border-left: 4px solid var(--primary);
+        border-radius: 8px;
+        padding: 12px 16px;
+        margin-bottom: 20px;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+
+
+
+
+          align-items: center;
+          gap: 10px;
+          font-size: 14px;
+      }
+
+      .stats-row {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 10px;
+        margin-bottom: 20px;
+      }
+      .stat-box {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 12px 16px;
+      }
+      .stat-box .num { font-size: 22px; font-weight: 700; color: #fff; }
+      .stat-box .lbl { font-size: 12px; color: var(--text-muted); text-transform: uppercase; letter-spacing:
+  0.5px; }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+        gap: 18px;
+      }
+
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .media-preview {
+        width: 100%;
+        height: 190px;
+        background: #101010;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-bottom: 1px solid var(--border);
+      }
+      .media-preview img { width: 100%; height: 100%; object-fit: cover; }
+      .media-preview .placeholder-icon { font-size: 42px; color: var(--text-muted); }
+
+      .card-body { padding: 16px; display: flex; flex-direction: column; flex: 1; }
+      .badges { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+      .badge {
+        font-size: 11px;
+        font-weight: 600;
+        padding: 3px 8px;
+        border-radius: 99px;
+        background: #101010;
+        color: #ffffff;
+        border: 1px solid #777777;
+      }
+      .badge.audio { color: #6ee7b7; border-color: #047857; }
+      .badge.book { color: #fcd34d; border-color: #b45309; }
+      .badge.video { color: #f9a8d4; border-color: #be185d; }
+
+      .card-title {
+        font-size: 14px;
+        color: var(--text);
+        margin-bottom: 8px;
+        display: -webkit-box;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+
+
+
+
+      }
+      .card-meta { font-size: 12px; color: var(--text-muted); margin-bottom: 12px; }
+
+      audio { width: 100%; height: 34px; margin-bottom: 10px; border-radius: 6px; }
+
+      .card-actions { display: flex; flex-direction: column; gap: 6px; margin-top: auto; }
+      .action-row { display: flex; flex-direction: column; gap: 6px; }
+      .btn-dl {
+        flex: 1;
+        background: var(--green);
+        color: #fff;
+        padding: 8px 10px;
+        font-size: 12px;
+        text-align: center;
+        border-radius: 6px;
+        text-decoration: none;
+      }
+      .btn-dl:hover:not(:disabled) { background: var(--green-hover); }
+
+      .btn-link { width: 100%; box-sizing: border-box;
+        background: #101010;
+        color: var(--text-muted);
+        border: 1px solid var(--border);
+        padding: 8px 10px;
+        font-size: 12px;
+        border-radius: 6px;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .btn-link:hover { color: #fff; border-color: #777777; }
+
+      .btn-zip {
+        background: var(--indigo);
+        color: #fff;
+        padding: 8px 10px;
+        font-size: 12px;
+        border-radius: 6px;
+      }
+      .btn-zip:hover:not(:disabled) { background: var(--indigo-hover); }
+
+      .hidden { display: none !important; }
+          :root { --bg:#050505; --surface:#151515; --border:#404040; --text:#ffffff; --text-muted:#c4c4c4; --primary:#353535; --primary-hover:#505050; --indigo:#353535; --indigo-hover:#505050; }
+      header { background:#101010; }
+      .gateway-row,input[type="text"],select,.pill,.btn-link { background:#101010; }
+      .btn-secondary { background:#353535;color:#fff; }
+      .btn-secondary:hover:not(:disabled) { background:#505050; }
+      .badge { color:#fff;border-color:#777; }
+      #recoverySize #bulkStop,#recoverySize #recoverySizeStop,#recoverySize #bulkNone { background:#252525;border-color:#777; }
+      .recovery-brand { display:flex;align-items:baseline;gap:12px; } .recovery-brand span { position:relative;top:-7px; }
+      .recovery-brand img { height:36px;width:auto;max-width:110px;object-fit:contain;position:relative;top:3px; }
+    </style>
+  <style>
+#recoverySize .recovery-controls{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin:12px 0}
+#recoverySize .recovery-controls label{display:flex;flex-direction:column;gap:5px;flex:1 1 180px;font-size:13px}
+#recoverySize button,#recoverySize select{min-height:42px;border-radius:8px;padding:9px 14px;box-sizing:border-box;font-size:13px}
+#recoverySize button{margin:0;white-space:normal}
+#recoverySize select{width:100%;min-width:0}
+#recoverySize button:disabled{opacity:.45;cursor:not-allowed}
+#recoverySize #bulkStop,#recoverySize #recoverySizeStop,#recoverySize #bulkNone{background:#252525;border:1px solid #777777;color:#fff}
+#recoverySize #bulkDownload{background:#16743b;color:white;border:1px solid #39b76a}
+#recoverySize hr{margin:18px 0;opacity:.5}
+#recoverySize #ownedSummary{line-height:1.6;margin:10px 0}
+@media(max-width:600px){#recoverySize .recovery-controls{gap:8px}#recoverySize .recovery-controls button{flex:1 1 42%}#recoverySize .recovery-controls label{flex:1 1 100%}}
+      :root { --bg:#050505; --surface:#151515; --border:#404040; --text:#ffffff; --text-muted:#c4c4c4; --primary:#353535; --primary-hover:#505050; --indigo:#353535; --indigo-hover:#505050; }
+      header { background:#101010; }
+      .gateway-row,input[type="text"],select,.pill,.btn-link { background:#101010; }
+      .btn-secondary { background:#353535;color:#fff; }
+      .btn-secondary:hover:not(:disabled) { background:#505050; }
+      .badge { color:#fff;border-color:#777; }
+      #recoverySize #bulkStop,#recoverySize #recoverySizeStop,#recoverySize #bulkNone { background:#252525;border-color:#777; }
+      .recovery-brand { display:flex;align-items:baseline;gap:12px; } .recovery-brand span { position:relative;top:-7px; }
+      .recovery-brand img { height:36px;width:auto;max-width:110px;object-fit:contain;position:relative;top:3px; }
+    </style><style>
+@media(min-width:768px){
+body{padding:16px 16px}
+header{padding:18px 21px;margin-bottom:14px}
+header h1{margin-bottom:5px}
+.controls-panel{padding:14px 16px;margin-bottom:14px}
+.search-row{margin-bottom:9px;gap:9px}
+.gateway-row{margin-bottom:10px;padding:7px 10px}
+.filter-bar{padding-top:9px;gap:9px}
+input[type="text"],select,button{padding-top:9px;padding-bottom:9px}
+.recovery-unzip-panel p{margin:4px 0}
+#recoveryUnzipStatus:empty,#recoveryUnzipFiles:empty{display:none}
+}
+</style><style>
+.recovery-unzip-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.recovery-unzip-controls #recoveryUnzipLimit,.recovery-unzip-controls #recoveryUnzip,.recovery-unzip-controls #recoveryUnzipFile::file-selector-button{box-sizing:border-box;height:38px;min-height:38px;width:150px;padding:0 12px;border:1px solid #555;border-radius:8px;background:#303030;color:#fff;font:600 13px system-ui;cursor:pointer}
+.recovery-unzip-controls #recoveryUnzipFile{height:38px;max-width:100%;width:320px;padding:0;border:0;background:transparent;color:#eee;font:13px system-ui}
+.recovery-unzip-controls #recoveryUnzipFile::file-selector-button{margin-right:8px}
+.recovery-unzip-controls #recoveryUnzip:disabled{opacity:.5;cursor:default}
+.recovery-unzip-controls #recoveryUnzipFile{width:150px;color:transparent;overflow:hidden}.recovery-unzip-controls #recoveryUnzipFile::file-selector-button{margin:0}.recovery-zip-name{box-sizing:border-box;min-height:38px;border:1px solid #555;border-radius:8px;padding:9px 12px;overflow-wrap:anywhere;flex:1;min-width:120px;color:#eee;background:#101820}
+#recoverySize .recovery-pair,#recoverySize .recovery-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+#recoverySize .recovery-pair button,#recoverySize .recovery-options select{box-sizing:border-box;width:100%;height:44px;min-width:0;margin:0}
+#recoverySize .recovery-options label{display:flex;flex-direction:column;gap:5px;min-width:0}
+@media(max-width:420px){#recoverySize .recovery-options{grid-template-columns:1fr}#recoverySize .recovery-pair button{height:auto;min-height:44px;white-space:normal;padding:6px}}
+</style><style id="via-recovery-guide-bubbles">
+#statusText,#bulkStatus,#recoveryUnzipStatus{display:block;position:relative;box-sizing:border-box;border:1px solid #22c55e;border-radius:12px;padding:12px 14px;margin:12px 0 16px;line-height:1.5;overflow-wrap:anywhere;background:var(--card-bg,#101810);color:var(--text-primary,#fff)}
+#statusText::after,#bulkStatus::after,#recoveryUnzipStatus::after{content:"";position:absolute;bottom:-7px;left:24px;width:12px;height:12px;background:inherit;border-right:1px solid #22c55e;border-bottom:1px solid #22c55e;transform:rotate(45deg)}
+#recoveryUnzipStatus:empty{display:none}
+#statusText::after,#bulkStatus::after,#recoveryUnzipStatus::after{display:none!important}.via-guide-next:not(:disabled){background:#22c55e!important;color:#07140b!important;border-color:#22c55e!important;outline:2px solid #22c55e;outline-offset:2px}
+input.via-guide-next:not(:disabled),select.via-guide-next:not(:disabled){background:#101820!important;color:#fff!important;border-color:#22c55e!important;outline:2px solid #22c55e;outline-offset:1px}input.via-guide-next::placeholder{color:#c3d0cc!important;opacity:1}
+@media(max-width:600px){#statusText,#bulkStatus,#recoveryUnzipStatus{font-size:14px;padding:10px 12px}}
+</style>
+<style id="via-guide-uniform-buttons">
+button.via-guide-next:not(:disabled),a.via-guide-next:not(:disabled){outline:none!important;box-shadow:none!important;background:#22c55e!important;color:#07140b!important;border-color:#22c55e!important}
+#recoveryUnzipFiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#recoveryUnzipFiles:empty{display:none}
+#recoveryUnzipFiles button{box-sizing:border-box;width:100%;height:44px;min-height:44px;min-width:0;padding:0 12px;border:1px solid #555;border-radius:8px;font:600 13px system-ui;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:600px){#recoveryUnzipFiles{grid-template-columns:1fr}}
+</style>
+<style id="via-bulk-neutral">#bulkDownload:not(.via-guide-next){background:#303030!important;color:#fff!important;border-color:#555!important}</style>
+<style>#zipLimitChoice[hidden]{display:none!important}.recovery-pair:has(#zipLimitChoice[hidden])>label:first-child{grid-column:1/-1}</style><style id="via-recovery-equal-buttons">.container button,.container a.btn-primary,.container a.btn-link,.container select,.container input[type=file]::file-selector-button{box-sizing:border-box;min-height:44px;border-radius:8px;font:600 13px system-ui;padding:8px 12px}.container button:not(.via-guide-next),.container a.btn-primary:not(.via-guide-next),.container a.btn-link:not(.via-guide-next){background:#303030;color:#fff;border:1px solid #555}.container .pill.active{background:#404040;border-color:#22c55e;color:#fff}.container .filter-pills{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));width:100%;gap:8px}.container .filter-pills button{width:100%;white-space:normal}.container .export-group button{flex:1;min-width:120px}.container a.btn-primary,.container a.btn-link{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}.container [hidden]{display:none!important}.container .recovery-unzip-controls #recoveryUnzip,.container .recovery-unzip-controls #recoveryUnzipLimit,.container .recovery-unzip-controls #recoveryUnzipFile::file-selector-button{height:44px;min-height:44px}@media(max-width:600px){.container .filter-pills{grid-template-columns:repeat(2,minmax(0,1fr))}}</style><style>.recovery-brand{flex-wrap:wrap}.recovery-brand .recovery-source-note{font-size:13px;font-weight:400;line-height:1.4;color:var(--text-muted);margin-left:8px;flex:1 1 240px}</style></head>
+  <body>
+
+  <div class="container">
+    <header>
+      <button type="button" class="btn-secondary" style="float:right;margin:0 0 8px 12px" onclick="document.getElementById('recoveryGuide').showModal()">Handleiding</button>
+      <dialog id="recoveryGuide" aria-labelledby="recoveryGuideTitle" style="width:min(720px,92vw);max-height:85vh;overflow:auto;background:#101713;color:#eee;border:1px solid #8fd4a9;border-radius:14px;padding:22px;margin:auto">
+        <form method="dialog"><button class="btn-secondary" style="float:right">Sluiten</button></form>
+        <h2 id="recoveryGuideTitle">VIA Recovery - Handleiding</h2>
+        <p>VIA Recovery helpt je gekoppelde digitale bestanden terug te vinden en op je eigen apparaat veilig te stellen. VIA bewaart geen kopie voor je.</p>
+        <p><strong>Volg de groene knop en de begeleidende tekst.</strong> VIA Recovery geeft aan welke handeling als volgende nodig is.</p>
+<ol style="padding-left:22px;line-height:1.6">
+<li><strong>Zoeken.</strong> Log in via VIA. Vul een DeSo-gebruikersnaam of publieke sleutel in, kies gemaakte NFT's, NFT's in bezit, gewone publicaties of alles en klik Start Scan. Filter desgewenst op bestandstype.</li>
+<li><strong>Opslagomvang berekenen.</strong> Klik Bereken opslagomvang. VIA kiest daarna automatisch een ZIP-grootte. Je kunt deze aanpassen. Onbekende bestandsgroottes tellen niet mee.</li>
+<li><strong>EÃ©n NFT.</strong> Download een afzonderlijk mediabestand of kies Complete NFT downloaden voor een ZIP met de bijbehorende gegevens.</li>
+<li><strong>Meerdere NFT's.</strong> Vink de gewenste NFT's aan of kies Alles selecteren. Kies de bestemming en klik Download selectie.</li>
+<li><strong>Downloads.</strong> Bewaar elk aangeboden ZIP-pakket. Het volgende pakket wordt automatisch voorbereid. Wacht tot de reeks klaar is. De browser bepaalt waar downloads terechtkomen.</li>
+<li><strong>Rechtstreeks opslaan.</strong> Kies PC, Laptop, Mobiel, Externe schijf, USB-stick. Kies of maak een opslagmap en bevestig toegang. Als je browser geen mapkeuze ondersteunt, gebruik Downloads. Een ZIP is bij rechtstreekse mapopslag niet nodig.</li>
+<li><strong>ZIP uitpakken en controleren.</strong> Kies Bestand kiezen, selecteer een opgeslagen VIA Recovery ZIP en klik ZIP uitpakken. Kies Alles opslaan in een map of bewaar de gewenste mediabestanden afzonderlijk. Herhaal dit voor ieder ZIP-pakket. Bewaar ook de originele ZIP als je afzonderlijke bestanden opslaat.</li>
+<li><strong>Klaar.</strong> Controleer de eindmelding. Bij volledige mapopslag worden de aanwezige herstelgegevens automatisch meegenomen. Ontbrekende bestanden of mislukte controles worden gemeld; een ZIP zonder media is geen volledig herstel.</li>
+<li><strong>Opnieuw proberen.</strong> Bij rechtstreekse mapopslag kunnen eerder gecontroleerde bestanden worden overgeslagen als de herstelgegevens aanwezig zijn. Gebruik dezelfde map. Bij een tijdelijke verbindingsfout probeer je later opnieuw.</li>
+</ol>
+<p>VIA bewaart geen kopie voor je. Bewaar je bestanden en herstelgegevens zorgvuldig. Niet alle oorspronkelijke bestanden zijn nog bereikbaar. Gebruik uitsluitend bestanden waarvoor je toestemming hebt. Een bestandscontrole bewijst geen auteursrecht of herkomst.</p>
+      </dialog>
+      <h1 class="recovery-brand"><img src="/via-logo-menu-transparent.png" alt="VIA" /><span>Recovery</span><span class="recovery-source-note">Huidige standaardinstelling: Pinata/NFTz, of u vult zelf uw bestemming in.</span></h1>
+      <p>Stel je digitale bestanden, muziek, video's, e-books, afbeeldingen, NFT's en bijbehorende gegevens veilig op je eigen apparaat.</p>
+    </header>
+
+    <div class="controls-panel">
+      <div class="search-row">
+        <input type="text" id="usernameInput" placeholder="DeSo gebruikersnaam of Public Key (bijv.
+  OuwePiet)" />
+        <select id="scanMode">
+          <option value="created">Gemaakte NFT's (Creator)</option>
+          <option value="owned">In bezit (Collector)</option><option value="all">Alle NFT's</option><option value="posts">Gewone publicaties met bestanden</option><option value="everything">Alles</option>
+        </select>
+        <button class="btn-primary" id="scanBtn" onclick="startScan()">Start Scan</button>
+        <button class="btn-secondary hidden" id="stopBtn" onclick="abortScan()">Stop</button>
+      </div>
+
+      
+
+
+
+
+      <div class="filter-bar">
+        <div class="filter-pills" id="filterPills">
+          <button class="pill active" data-filter="ALL" onclick="setFilter('ALL', this)">Alles</button>
+          <button class="pill" data-filter="AUDIO" onclick="setFilter('AUDIO', this)">Muziek / Audio</button>
+          <button class="pill" data-filter="BOOK" onclick="setFilter('BOOK', this)">Boeken / PDF / EPUB</button>
+          <button class="pill" data-filter="IMAGE" onclick="setFilter('IMAGE', this)">Afbeeldingen</button>
+          <button class="pill" data-filter="VIDEO" onclick="setFilter('VIDEO', this)">Video</button><button class="pill" data-filter="OTHER" onclick="setFilter('OTHER', this)">Overige bestanden</button>
+<button class="pill" data-filter="EMPTY" onclick="setFilter('EMPTY', this)">Zonder gevonden bestand</button>
+        </div>
+
+        <div class="export-group">
+           <input type="text" id="textSearch" placeholder="Filter op titel..." style="padding:7px 12px; font-size:13px; min-width:160px;" oninput="renderFilteredCards()" />
+           <button class="btn-secondary hidden" id="exportCsvBtn" style="padding:7px 12px; font-size:13px;"
+  onclick="downloadCsvManifest()">Excel / CSV</button>
+           <button class="btn-secondary hidden" id="exportJsonBtn" style="padding:7px 12px; font-size:13px;"
+  onclick="downloadMasterManifest()">JSON Overzicht</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="status-bar">
+      <span id="statusText">Vul een gebruikersnaam in om de DeSo-blockchain en gekoppelde opslaglocaties te doorzoeken.</span>
+      <span id="progressIndicator" style="color: var(--text-muted); font-weight: 600;"></span>
+    </div>
+
+    <div class="stats-row hidden" id="statsRow">
+       <div class="stat-box"><div class="num" id="statTotal">0</div><div class="lbl">Totaal publicaties</div></div>
+       <div class="stat-box"><div class="num" id="statAudio">0</div><div class="lbl">Muziek / Audio</div></div>
+       <div class="stat-box"><div class="num" id="statBooks">0</div><div class="lbl">Boeken / Docs</div></div>
+       <div class="stat-box"><div class="num" id="statImages">0</div><div class="lbl">Afbeeldingen</div></div>
+       <div class="stat-box"><div class="num" id="statVideos">0</div><div class="lbl">Video's</div></div><div class="stat-box"><div class="num" id="statOther">0</div><div class="lbl">Overige</div></div><div class="stat-box"><div class="num" id="statEmpty">0</div><div class="lbl">Geen bestand gevonden</div></div>
+    </div>
+
+    <section id="recoverySize" class="stat-box hidden" style="margin:12px 0;padding:16px;text-align:left">
+      <strong>Totale opslagomvang</strong>
+      <p id="recoverySizeResult" aria-live="polite">Nog niet berekend.</p>
+      <div class="recovery-pair"><button type="button" class="btn-primary" id="recoverySizeButton">Bereken opslagomvang</button>
+      <button type="button" class="btn-primary" id="recoverySizeStop" disabled>Stop</button></div>
+      <p>Alleen bestandsgroottes opvragen; geen mediabestanden downloaden. Bekende metingen worden maximaal 24 uur lokaal hergebruikt. Onbekende groottes worden opnieuw geprobeerd. Downloaden kan ook zonder deze controle.</p>
+      <hr>
+      <p id="ownedSummary"></p><strong>Meervoudig downloaden</strong>
+      <p id="bulkCount">0 publicaties geselecteerd</p>
+      <div class="recovery-options">
+      
+      <label>Bestemming <select id="bulkDestination"><option value="browser">Downloads</option><option value="folder">PC, Laptop, Mobiel, Externe schijf, USB-stick</option></select></label>
+      <label id="zipLimitChoice">ZIP-grootte <select id="zipLimit"><option value="50">50 MB</option><option value="100">100 MB</option><option value="250">250 MB</option><option value="500">500 MB</option></select></label></div><div id="zipReady"></div><div class="recovery-pair"><button type="button" class="btn-primary" id="bulkAll">Alles selecteren</button><button type="button" class="btn-primary" id="bulkNone">Selectie wissen</button><button type="button" class="btn-primary" id="bulkDownload">Download selectie</button>
+      <button type="button" class="btn-primary" id="bulkStop" disabled>Stop download</button>
+      </div><p id="bulkStatus" aria-live="polite">Stap 1: selecteer NFT-publicaties. Stap 2: kies bestemming en eventueel ZIP-grens. Stap 3: klik op Download selectie.</p>
+    </section>
+        <section class="controls-panel">
+      <strong>ZIP uitpakken en controleren</strong>
+      <p>Kies het opgeslagen VIA Recovery ZIP-bestand. De pakketgrootte is automatisch ingesteld en blijft aanpasbaar.</p>
+      <div class="recovery-unzip-controls"><select id="recoveryUnzipLimit" aria-label="Uitpakgrens"><option value="50">50 MB</option><option value="100">100 MB</option><option value="250">250 MB</option><option value="500">500 MB</option></select> <input id="recoveryUnzipFile" type="file" accept=".zip,application/zip"><span id="recoveryZipName" class="recovery-zip-name" aria-live="polite">Geen bestand gekozen</span>
+      <button id="recoveryUnzip" class="btn-primary" type="button">ZIP uitpakken</button></div>
+      <p id="recoveryUnzipStatus" aria-live="polite"></p><div id="recoveryUnzipFiles"></div>
+    </section>
+    <div class="grid" id="resultsGrid"></div>
+  </div>
+
+  <script>
+  if(window.parent===window||!window.parent.viaRecovery?.activePublicKey){document.body.replaceChildren();const message=document.createElement("p");message.textContent="Open VIA Recovery via VIA en log eerst in.";document.body.append(message);throw Error("VIA_LOGIN_REQUIRED");}
+  const DESO_NODE = "https://node.deso.org/api/v0";
+  const DEFAULT_IPFS_GATEWAYS = [
+     "https://nftz.mypinata.cloud/ipfs/",
+     "https://gateway.pinata.cloud/ipfs/",
+     "https://ipfs.io/ipfs/",
+     "https://dweb.link/ipfs/",
+     "https://4everland.io/ipfs/"
+  ];
+
+  const recoverySelected = new Set(); const recoveryMakerCache = new Map(); let scannedItems = [];
+  let currentFilter = "ALL";
+  let isAborted = false;
+  let currentTargetUser = "";
+
+  function getGateways() {
+    return DEFAULT_IPFS_GATEWAYS;
+  }
+
+  function abortScan() {
+    isAborted = true;
+    document.getElementById("statusText").innerText = "Scan wordt afgebroken na huidige stap...";
+  }
+
+
+
+
+  function extractCid(url) {
+    if (!url || typeof url !== "string") return null;
+    const match = url.match(/(Qm[1-9A-HJ-NP-Za-km-z]{44}|bafy[a-zA-Z0-9]{50,})/);
+    return match ? match[0] : null;
+  }
+
+  async function recoveryHashFile(file){
+    const {sha256}=await import("/recovery-hashes/sha2.js");
+    const hash=sha256.create(), reader=file.stream().getReader();
+    try{while(true){const chunk=await reader.read();if(chunk.done)break;hash.update(chunk.value);}return Array.from(hash.digest(),b=>b.toString(16).padStart(2,"0")).join("");}finally{reader.releaseLock();hash.destroy();}
+  }
+  function normalizeUrl(url) {
+    if(typeof url!=="string")return null;
+    let raw=url.trim();
+    if(raw.startsWith("ipfs://"))raw=DEFAULT_IPFS_GATEWAYS[0]+raw.slice(7).replace(/^ipfs\//,"");
+    try{const u=new URL(raw);return u.protocol==="https:"&&!u.username&&!u.password?u.href:null;}catch{return null;}
+  }
+  function recoveryCandidates(rawUrl){
+    const clean=normalizeUrl(rawUrl);if(!clean)return [];
+    const u=new URL(clean);
+    const path=u.pathname.match(/^\/ipfs\/((?:Qm[1-9A-HJ-NP-Za-km-z]{44}|bafy[a-z2-7]{20,})(?:\/.*)?)$/);
+    if(u.port||u.search||u.hash)return [];
+    const deso=/^https:\/\/images\.deso\.org\/[a-f0-9]{64}\.(webp|png|jpg|jpeg|gif|avif)$/.test(clean);
+    if(deso)return [clean];
+    if(!path)return [];
+    const allowed=getGateways().some(g=>clean.startsWith(g));
+    return [...new Set([...(allowed?[clean]:[]),...getGateways().map(g=>normalizeUrl(g+path[1]))].filter(Boolean))];
+  }
+  async function fetchRecoveryResponse(rawUrl,responseType="blob",postHash){
+    for(const url of recoveryCandidates(rawUrl)){
+      try{
+        const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),60000);let res;
+        try{
+          if(/^https:\/\/images\.deso\.org\/[a-f0-9]{64}\.(webp|png|jpg|jpeg|gif|avif)$/.test(url)){
+            res=await window.parent.viaRecovery.media(url,controller.signal,postHash);
+          }else{
+            await window.parent.viaRecovery.authorizeDownload(url,controller.signal,postHash);
+            res=await fetch(url,{credentials:"omit",referrerPolicy:"no-referrer",redirect:"error",signal:controller.signal});
+          }
+        }finally{clearTimeout(timer);}
+        if(res.status===429){await res.body?.cancel();throw new Error("RATE_LIMIT");} if(/^https:\/\/images\.deso\.org\//.test(url)&&!res.ok){await res.body?.cancel();throw Error("DESO_MEDIA_HTTP_"+res.status);}
+        if(res.ok&&!/^text\/html/i.test(res.headers.get("content-type")||""))return {res,workingUrl:url};
+        await res.body?.cancel();
+      }catch(e){if(e.message==="RECOVERY_ACCESS_DENIED"||e.message==="RATE_LIMIT"||String(e.message).startsWith("DESO_MEDIA_HTTP_"))throw e;}
+      await new Promise(resolve=>setTimeout(resolve,300));
+    }
+    return null;
+  }
+  async function fetchWithFallback(rawUrl,responseType="blob",postHash){
+    const result=await fetchRecoveryResponse(rawUrl,responseType,postHash);if(!result)return null;
+    const {res,workingUrl}=result;
+    return {data:responseType==="json"?await res.json():await res.blob(),workingUrl};
+  }
+  async function resolveProfile(input) {
+    return window.parent.viaRecovery.profile(input);
+  }
+  async function fetchCreatedNftPosts(publicKey, onProgress) {
+    onProgress("NFT-publicaties ophalen via SDK 3.4.1...");
+    return window.parent.viaRecovery.created(publicKey);
+  }
+  async function fetchOwnedNftPosts(publicKey, onProgress) {
+    onProgress("NFT-exemplaren ophalen via SDK 3.4.1...");
+    const map = await window.parent.viaRecovery.owned(publicKey);
+    return Object.values(map || {}).filter(e => e.PostEntryResponse).map(e => ({
+      ...e.PostEntryResponse, recoveryEntries: (e.NFTEntryResponses || []).filter(n=>n.OwnerPublicKeyBase58Check===publicKey).map(n=>({SerialNumber:n.SerialNumber,OwnerPublicKeyBase58Check:n.OwnerPublicKeyBase58Check,IsPending:n.IsPending,IsForSale:n.IsForSale,LastOwnerPublicKeyBase58Check:n.LastOwnerPublicKeyBase58Check}))
+    }));
+  }
+
+  async function inspectNftPost(post) {
+    const extra = post.PostExtraData || {};
+    const rawUrls = new Set([
+      ...(post.ImageURLs || []),
+      ...(post.VideoURLs || [])
+    ]);
+
+      let externalMetadata = null;
+
+      const scanObjectForUrls = (obj) => {
+        if (!obj || typeof obj !== "object") return;
+        for (const val of Object.values(obj)) {
+          if (typeof val === "string") {
+            const trimmed = val.trim();
+            if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+              try {
+                scanObjectForUrls(JSON.parse(trimmed));
+              } catch (e) {}
+            } else if (trimmed.includes("pinata") || trimmed.includes("ipfs") || trimmed.startsWith("http")) {
+
+
+
+
+                rawUrls.add(trimmed);
+              }
+            } else if (typeof val === "object") {
+              scanObjectForUrls(val);
+            }
+         }
+      };
+      scanObjectForUrls(extra);
+
+      for (const url of [...rawUrls]) {
+        if (url.toLowerCase().endsWith(".json") || url.toLowerCase().includes("/metadata")) {
+          const jsonRes = await fetchWithFallback(url, "json",post.PostHashHex);
+          if (jsonRes && jsonRes.data) {
+            externalMetadata = jsonRes.data;
+            scanObjectForUrls(jsonRes.data);
+          }
+        }
+      }
+
+      const assets = [];
+      const seenNormalized = new Set();
+
+      for (const u of rawUrls) {
+        const norm = normalizeUrl(u);
+        if (!norm || seenNormalized.has(norm) || norm.toLowerCase().endsWith(".json")) continue;
+        seenNormalized.add(norm);
+
+          const lower = norm.toLowerCase();
+          let category = "FILE";
+          let label = "Bestand";
+
+          if (lower.match(/\.(mp3|wav|flac|ogg|m4a|aac)(\?|$)/)) {
+            category = "AUDIO";
+            label = "Muziek / Audio";
+          } else if (lower.match(/\.(pdf|epub|mobi|txt|doc|docx)(\?|$)/)) {
+            category = "BOOK";
+            label = "Boek / Document";
+          } else if (lower.match(/\.(mp4|webm|mov|avi)(\?|$)/)) {
+            category = "VIDEO";
+            label = "Video";
+          } else if (lower.match(/\.(jpg|jpeg|png|gif|webp|svg)(\?|$)/) || (post.ImageURLs || []).includes(u)) {
+            category = "IMAGE";
+            label = "Afbeelding";
+          }
+
+          assets.push({
+            url: norm, originalUrl: u, postHash: post.PostHashHex,
+            cid: extractCid(norm),
+            category,
+            label
+          });
+      }
+
+      const dateStr = post.TimestampNanos
+        ? new Date(Math.floor(post.TimestampNanos / 1e6)).toLocaleDateString("nl-NL")
+        : "Onbekende datum";
+
+      return {
+         postHash: post.PostHashHex,
+         creator: post.ProfileEntryResponse?.Username || "Onbekend",
+         body: post.Body || "",
+         date: dateStr,
+         numCopies: post.recoveryOrdinary?0:(post.NumNFTCopies || 1), recoveryOrdinary: !!post.recoveryOrdinary,
+         extraData: extra,
+         recoveryEntries: post.recoveryEntries || [], recoveryCreated: !!post.recoveryCreated, recoveryOwned: !!post.recoveryOwned,
+         externalMetadata,
+         assets
+      };
+  }
+
+  async function startScan() {
+    if(document.getElementById("recoveryUnzip").disabled || document.getElementById("recoveryUnzipFiles").querySelector("button[data-saving=true]")) return alert("Wacht tot het uitpakken of opslaan is afgerond.");
+    const rawInput = document.getElementById("usernameInput").value;
+
+
+
+
+      if (!rawInput.trim()) return alert("Vul een DeSo gebruikersnaam of Public Key in.");
+
+      const mode = document.getElementById("scanMode").value;
+      const scanBtn = document.getElementById("scanBtn");
+      const stopBtn = document.getElementById("stopBtn");
+      const statusText = document.getElementById("statusText");
+      const progressInd = document.getElementById("progressIndicator");
+
+      isAborted = false;
+      document.getElementById("recoveryUnzipFile").value=""; document.getElementById("recoveryZipName").textContent="Geen bestand gekozen"; document.getElementById("recoveryUnzipFiles").replaceChildren(); document.getElementById("recoveryUnzipStatus").textContent=""; document.getElementById("zipReady").replaceChildren(); document.getElementById("bulkStatus").textContent=""; document.getElementById("bulkCount").textContent="0 publicaties geselecteerd";
+      scannedItems = []; recoverySelected.clear(); document.getElementById("recoverySize").classList.add("hidden");
+      scanBtn.disabled = true;
+      stopBtn.classList.remove("hidden");
+      document.getElementById("resultsGrid").innerHTML = "";
+      document.getElementById("exportJsonBtn").classList.add("hidden");
+      document.getElementById("exportCsvBtn").classList.add("hidden");
+      document.getElementById("statsRow").classList.remove("hidden");
+      updateStats();
+
+      try {
+        statusText.innerText = "Profiel opzoeken op DeSo...";
+        const profile = await resolveProfile(rawInput.trim());
+        if(isAborted) return; currentTargetUser = profile.Username || rawInput.trim();
+
+        const key=profile.PublicKeyBase58Check;
+        const report=msg=>statusText.innerText=msg;
+        const created=(mode==="owned"||mode==="posts")?[]:await fetchCreatedNftPosts(key,report);
+        const owned=mode==="created"||mode==="posts"||isAborted?[]:await fetchOwnedNftPosts(key,report);
+        if(isAborted) return; const merged=new Map();
+        for(const p of created){if(p.PostHashHex)merged.set(p.PostHashHex,{...p,recoveryCreated:true});}
+        for(const p of owned){if(p.PostHashHex){const prior=merged.get(p.PostHashHex);merged.set(p.PostHashHex,{...prior,...p,recoveryCreated:!!prior||p.PosterPublicKeyBase58Check===key,recoveryOwned:true});}}
+        if((mode==="posts"||mode==="everything")&&!isAborted){report("Gewone publicaties ophalen via SDK 3.4.1...");const posts=await window.parent.viaRecovery.posts(key);for(const p of posts){if(p.PostHashHex&&!merged.has(p.PostHashHex))merged.set(p.PostHashHex,{...p,recoveryOrdinary:true});}} const nftPosts=[...merged.values()]; if(isAborted) return;
+
+        if (nftPosts.length === 0) {
+          statusText.innerText = `Geen NFT's gevonden voor @${currentTargetUser} in deze modus.`;
+          return;
+        }
+
+        for (let i = 0; i < nftPosts.length; i++) {
+          if (isAborted) break;
+          statusText.innerText = `Pinata & IPFS koppelingen uitlezen voor @${currentTargetUser}...`;
+          progressInd.innerText = `${i + 1} / ${nftPosts.length}`;
+
+            if (!window.parent.viaRecovery.permittedCreator(nftPosts[i].PosterPublicKeyBase58Check)) continue;
+            const item = await inspectNftPost(nftPosts[i]);
+            if (nftPosts[i].PosterPublicKeyBase58Check === profile.PublicKeyBase58Check) item.creator = profile.Username || item.creator;
+            else if(item.creator === "Onbekend" && nftPosts[i].PosterPublicKeyBase58Check){
+              const key=nftPosts[i].PosterPublicKeyBase58Check;
+              if(!recoveryMakerCache.has(key)) recoveryMakerCache.set(key,window.parent.viaRecovery.profile(key).then(p=>p.Username).catch(()=>null));
+              item.creator=await recoveryMakerCache.get(key)||"Onbekend";
+            }
+            if(isAborted) break; if(item.recoveryOrdinary && !item.assets.length) continue; scannedItems.push(item);
+            updateStats();
+            appendCardIfMatches(item);
+        }
+
+        document.getElementById("exportJsonBtn").classList.remove("hidden");
+        document.getElementById("exportCsvBtn").classList.remove("hidden");
+        statusText.innerText = isAborted
+          ? `Scan gestopt. ${scannedItems.length} publicaties verwerkt.`
+          : `Klaar! ${scannedItems.length} publicaties van @${currentTargetUser} zijn geanalyseerd.`;
+        progressInd.innerText = "";
+
+      } catch (err) {
+        statusText.innerText = "Fout: " + err.message;
+      } finally {
+        scanBtn.disabled = !document.getElementById("usernameInput").value.trim(); document.getElementById("recoverySize").classList.toggle("hidden", !scannedItems.length); document.getElementById("recoverySizeResult").textContent="Nog niet berekend.";
+        stopBtn.classList.add("hidden");
+      }
+  }
+
+  function updateStats() { document.getElementById("statOther").textContent=scannedItems.filter(i=>i.assets.some(a=>!["IMAGE","VIDEO","BOOK","AUDIO"].includes(a.category))).length; document.getElementById("statEmpty").textContent=scannedItems.filter(i=>!i.assets.length).length;
+        document.getElementById("statTotal").innerText = scannedItems.length;
+    const entries=scannedItems.flatMap(i=>i.recoveryEntries||[]);
+    document.getElementById("ownedSummary").textContent=document.getElementById("scanMode").value==="created"?"Creator: unieke publicaties; eigendom niet vastgesteld.":scannedItems.filter(i=>i.recoveryOrdinary).length+" gewone publicaties | "+scannedItems.filter(i=>i.recoveryCreated).length+" NFT-publicaties gemaakt | "+scannedItems.filter(i=>i.recoveryOwned).length+" in bezit (publicaties) | "+entries.length+" aangetroffen exemplaren | "+entries.filter(n=>n.IsPending).length+" te accepteren | "+entries.filter(n=>!n.IsPending).length+" niet in afwachting";
+    document.getElementById("statAudio").innerText = scannedItems.filter(i => i.assets.some(a => a.category
+  === "AUDIO")).length;
+    document.getElementById("statBooks").innerText = scannedItems.filter(i => i.assets.some(a => a.category
+  === "BOOK")).length;
+    document.getElementById("statImages").innerText = scannedItems.filter(i => i.assets.some(a => a.category
+  === "IMAGE")).length;
+    document.getElementById("statVideos").innerText = scannedItems.filter(i => i.assets.some(a => a.category
+  === "VIDEO")).length;
+  }
+
+  function setFilter(filter, btn) {
+
+
+
+
+      currentFilter = filter;
+      document.querySelectorAll(".pill").forEach(p => p.classList.remove("active"));
+      btn.classList.add("active");
+      renderFilteredCards();
+  }
+
+  function itemMatchesFilter(item) {
+    const query = document.getElementById("textSearch").value.toLowerCase().trim();
+    if (query && !item.body.toLowerCase().includes(query) && !item.postHash.toLowerCase().includes(query)) {
+      return false;
+    }
+    if (currentFilter === "ALL") return true; if(currentFilter==="EMPTY")return !item.assets.length; if(currentFilter==="OTHER")return item.assets.some(a=>!["IMAGE","VIDEO","BOOK","AUDIO"].includes(a.category));
+    return item.assets.some(a => a.category === currentFilter);
+  }
+
+  function renderFilteredCards() {
+    const grid = document.getElementById("resultsGrid");
+    grid.innerHTML = "";
+    scannedItems.forEach(item => appendCardIfMatches(item));
+  }
+
+  function appendCardIfMatches(item) {
+    if (!itemMatchesFilter(item)) return;
+    const grid = document.getElementById("resultsGrid");
+
+      const imgAsset = item.assets.find(a => a.category === "IMAGE");
+      const audioAsset = item.assets.find(a => a.category === "AUDIO");
+      const bookAsset = item.assets.find(a => a.category === "BOOK");
+
+      const card = document.createElement("div");
+      card.className = "card";
+      const choice=document.createElement("label");
+      choice.style.cssText="display:flex;gap:8px;padding:8px;align-items:center";
+      const check=document.createElement("input");check.type="checkbox";check.checked=recoverySelected.has(item.postHash);
+      check.onchange=()=>{if(check.checked)recoverySelected.add(item.postHash);else recoverySelected.delete(item.postHash);document.getElementById("bulkCount").textContent=recoverySelected.size+" publicaties geselecteerd";};
+      choice.append(check,document.createTextNode("Selecteer NFT"));card.append(choice);
+
+      const previewDiv = document.createElement("div");
+      previewDiv.className = "media-preview";
+      if (imgAsset) {
+        const img = document.createElement("img");
+        img.src = imgAsset.url;
+        img.loading = "lazy";
+        img.onerror = () => { previewDiv.innerHTML = '<div class="placeholder-icon">&#128444;</div>'; };
+        previewDiv.appendChild(img);
+      } else if (audioAsset) {
+        previewDiv.innerHTML = '<div class="placeholder-icon">&#127925;</div>';
+      } else if (bookAsset) {
+        previewDiv.innerHTML = '<div class="placeholder-icon">&#128218;</div>';
+      } else {
+        previewDiv.innerHTML = '<div class="placeholder-icon">&#128196;</div>';
+      }
+      card.appendChild(previewDiv);
+
+      const bodyDiv = document.createElement("div");
+      bodyDiv.className = "card-body";
+
+    const badgesDiv = document.createElement("div");
+    badgesDiv.className = "badges";
+    const uniqueCats = [...new Map(item.assets.map(a => [a.category, a])).values()];
+    if (uniqueCats.length === 0) {
+      badgesDiv.innerHTML = '<span class="badge">Alleen tekst / metadata</span>';
+    } else {
+      uniqueCats.forEach(a => {
+        const cls = a.category === "AUDIO" ? "audio" : a.category === "BOOK" ? "book" : a.category ===
+  "VIDEO" ? "video" : "";
+        const badge=document.createElement("span");badge.className="badge "+cls;badge.textContent=a.label;badgesDiv.append(badge);
+      });
+    }
+    bodyDiv.appendChild(badgesDiv);
+
+      const titleDiv = document.createElement("div");
+      titleDiv.className = "card-title";
+      titleDiv.innerText = item.body || `NFT #${item.postHash.slice(0, 10)}`;
+      bodyDiv.appendChild(titleDiv);
+
+
+
+
+
+      const metaDiv = document.createElement("div");
+      metaDiv.className = "card-meta";
+      metaDiv.innerText = `Maker: @${item.creator} â€¢ ${item.date} â€¢ ${item.numCopies} editie(s)`;
+            bodyDiv.appendChild(metaDiv); if(!item.assets.length){const note=document.createElement("p");note.textContent="Geen mediabestand gevonden; publicatiegegevens blijven beschikbaar.";bodyDiv.appendChild(note);} const relation=document.createElement("div"); relation.className="card-meta"; relation.textContent=item.recoveryOrdinary?"Gewone publicatie":item.recoveryCreated&&item.recoveryOwned?"Gemaakt en in bezit":item.recoveryCreated?"Gemaakt":item.recoveryOwned?"In bezit":""; bodyDiv.appendChild(relation);
+      if(item.recoveryEntries.length){
+        const owned=document.createElement("div");owned.className="card-meta";
+        owned.textContent="Exemplaren: "+item.recoveryEntries.map(n=>"#"+n.SerialNumber+(n.IsPending?" (te accepteren)":"")).join(", ");
+        bodyDiv.appendChild(owned);
+      }
+
+      if (audioAsset) {
+        const audioEl = document.createElement("audio");
+        audioEl.controls = true;
+        audioEl.preload = "none";
+        audioEl.src = audioAsset.url;
+        bodyDiv.appendChild(audioEl);
+      }
+
+      const actionsDiv = document.createElement("div");
+      actionsDiv.className = "card-actions";
+
+      item.assets.forEach((asset, idx) => {
+        const row = document.createElement("div");
+        row.className = "action-row";
+
+      const dlBtn = document.createElement("button");
+      dlBtn.className = "btn-dl";
+      dlBtn.innerText = `Download ${asset.label} #${idx + 1}`;
+      dlBtn.onclick = () => downloadSingleFile(asset, `${currentTargetUser}_${item.postHash.slice(0, 8)}_${idx + 1}`, dlBtn);
+
+        const openLink = document.createElement("a");
+        openLink.className = "btn-link";
+        openLink.href = asset.url;
+        openLink.target = "_blank";
+        openLink.rel = "noopener noreferrer";
+        openLink.title = "Open origineel mediabestand in nieuw tabblad";
+        openLink.innerText = "Open origineel (Pinata/IPFS)";
+
+        row.appendChild(dlBtn);
+        row.appendChild(openLink);
+        actionsDiv.appendChild(row);
+      });
+
+      const zipBtn = document.createElement("button");
+      zipBtn.className = "btn-zip";
+      zipBtn.innerText = "Complete NFT downloaden";
+      zipBtn.onclick = () => downloadNftZip(item, zipBtn);
+      actionsDiv.appendChild(zipBtn);
+
+      bodyDiv.appendChild(actionsDiv);
+      card.appendChild(bodyDiv);
+      grid.appendChild(card);
+  }
+
+  async function downloadSingleFile(asset, baseFilename, btn) {
+    const orig = btn.innerText;
+    btn.innerText = "Ophalen via IPFS/Pinata...";
+    btn.disabled = true;
+
+      const res = await fetchWithFallback(asset.url, "blob",asset.postHash);
+      if (!res) {
+        btn.innerText = "Geblokkeerd / Offline (gebruik â†—)";
+        btn.disabled = false;
+        return;
+      }
+
+      const ext = res.data.type.split("/")[1]?.split(";")[0]?.replace("mpeg", "mp3") || "bin";
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(res.data);
+      a.download = `${baseFilename}.${ext}`;
+      a.click();
+
+      btn.innerText = orig;
+      btn.disabled = false;
+  }
+
+
+
+
+  async function downloadNftZip(item, btn) {
+    const orig=btn.innerText;
+    const max=Number(document.getElementById("zipLimit").value)*1000000;
+    const known=item.assets.reduce((n,a)=>n+(Number(a.detectedBytes)||0),0);
+    if(known>max){alert("De bekende mediabestanden zijn samen "+(known/1000000).toFixed(2)+" MB. Kies een hogere ZIP-grens of selecteer deze NFT voor opslag in een map. Er is niets gedownload.");return;}
+    btn.disabled=true;btn.innerText="ZIP bundelen...";
+    try {
+      const zip=new JSZip(), results=[];
+      const limit=([50,100,250,500].includes(Number(document.getElementById("zipLimit").value))?Number(document.getElementById("zipLimit").value):50)*1000000;let bytes=0;
+      for(let i=0;i<item.assets.length;i++){
+        const asset=item.assets[i];
+        try{
+          let raw=asset.originalUrl||asset.url;
+          if(raw.startsWith("ipfs://"))raw=DEFAULT_IPFS_GATEWAYS[0]+raw.slice(7);
+          const url=new URL(raw);
+          if(url.protocol!=="https:"||url.username||url.password)throw Error("Ongeldige HTTPS-koppeling");
+          const result=await fetchRecoveryResponse(url.href,"blob",item.postHash);if(!result)throw Error("Niet bereikbaar");const response=result.res;
+          if(!response.ok||!response.body)throw Error("HTTP "+response.status);
+          const reader=response.body.getReader(),chunks=[];let size=0;
+          try{while(true){let timer;const r=await Promise.race([reader.read(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error("Download-time-out")),60000);})]).finally(()=>clearTimeout(timer));if(r.done)break;size+=r.value.byteLength;if(bytes+size>limit){await reader.cancel();throw Error("Boven gekozen ZIP-testgrens; gebruik mapmodus");}chunks.push(r.value);}}finally{reader.releaseLock();}
+          const data=new Blob(chunks,{type:response.headers.get("content-type")||"application/octet-stream"});
+          const ext=(data.type.split("/")[1]?.split(";")[0]||"bin").replace("mpeg","mp3").replace(/[^a-zA-Z0-9]/g,"").slice(0,12)||"bin";
+          const file="bestand_"+(i+1)+"."+ext;
+          const sha256=await recoveryHashFile(data);
+          zip.file(file,data);bytes+=size;results.push({asset,file,bytes:size,sha256,status:"opgehaald"});
+        }catch(e){results.push({asset,status:"niet opgehaald",error:String(e.message||e)});if(e.message==="RATE_LIMIT"){for(const remaining of item.assets.slice(i+1))results.push({asset:remaining,status:"niet opgehaald",error:"Gateway vraagt om te wachten"});break;}}
+      }
+      zip.file("publicatie.txt",item.body||"");
+      zip.file("nft_metadata.json",JSON.stringify({...item,downloadResults:results,exportedAt:new Date().toISOString()},null,2));
+      const blob=await zip.generateAsync({type:"blob",compression:"STORE"});
+      const a=document.createElement("a"),url=URL.createObjectURL(blob);
+      a.href=url;a.download="VIA_Recovery_"+String(item.creator).replace(/[^a-zA-Z0-9_-]/g,"_")+"_"+item.postHash.slice(0,10)+".zip";a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+      const failed=results.filter(r=>r.status!=="opgehaald").length;
+      alert(failed?"Onvolledig herstelpakket: "+failed+" bestand(en) ontbreken. Controleer het rapport en probeer opnieuw met een passende grens.":"Herstelpakket aangeboden aan de browser. Open Downloads, kies daarna de ZIP bij ZIP uitpakken en controleren.");
+    }catch(e){alert("Herstelpakket niet aangemaakt: "+e.message);}
+    finally{btn.innerText=orig;btn.disabled=false;}
+  }
+
+  function downloadMasterManifest() {
+    const blob = new Blob([JSON.stringify(scannedItems, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `ViaDeSo_${currentTargetUser}_volledig_overzicht.json`;
+    a.click();
+  }
+
+  function downloadCsvManifest() {
+    const escapeCsv = value => {
+      let str=String(value??"").replace(/\r?\n/g," ");
+      if(/^\s*[=+@-]/.test(str)||/^[\t\r]/.test(str))str="'"+str;
+      return '"'+str.replace(/"/g,'""')+'"';
+    };
+    const headers=["PostHash","Maker","Datum","Uitgegeven_edities","Titel_Omschrijving","Gewone_publicatie","Gemaakt","In_bezit","Serienummers","Te_accepteren","Type_Bestand","IPFS_CID","Originele_URL","Download_URL","Status","MIME","Bytes","Meetgateway"];
+    const rows=[headers.join(";")];
+    for(const item of scannedItems){
+      const entries=item.recoveryEntries||[];
+      const base=[item.postHash,item.creator,item.date,item.numCopies,item.body,item.recoveryOrdinary?"Ja":"Nee",item.recoveryCreated?"Ja":"Niet vastgesteld",item.recoveryOwned?"Ja":"Niet vastgesteld",entries.map(n=>n.SerialNumber).join(", "),entries.filter(n=>n.IsPending).map(n=>n.SerialNumber).join(", ")];
+      for(const asset of item.assets.length?item.assets:[null]){
+        rows.push([...base,asset?.label||"",asset?.cid||"",asset?.originalUrl||asset?.url||"",asset?.url||"",asset?(asset.sizeCheckStatus||"Nog niet gemeten"):"Geen bestand gevonden",asset?.detectedMime||"",asset?.detectedBytes??"",asset?.sizeMeasuredVia||""].map(escapeCsv).join(";"));
+      }
+    }
+    const csvContent = "\uFEFF" + rows.join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `ViaDeSo_${currentTargetUser}_overzicht.csv`;
+    a.click();
+  }
+  </script>
+
+  <script>
+(() => {
+ const input = document.getElementById("usernameInput");
+ const list = document.createElement("div");
+ list.setAttribute("aria-label","Passende DeSo-accounts");
+ list.style.cssText="display:none;position:absolute;z-index:20;background:#151515;border:1px solid #404040;border-radius:8px;max-height:300px;overflow:auto;box-shadow:0 6px 20px #0008";
+ document.body.append(list);
+ let timer, revision=0;
+ function close(){revision++;clearTimeout(timer);list.style.display="none";list.replaceChildren();}
+ function position(){const r=input.getBoundingClientRect();list.style.left=(r.left+scrollX)+"px";list.style.top=(r.bottom+scrollY)+"px";list.style.width=r.width+"px";}
+ input.autocomplete="off";
+ input.addEventListener("input",()=>{
+   close();
+   const q=input.value.trim().replace(/^@/,"");
+   if(q.length<2 || q.startsWith("BC1"))return;
+   const id=revision;
+   timer=setTimeout(async()=>{
+     try{
+       const profiles=await window.parent.viaRecovery.search(q);
+       if(id!==revision)return;
+       position();
+       for(const p of profiles){
+         const btn=document.createElement("button");btn.type="button";
+         btn.style.cssText="display:flex;align-items:center;gap:10px;width:100%;padding:8px;text-align:left;background:transparent;color:inherit;border:0";
+         const img=document.createElement("img");img.alt="";img.width=32;img.height=32;img.style.borderRadius="50%";img.referrerPolicy="no-referrer";
+         try{const u=new URL(p.ProfilePic);if(u.protocol==="https:")img.src=u.href;}catch{}
+         if(img.src)btn.append(img);
+         const name=document.createElement("span");name.textContent="@"+p.Username;btn.append(name);
+         btn.addEventListener("click",()=>{input.value=p.Username;input.dispatchEvent(new Event("input",{bubbles:true}));close();input.focus();});
+         list.append(btn);
+       }
+       list.style.display=profiles.length?"block":"none";
+     }catch(e){if(id===revision)close();}
+   },350);
+ });
+ input.addEventListener("keydown",e=>{if(e.key==="Escape")close();});
+ document.addEventListener("pointerdown",e=>{if(e.target!==input&&!list.contains(e.target))close();});
+ document.getElementById("scanBtn").addEventListener("click",close);
+ window.addEventListener("resize",position);
+})();
+</script><script>
+(() => {
+ const btn=document.getElementById("recoverySizeButton"), stop=document.getElementById("recoverySizeStop"), out=document.getElementById("recoverySizeResult");
+ let controller;
+ const fmt=n=>n>=1e9?(n/1e9).toFixed(2)+" GB":(n/1e6).toFixed(2)+" MB";
+ stop.onclick=()=>controller?.abort();
+ btn.onclick=async()=>{
+  controller=new AbortController(); const signal=controller.signal;
+  btn.disabled=true;stop.disabled=false;document.getElementById("scanBtn").disabled=true;
+  const unique=new Map();
+  for(const item of scannedItems)for(const a of item.assets){
+    let raw=a.originalUrl||a.url;
+    try{
+      if(raw.startsWith("ipfs://"))raw=DEFAULT_IPFS_GATEWAYS[0]+raw.slice(7);
+      const u=new URL(raw);if(u.protocol!=="https:"||u.username||u.password)continue;
+      u.hash="";
+      const m=u.pathname.match(/\/ipfs\/([^/]+)(\/.*)?$/);
+      const key=m?"ipfs:"+m[1]+(m[2]||"")+u.search:u.href;
+      if(!unique.has(key))unique.set(key,{url:u.href,category:a.category,assets:[]}); unique.get(key).assets.push(a);
+    }catch{}
+  }
+  let bytes=0,done=0,unknown=0,pinata=0;const totals={}, reasons={};
+  const jobs=[...unique.values()];let next=0;
+  const started=performance.now();let cached=0, measuredNow=0, retryNotice="";
+  const cacheKey="viaRecoverySizes:v1:"+window.parent.viaRecovery.activePublicKey;
+  let cache={};try{cache=JSON.parse(localStorage.getItem(cacheKey)||"{}")||{};}catch{}
+  const persist=()=>{try{localStorage.setItem(cacheKey,JSON.stringify(cache));}catch{}};
+  const duration=s=>Math.floor(s/60)+"m "+Math.floor(s%60)+"s";
+  const progress=()=>{const elapsed=(performance.now()-started)/1000;return " | Tijd: "+duration(elapsed)+" | Hergebruikt: "+cached+" | Nieuwe controles: "+measuredNow+(measuredNow>0&&done<jobs.length?" | Resterend (schatting): "+duration(elapsed/measuredNow*(jobs.length-done)):"");};
+  const apply=(job,n,mime,category,via,attempts)=>{for(const asset of job.assets){asset.detectedBytes=n;asset.detectedMime=mime;asset.category=category;asset.sizeMeasuredVia=via;asset.sizeCheckAttempts=attempts;asset.sizeCheckStatus="Gemeten";}bytes+=n;totals[category]=(totals[category]||0)+n;if(/(^|\.)mypinata\.cloud$|(^|\.)pinata\.cloud$/.test(new URL(job.url).hostname))pinata+=n;};
+  function show(){out.textContent="Bekende omvang: "+fmt(bytes)+" | "+done+"/"+jobs.length+" unieke koppelingen gecontroleerd | "+unknown+" onbekend | Pinata: "+fmt(pinata)+" | "+Object.entries(totals).map(([k,v])=>k+": "+fmt(v)).join(" / ")+" | Onbekend: "+Object.entries(reasons).map(([k,v])=>k+": "+v).join(" / ")+progress();}
+  async function worker(){
+   while(!signal.aborted&&next<jobs.length){
+    const job=jobs[next++];const saved=cache[job.url];if(saved&&Number.isSafeInteger(saved.n)&&saved.n>=0&&Date.now()-saved.at<86400000&&saved.at<=Date.now()){apply(job,saved.n,saved.mime,saved.category,saved.via,[]);cached++;done++;show();continue;}const c=new AbortController();const abort=()=>c.abort();signal.addEventListener("abort",abort,{once:true});const timer=setTimeout(abort,60000);
+    try{
+          const original=new URL(job.url);
+     const path=original.pathname.match(/^\/ipfs\/((?:Qm[1-9A-HJ-NP-Za-km-z]{44}|bafy[a-z2-7]{20,})(?:\/.*)?)$/);
+     const candidates=recoveryCandidates(job.url);
+     let r, lastError;
+     const attempts=[];
+     for(const candidate of candidates){
+       if(signal.aborted)throw new DOMException("Gestopt","AbortError");
+       try{
+         if(new URL(candidate).hostname!=="images.deso.org") await window.parent.viaRecovery.authorizeDownload(candidate,AbortSignal.any([signal,AbortSignal.timeout(20000)]),job.assets[0].postHash);
+         const response=new URL(candidate).hostname==="images.deso.org"?await window.parent.viaRecovery.head(candidate,AbortSignal.any([signal,AbortSignal.timeout(20000)]),job.assets[0].postHash):await fetch(candidate,{method:"HEAD",credentials:"omit",referrerPolicy:"no-referrer",redirect:"error",signal:AbortSignal.any([signal,AbortSignal.timeout(8000)])});
+         attempts.push({url:candidate,status:response.status});
+         if(response.status===429){const retry=response.headers.get("retry-after");retryNotice=" | HTTP 429: opslagserver vraagt pauze. "+(retry?(/^\d+$/.test(retry)?"Probeer opnieuw na "+retry+" seconden.":"Probeer opnieuw vanaf "+retry):"Probeer later opnieuw.");controller.abort();throw Error("HTTP 429");}
+         if(response.ok&&response.headers.get("content-length")!==null&&!(response.headers.get("content-type")||"").startsWith("text/html")){r=response;for(const asset of job.assets)asset.sizeMeasuredVia=candidate;break;}
+         lastError=Error(response.ok?"Onbekende grootte":"HTTP "+response.status);
+       }catch(e){lastError=e;if(!attempts.some(a=>a.url===candidate))attempts.push({url:candidate,status:e.name==="TimeoutError"?"Time-out":"Netwerk of CORS"});if(signal.aborted||e.message==="RECOVERY_ACCESS_DENIED")break;}
+       await new Promise(resolve=>setTimeout(resolve,300));
+     }
+     for(const asset of job.assets)asset.sizeCheckAttempts=attempts;
+     if(!r)throw lastError||Error("Geen meetresultaat");
+     const h=r.headers.get("content-length");const n=Number(h);
+     if(!r.ok){if(r.status===429)controller.abort();throw Error("HTTP "+r.status);}
+          const mime=(r.headers.get("content-type")||"").split(";")[0].toLowerCase();
+     const category=mime.startsWith("audio/")?"AUDIO":mime.startsWith("video/")?"VIDEO":mime.startsWith("image/")?"IMAGE":/^(application\/(pdf|epub\+zip|msword|vnd\.openxmlformats-officedocument\..+))$/.test(mime)?"BOOK":job.category;
+     if(mime==="text/html")throw Error("HTML pagina, geen bevestigd mediabestand");
+     for(const asset of job.assets){asset.detectedMime=mime; if(category!==job.category || ["AUDIO","VIDEO","IMAGE","BOOK"].includes(category)) asset.category=category;} if(h===null||!Number.isSafeInteger(n)||n<0)throw Error("Onbekende grootte"); for(const asset of job.assets){asset.detectedBytes=n;asset.sizeCheckStatus="Gemeten";} bytes+=n;totals[category]=(totals[category]||0)+n;
+     if(/(^|\.)mypinata\.cloud$|(^|\.)pinata\.cloud$/.test(new URL(job.url).hostname))pinata+=n; cache[job.url]={n,mime,category,via:job.assets[0].sizeMeasuredVia,at:Date.now()};
+    }catch(e){unknown++;const reason=e.name==="AbortError"?(signal.aborted?"Gestopt":"Time-out"):e instanceof TypeError?"Netwerk of CORS":String(e.message||"Onbekend");reasons[reason]=(reasons[reason]||0)+1;for(const asset of job.assets){delete asset.detectedBytes;asset.sizeCheckStatus=reason;}}finally{clearTimeout(timer);signal.removeEventListener("abort",abort);if(!signal.aborted){done++;measuredNow++;} if(measuredNow%20===0)persist();show();} await new Promise(resolve=>setTimeout(resolve,200));
+   }
+  }
+  try{show();await Promise.all([worker(),worker(),worker()]);persist();updateStats();renderFilteredCards();if(!signal.aborted){const largest=scannedItems.reduce((m,i)=>Math.max(m,...i.assets.map(a=>Number(a.detectedBytes)||0)),0);const recommended=[50,100,250,500].find(n=>n*1000000>=Math.max(bytes,largest))||500;document.getElementById("zipLimit").value=String(recommended);document.getElementById("recoveryUnzipLimit").value=String(recommended);}if(signal.aborted)out.textContent+=" | Gestopt"+retryNotice;}finally{btn.disabled=false;stop.disabled=true;document.getElementById("scanBtn").disabled=false;}
+ };
+})();
+</script><script>
+(() => {
+ const by=id=>document.getElementById(id);
+ const btn=by("bulkDownload"),stop=by("bulkStop"),status=by("bulkStatus");
+ let cancel=false;
+ function refresh(){by("bulkCount").textContent=recoverySelected.size+" publicaties geselecteerd";renderFilteredCards();}
+ by("bulkAll").onclick=()=>{scannedItems.forEach(i=>recoverySelected.add(i.postHash));refresh();};
+ by("bulkNone").onclick=()=>{recoverySelected.clear();refresh();};
+ stop.onclick=()=>{cancel=true;status.textContent="Stoppen na huidig bestand...";};
+ const safe=s=>String(s).replace(/[^a-zA-Z0-9_-]/g,"_").slice(0,100);
+ async function prepareZipParts(items){
+  const limit=Number(by("zipLimit").value)*1000000;
+  const jobs=items.flatMap(item=>item.assets.length?item.assets.map((asset,index)=>({item,asset,index})):[{item,asset:null,index:-1}]);
+  let cursor=0,part=0,failed=0;let pending=null;cancel=false;
+  const ready=by("zipReady");ready.replaceChildren();by("recoveryUnzipFile").value="";by("recoveryUnzipFile").dispatchEvent(new Event("change"));by("recoveryUnzipStatus").textContent="";
+  btn.disabled=true;by("scanBtn").disabled=true;stop.disabled=false;
+  const next=document.createElement("button");next.type="button";next.className="btn-primary";next.textContent="Maak volgend ZIP-pakket";next.hidden=true;ready.append(next);
+  const finish=()=>{btn.disabled=false;by("scanBtn").disabled=false;stop.disabled=true;next.remove();};
+  stop.onclick=()=>{cancel=true;finish();status.textContent="ZIP-reeks gestopt.";};
+  next.onclick=async()=>{
+   next.disabled=true;status.textContent="ZIP wordt voorbereid. Wacht op de bewaarknop.";let bytes=0,count=0;const manifest=[];const packed=new Map();
+   try{
+    if(typeof JSZip!=="function")throw Error("ZIP-bibliotheek niet beschikbaar");const zip=new JSZip();while(cursor<jobs.length&&!cancel){
+     const {item,asset,index}=jobs[cursor];
+     if(!asset){manifest.push({postHash:item.postHash,metadata:item,note:"Geen mediabestand gevonden"});cursor++;if(manifest.length>=100)break;continue;} let response;
+     try{
+      const key=normalizeUrl(asset.originalUrl||asset.url);
+      if(!key)throw Error("Geen HTTPS-bestand");
+      if(packed.has(key)){manifest.push({...packed.get(key),postHash:item.postHash,creator:item.creator,asset,metadata:item,reused:true});cursor++;if(manifest.length>=100)break;continue;}
+      let data,sha256,size;
+      if(pending&&pending.cursor===cursor){({data,sha256,size}=pending);pending=null;}
+      else{
+       const result=await fetchRecoveryResponse(key,"blob",item.postHash);if(!result||!result.res.body)throw Error("Niet bereikbaar");response=result.res;
+       const declared=response.headers.get("content-length");
+       if(declared!==null&&Number(declared)>limit){await response.body.cancel();throw Error("Bestand groter dan ZIP-testgrens; gebruik mapmodus");}
+       const reader=response.body.getReader(),chunks=[];size=0;
+       try{while(true){let timer;const r=await Promise.race([reader.read(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error("Download-time-out")),60000);})]).finally(()=>clearTimeout(timer));if(r.done)break;size+=r.value.byteLength;if(cancel||size>limit)throw Error("Gestopt of bestand boven ZIP-testgrens");chunks.push(r.value);}}catch(e){try{await reader.cancel();}catch{}throw e;}finally{reader.releaseLock();}
+       data=new Blob(chunks,{type:response.headers.get("content-type")||"application/octet-stream"});sha256=await recoveryHashFile(data);
+      }
+      if(cancel)break;
+      if(bytes+size>limit&&count){pending={cursor,data,sha256,size};break;}
+      const ext=safe((data.type.split("/")[1]||"bin").split(";")[0].replace("mpeg","mp3"))||"bin";
+      const title=safe((item.body||"").trim().split(/\r?\n/)[0].slice(0,70)).replace(/^_+|_+$/g,"")||"Naamloze_NFT"; const name="NFT_"+title+"_"+safe(item.postHash).slice(0,12)+"/"+title+"_"+(index+1)+"."+ext;
+      zip.file(name,data);
+      const record={postHash:item.postHash,creator:item.creator,asset,file:name,bytes:size,sha256,metadata:item};
+      packed.set(key,record);manifest.push(record);bytes+=size;count++;cursor++;
+      if(bytes>=limit||count>=100)break;
+     }catch(e){if(cancel)break;manifest.push({postHash:item.postHash,asset,error:String(e.message||e)});failed++;cursor++;if(e.message==="RATE_LIMIT"){pending=null;status.textContent="Gateway vraagt om te wachten.";break;}}
+    }
+    if(cancel)return;
+    if(manifest.length){
+     zip.file("recovery_manifest.json",JSON.stringify(manifest,null,2));
+     const blob=await zip.generateAsync({type:"blob",compression:"STORE"});
+     const link=document.createElement("a");const url=URL.createObjectURL(blob);link.href=url;link.download="VIA_Recovery_"+safe(currentTargetUser)+"_"+(++part)+".zip";link.className="btn-primary";link.textContent=(count?"Bewaar ZIP ":"Bewaar foutrapport ZIP ")+part+" ("+(blob.size/1000000).toFixed(2)+" MB)";ready.insertBefore(link,next);link.style.display="block";
+     link.addEventListener("click",()=>{link.style.pointerEvents="none";link.setAttribute("aria-disabled","true");setTimeout(()=>{URL.revokeObjectURL(url);link.remove();status.textContent="ZIP aangeboden aan browser. Controleer Downloads. "+(cursor<jobs.length&&!cancel?"Het volgende pakket wordt automatisch voorbereid.":"Kies de ZIP bij ZIP uitpakken en controleren.");if(cursor<jobs.length&&!cancel){next.disabled=false;status.textContent="Bewaar het volgende pakket zodra het klaar is.";next.onclick();}else finish();},1500);},{once:true});
+     status.textContent=cursor+"/"+jobs.length+" bestanden verwerkt; "+failed+" mislukt. "+(count?"Klik op Bewaar ZIP.":"Geen media in dit pakket. Klik op Bewaar foutrapport ZIP.")+" Controleer Downloads en maak daarna zo nodig het volgende pakket.";
+    }else finish();
+   }catch(e){status.textContent="ZIP-fout: "+e.message;finish();}
+  };
+  status.textContent="Bestanden worden voorbereid. Wacht op de bewaarknop.";await next.onclick();
+ }
+ btn.onclick=async()=>{
+  const items=scannedItems.filter(i=>recoverySelected.has(i.postHash));
+  if(!items.length){status.textContent="Selecteer eerst NFT-publicaties met de selectievakjes of Alles selecteren.";return;}
+  const folder=by("bulkDestination").value==="folder";
+  if(!folder){const limit=Number(by("zipLimit").value)*1000000;const oversized=items.flatMap(i=>i.assets).filter(a=>Number(a.detectedBytes)>limit);if(oversized.length){by("zipLimitChoice").hidden=false;status.textContent="Een bestand is te groot voor dit pakket. Kies een grotere ZIP-grootte of een opslagmap. Er is niets gedownload.";return;}await prepareZipParts(items);return;}
+  let dir;
+  try{
+   if(folder){
+    if(!window.showDirectoryPicker){status.textContent="Mapkeuze wordt niet ondersteund door deze browser. Kies Browser / Bestanden.";return;}
+    status.textContent="Kies een opslagmap op je PC, Laptop, Mobiel, Externe schijf of USB-stick. Bevestig de mapkeuze.";dir=await window.showDirectoryPicker({mode:"readwrite"});
+   }
+  }catch(e){status.textContent="Geen map gekozen. Klik opnieuw op Download selectie om verder te gaan: "+e.message;return;}
+  stop.onclick=()=>{cancel=true;status.textContent="Stoppen na huidig bestand...";}; cancel=false;btn.disabled=true;stop.disabled=false;by("scanBtn").disabled=true;
+  let ok=0,failed=0,skipped=0;const sharedAssets=new Map();
+  try{
+   for(const item of items){
+    if(cancel)break;
+    if(!folder){await downloadNftZip(item,btn);break;}
+    const sub=await dir.getDirectoryHandle("NFT_"+safe(item.postHash),{create:true});
+    const manifest={...item,downloadResults:[]};
+    let prior=null;const recovered=new Map();
+    try{const h=await sub.getFileHandle("nft_metadata.json");prior=JSON.parse(await (await h.getFile()).text());}catch{}
+        if(prior?.postHash===item.postHash)for(const r of prior.downloadResults||[])if(r.sha256&&r.file)recovered.set(r.url,r);
+    for await(const [name,handle] of sub.entries()){
+      if(handle.kind!=="file"||!/^recovery_\d+_[a-z0-9]+\.json$/.test(name))continue;
+      try{const file=await handle.getFile();if(file.size>20000000)continue;const data=JSON.parse(await file.text());if(data.postHash!==item.postHash)continue;for(const r of data.downloadResults||[])if(r.sha256&&r.file)recovered.set(r.url,r);}catch{}
+    }
+    async function checkpoint(){
+      const name="recovery_"+Date.now()+"_"+Math.random().toString(36).slice(2,8)+".json";
+      const f=await sub.getFileHandle(name,{create:true});const w=await f.createWritable();await w.write(JSON.stringify(manifest,null,2));await w.close();
+    }
+    for(let i=0;i<item.assets.length&&!cancel;i++){
+     const a=item.assets[i];
+     try{
+      const previous=recovered.get(a.url);
+      if(previous&&Number.isSafeInteger(previous.bytes)&&/^bestand_[a-zA-Z0-9_.-]+$/.test(previous.file)){
+        try{
+          const h=await sub.getFileHandle(previous.file);const existing=await h.getFile();
+          if(existing.size===previous.bytes&&previous.sha256){
+            const digest=await recoveryHashFile(existing);
+            if(digest===previous.sha256){manifest.downloadResults.push(previous);skipped++;await checkpoint();continue;}
+          }
+        }catch{}
+      }
+      const sharedKey=normalizeUrl(a.originalUrl||a.url);
+      const shared=sharedKey&&sharedAssets.get(sharedKey);
+      if(shared){
+        const source=await shared.handle.getFile();
+        if(source.size===shared.record.bytes&&await recoveryHashFile(source)===shared.record.sha256){
+          let name="bestand_"+(i+1)+"."+safe(shared.record.file.split(".").pop()||"bin");
+          for(let suffix=1;;suffix++){try{await sub.getFileHandle(name);name="bestand_"+(i+1)+"_"+suffix+"."+safe(shared.record.file.split(".").pop()||"bin");}catch(e){if(e.name==="NotFoundError")break;throw e;}}
+          const handle=await sub.getFileHandle(name,{create:true});const writer=await handle.createWritable();
+          try{await source.stream().pipeTo(writer);const stored=await handle.getFile();if(stored.size!==source.size||await recoveryHashFile(stored)!==shared.record.sha256)throw Error("Kopiecontrole mislukt");}catch(e){try{await writer.abort();}catch{}try{await sub.removeEntry(name);}catch{}throw e;}
+          manifest.downloadResults.push({...shared.record,url:a.url,file:name,reusedLocal:true});skipped++;await checkpoint();continue;
+        }
+      }
+      const result=await fetchRecoveryResponse(a.originalUrl||a.url,"blob",item.postHash);if(!result||!result.res.body)throw Error("Niet bereikbaar");const response=result.res;
+      const ext=safe((response.headers.get("content-type")||"").split("/")[1]?.split(";")[0]||"bin");
+      let name="bestand_"+(i+1)+"."+ext;
+      for(let suffix=1;;suffix++){
+        try{await sub.getFileHandle(name);name="bestand_"+(i+1)+"_"+suffix+"."+ext;}
+        catch(e){if(e.name==="NotFoundError")break;throw e;}
+      }
+      const f=await sub.getFileHandle(name,{create:true});const w=await f.createWritable();
+      const reader=response.body.getReader();let bytes=0;
+      const length=response.headers.get("content-length"), expected=length===null?null:Number(length);
+      try{
+        while(true){
+          if(cancel)throw Error("Download gestopt");
+          let idleTimer;const chunk=await Promise.race([reader.read(),new Promise((_,reject)=>{idleTimer=setTimeout(()=>reject(Error("60 seconden geen gegevens ontvangen")),60000);})]).finally(()=>clearTimeout(idleTimer));if(chunk.done)break;
+          await w.write(chunk.value);bytes+=chunk.value.byteLength;
+          status.textContent="Opslaan: "+name+" | "+(bytes/1e6).toFixed(2)+" MB";
+        }
+        if(cancel)throw Error("Download gestopt");
+        if(expected!==null&&Number.isSafeInteger(expected)&&!response.headers.get("content-encoding")&&bytes!==expected)throw Error("Bestandsgrootte wijkt af");
+        await w.close();
+      }catch(e){try{await reader.cancel();}catch{}try{await w.abort();}catch{}try{await sub.removeEntry(name);}catch{}throw e;}finally{reader.releaseLock();}
+      const saved=await f.getFile();if(saved.size!==bytes)throw Error("Opgeslagen grootte wijkt af");
+      const sha256=await recoveryHashFile(saved);
+      const record={url:a.url,workingUrl:result.workingUrl,file:name,bytes,sha256,integrity:"SHA-256"};manifest.downloadResults.push(record);if(sharedKey)sharedAssets.set(sharedKey,{handle:f,record});ok++;
+     }catch(e){manifest.downloadResults.push({url:a.url,error:String(e.message||e)});failed++;if(e.message==="RATE_LIMIT")cancel=true;}
+     await checkpoint();status.textContent=ok+" bestanden opgeslagen; "+skipped+" geverifieerd overgeslagen; "+failed+" mislukt.";
+    }
+    await checkpoint(); if(!prior){try{await sub.getFileHandle("nft_metadata.json");}catch(e){if(e.name==="NotFoundError"){const f=await sub.getFileHandle("nft_metadata.json",{create:true});const w=await f.createWritable();await w.write(JSON.stringify(manifest,null,2));await w.close();}else throw e;}}
+   }
+   if(folder)status.textContent=(cancel?"Gestopt: ":"Klaar: ")+ok+" bestanden opgeslagen; "+skipped+" geverifieerd overgeslagen; "+failed+" mislukt.";
+  }catch(e){status.textContent="Onderbroken: "+e.message;}finally{btn.disabled=false;stop.disabled=true;by("scanBtn").disabled=false;}
+ };
+})();
+document.getElementById("recoveryUnzipFile").onchange=function(){document.getElementById("recoveryZipName").textContent=this.files[0]?.name||"Geen bestand gekozen";document.getElementById("recoveryUnzipFiles").replaceChildren();document.getElementById("recoveryUnzipStatus").textContent=this.files.length?"ZIP gekozen. Klik op ZIP uitpakken.":"Kies een ZIP-bestand.";}; document.getElementById("recoveryUnzip").onclick=async function(){
+ const btn=this,status=document.getElementById("recoveryUnzipStatus"),out=document.getElementById("recoveryUnzipFiles"),file=document.getElementById("recoveryUnzipFile").files[0];
+ out.replaceChildren();if(!file){status.textContent="Kies eerst een ZIP-bestand in Downloads of op je opslagapparaat.";return;} status.textContent="ZIP wordt uitgepakt en gecontroleerd. Wacht tot de opslagknoppen verschijnen.";
+ const selected=Number(document.getElementById("recoveryUnzipLimit").value);const limit=([50,100,250,500].includes(selected)?selected:50)*1000000;btn.disabled=true;
+ try{
+  if(file.size>limit+2000000)throw Error("ZIP groter dan gekozen grens; verhoog de grens of gebruik de uitpakfunctie van je apparaat.");
+  const zip=await JSZip.loadAsync(await file.arrayBuffer());
+  const entries=Object.values(zip.files).filter(e=>!e.dir);
+  if(entries.length>1000)throw Error("Te veel bestanden.");
+  let total=0;const extracted=[];
+  for(const entry of entries){
+   const name=entry.name,original=entry.unsafeOriginalName||name;
+   if(original!==name||!name.split("/").every(p=>/^[a-zA-Z0-9_.-]+$/.test(p)&&p!=="."&&p!==".."&&!p.endsWith(".")&&!/^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i.test(p)))throw Error("Onveilig bestandspad.");
+   const declared=entry._data?.uncompressedSize;
+   if(!Number.isSafeInteger(declared)||declared<0||total+declared>limit)throw Error("Uitpakgrens overschreden.");
+   const chunks=[];let size=0;
+   await new Promise((resolve,reject)=>{const stream=entry.internalStream("uint8array");stream.on("data",chunk=>{size+=chunk.length;if(total+size>limit){stream.pause();reject(Error("Uitpakgrens overschreden."));return;}chunks.push(chunk);}).on("error",reject).on("end",resolve);stream.resume();});
+   if(size!==declared)throw Error("Bestandsgrootte wijkt af.");
+   total+=size;extracted.push({name,blob:new Blob(chunks)});
+  }
+  let verified=0,unknown=0;
+  for(const item of extracted){
+   if(item.name.endsWith("nft_metadata.json")||item.name.endsWith("publicatie.txt")||item.name==="recovery_manifest.json")continue;
+   const prefix=item.name.slice(0,item.name.lastIndexOf("/")+1),meta=extracted.find(x=>x.name===prefix+"nft_metadata.json");
+   let record;const bulk=extracted.find(x=>x.name==="recovery_manifest.json");if(bulk){const records=JSON.parse(await bulk.blob.text());record=records.find(r=>r.file===item.name&&r.sha256);}if(meta){const data=JSON.parse(await meta.blob.text());record=data.downloadResults?.find(r=>r.file===item.name.slice(prefix.length));}
+   if(record?.sha256){if(await recoveryHashFile(item.blob)!==record.sha256)throw Error("Bestandscontrole mislukt: "+item.name.split("/").pop());verified++;}else unknown++;
+  }
+  if(window.showDirectoryPicker){
+   const all=document.createElement("button");all.type="button";all.className="btn-primary";all.textContent="Alles opslaan in een map";all.title="Alle bestanden bewaren";
+   let dir=null;const completed=new Set();all.onclick=async()=>{all.dataset.saving="true";all.disabled=true;const buttons=[...out.querySelectorAll("button")];const prior=buttons.map(b=>b.disabled);buttons.forEach(b=>b.disabled=true);let saved=0,skipped=0,conflicts=0,stage="map kiezen";try{
+    status.textContent="Kies de gewenste opslagmap op je laptop, externe schijf of USB-stick."; const root=dir?null:await window.showDirectoryPicker({mode:"readwrite"});
+    stage="herstelmap aanmaken";if(!dir){const packageHash=await recoveryHashFile(file);dir=await root.getDirectoryHandle("VIA_Recovery_"+packageHash.slice(0,32),{create:true});}
+    for(const item of extracted){
+     let target=dir;const parts=item.name.split("/"),originalName=parts.pop(); const shortHash=await recoveryHashFile(new Blob([item.name])); const ext=originalName.match(/\.[a-zA-Z0-9]{1,10}$/)?.[0]||""; const name=originalName==="recovery_manifest.json"?"VIA_herstelrapport.json":originalName.length>48?originalName.slice(0,30)+"_"+shortHash.slice(0,12)+ext:originalName; for(let j=0;j<parts.length;j++){const h=await recoveryHashFile(new Blob([parts.slice(0,j+1).join("/")]));parts[j]="NFT_"+h.slice(0,16);}
+     stage="NFT-map aanmaken";for(const part of parts)target=await target.getDirectoryHandle(part,{create:true});
+     stage="bestaand bestand controleren";let existing=null;try{existing=await target.getFileHandle(name);}catch(e){if(e.name!=="NotFoundError")throw e;} if(existing){const file=await existing.getFile();if(file.size===item.blob.size&&await recoveryHashFile(file)===await recoveryHashFile(item.blob)){completed.add(item.name);saved++;skipped++;continue;} conflicts++;continue;}
+     stage="bestand aanmaken";const handle=await target.getFileHandle(name,{create:true});stage="bestand schrijven";const writer=await handle.createWritable();
+     try{await writer.write(item.name==="recovery_manifest.json"?await item.blob.arrayBuffer():item.blob);await writer.close();}catch(e){try{await writer.abort();}catch{}try{await target.removeEntry(name);}catch{}throw e;}
+     stage="opgeslagen bestand controleren";const stored=await handle.getFile();if(stored.size!==item.blob.size||await recoveryHashFile(stored)!==await recoveryHashFile(item.blob))throw Error("Opslagcontrole mislukt: "+item.name);
+     completed.add(item.name);saved++;status.textContent=saved+" van "+extracted.length+" bestanden opgeslagen en gecontroleerd.";
+    }
+   if(conflicts){dir=null;completed.clear();status.textContent=saved+" bestanden opgeslagen of gecontroleerd aanwezig; "+conflicts+" afwijkende bestanden behouden. Kies een andere opslagmap.";return;} out.querySelectorAll("button").forEach(b=>b.disabled=true);all.textContent="Alles opgeslagen en gecontroleerd";out.replaceChildren();document.getElementById("bulkStatus").textContent="Downloadreeks afgerond.";status.textContent="Klaar: "+saved+" bestanden opgeslagen of gecontroleerd aanwezig ("+skipped+" reeds aanwezig), inclusief aanwezig herstelrapport.";}catch(e){console.error("VIA Recovery opslag",stage,e);if(e.name==="NotFoundError"&&saved===0){dir=null;completed.clear();}status.textContent=saved+" bestanden opgeslagen. Opslag gestopt bij "+stage+". "+(e.name==="AbortError"?"Mapkeuze geannuleerd.":e.name==="NotFoundError"?"De opslaglocatie is niet beschikbaar. Kies opnieuw een bestaande map.":"Controleer de opslaglocatie en probeer opnieuw.");}finally{delete all.dataset.saving;if(saved!==extracted.length){buttons.forEach((b,i)=>b.disabled=prior[i]);all.disabled=false;}else all.disabled=true;}};
+   out.append(all);
+  }
+  for(const item of extracted){
+   if(["recovery_manifest.json","nft_metadata.json","publicatie.txt"].includes(item.name.split("/").pop()))continue; const link=document.createElement("button");link.type="button";link.className="btn-secondary";const leaf=item.name.split("/").pop();link.textContent="Opslaan: "+leaf;link.title=leaf;link.onclick=()=>{const a=document.createElement("a"),url=URL.createObjectURL(item.blob);a.href=url;a.download=item.name.split("/").pop();a.click();link.disabled=true;link.textContent="Download aangeboden: "+leaf;status.textContent="Bestand aangeboden aan de browser: "+leaf+". Controleer Downloads; opslag is nog niet bevestigd.";setTimeout(()=>URL.revokeObjectURL(url),30000);};out.append(link);
+  }
+  status.textContent=(verified+unknown===0?"Geen mediabestanden gevonden in dit pakket. ":verified+" mediabestanden gecontroleerd. "+(unknown?unknown+" bestanden konden niet volledig worden gecontroleerd. ":""))+(window.showDirectoryPicker?"Kies Alles opslaan in een map of sla bestanden afzonderlijk op.":"Bewaar het oorspronkelijke ZIP-bestand als volledige reservekopie. Sla gewenste bestanden afzonderlijk op.");
+ }catch(e){out.replaceChildren();status.textContent="Uitpakken gestopt: "+e.message;}finally{btn.disabled=false;}
+};
+</script>
+<script>
+(function(){
+ const by=id=>document.getElementById(id);
+ function guide(id,choose){
+  const el=by(id);if(!el)return;
+  el.setAttribute("role","status");el.setAttribute("aria-live","polite");
+  let previous=null;
+  function update(){
+   const target=choose(el.textContent||"");
+   if(!target||target===el||!target.parentElement){if(previous)previous.classList.remove("via-guide-next");previous=null;return;}
+   if(previous){previous.classList.remove("via-guide-next");const ids=(previous.getAttribute("aria-describedby")||"").split(/\s+/).filter(x=>x&&x!==id);if(ids.length)previous.setAttribute("aria-describedby",ids.join(" "));else previous.removeAttribute("aria-describedby");}
+   // Keep guidance in its original panel; do not move it into button grids.
+   const ids=new Set((target.getAttribute("aria-describedby")||"").split(/\s+/).filter(Boolean));ids.add(id);target.setAttribute("aria-describedby",[...ids].join(" "));document.querySelectorAll(".via-guide-next").forEach(n=>n.classList.remove("via-guide-next"));target.classList.add("via-guide-next");if(previous!==target&&id!=="statusText"){target.scrollIntoView({block:"center",behavior:"smooth"});}previous=target;
+  }
+  new MutationObserver(update).observe(el,{childList:true,characterData:true,subtree:true});update();
+ }
+ const user=by("usernameInput"),mode=by("scanMode"),scan=by("scanBtn"),message=by("statusText");
+ let modeConfirmed=false;
+ function searchGuide(){
+  if(!by("stopBtn").classList.contains("hidden"))return; scan.disabled=!user.value.trim();
+  message.textContent=!user.value.trim()?"Vul een DeSo-gebruikersnaam of publieke sleutel in.":!modeConfirmed?"Kies welke publicaties je wilt zoeken. Bevestig de keuze, ook als deze al goed staat.":"Klik op Start Scan.";
+ }
+ user.addEventListener("input",()=>{modeConfirmed=false;if(!by("stopBtn").classList.contains("hidden")) abortScan(); scannedItems=[]; recoverySelected.clear(); currentTargetUser=""; by("resultsGrid").replaceChildren(); updateStats(); by("recoverySize").classList.add("hidden"); by("exportJsonBtn").classList.add("hidden"); by("exportCsvBtn").classList.add("hidden"); by("recoveryUnzipFile").value=""; by("recoveryZipName").textContent="Geen bestand gekozen"; by("recoveryUnzipFiles").replaceChildren(); by("recoveryUnzipStatus").textContent=""; by("zipReady").replaceChildren(); by("bulkStatus").textContent=""; by("bulkCount").textContent="0 publicaties geselecteerd"; searchGuide();});
+ mode.addEventListener("change",()=>{modeConfirmed=true;searchGuide();});
+ mode.addEventListener("blur",()=>{if(user.value.trim()){modeConfirmed=true;searchGuide();}});
+ searchGuide(); guide("statusText",t=>/Vul een.*gebruikersnaam/i.test(t)?user:/Kies welke publicaties/i.test(t)?mode:/Klik op Start Scan/i.test(t)?scan:null);
+ const bulk=by("bulkStatus"),sizePanel=by("recoverySize"),destination=by("bulkDestination"),limit=by("zipLimit");
+ let destinationConfirmed=false,limitConfirmed=false,wasSelected=false,sizeOffered=false;
+ function bulkStep(){
+  if(sizePanel.classList.contains("hidden")||bulk.textContent==="Downloadreeks afgerond.")return null;
+  const ready=by("zipReady"),save=ready.querySelector("a"),next=ready.querySelector("button");
+  if(save)return save.getAttribute("aria-disabled")==="true"?null:save; if(next)return null; if(!limitConfirmed&&/te groot voor dit pakket/.test(bulk.textContent))return limit; if(/ZIP aangeboden aan browser/.test(bulk.textContent))return by("recoveryUnzipFile").files.length?null:by("recoveryUnzipFile");
+  if(next)return null;
+  if(by("bulkDownload").disabled)return null;
+  if(by("recoverySizeButton").disabled)return null;if(!recoverySelected.size&&!sizeOffered)return by("recoverySizeButton"); if(!recoverySelected.size)return by("bulkAll");
+  if(!destinationConfirmed)return destination;
+  if(destination.value==="browser"&&/te groot voor dit pakket/.test(bulk.textContent)&&!limitConfirmed)return limit;
+  return by("bulkDownload");
+ }
+ function refreshBulkGuide(){
+  if(sizePanel.classList.contains("hidden")){destinationConfirmed=false;limitConfirmed=false;wasSelected=false;sizeOffered=false;return;}
+  const selected=recoverySelected.size>0;
+  if(selected!==wasSelected){destinationConfirmed=false;limitConfirmed=false;wasSelected=selected;}
+  if(by("zipReady").children.length||by("bulkDownload").disabled||/ZIP aangeboden aan browser/.test(bulk.textContent))return;
+  const target=bulkStep();
+  const msg=target===by("recoverySizeButton")?"Bereken desgewenst eerst de opslagomvang, of selecteer direct een NFT onderaan.":target===null?"Opslagomvang wordt berekend. Wacht op het resultaat.":target===by("bulkAll")?"Selecteer een of meer NFT's onderaan de pagina, of kies Alles selecteren.":target===destination?"Kies waar je de bestanden wilt bewaren.":target===limit?"Kies een grotere pakketgrootte.":"Klik op Download selectie.";
+  if(bulk.textContent!==msg)bulk.textContent=msg;
+ }
+ guide("bulkStatus",()=>bulkStep());
+ new MutationObserver(()=>{if(by("recoverySizeButton").disabled){sizeOffered=true;}refreshBulkGuide();}).observe(by("recoverySizeButton"),{attributes:true,attributeFilter:["disabled"]});
+ new MutationObserver(()=>{if(by("zipReady").children.length)return;if(!by("bulkDownload").disabled&&by("zipReady").children.length===0&&/ZIP aangeboden/.test(bulk.textContent)){by("recoveryUnzipStatus").textContent="Kies het zojuist opgeslagen ZIP-bestand.";}}).observe(by("zipReady"),{childList:true});
+ new MutationObserver(refreshBulkGuide).observe(by("bulkCount"),{childList:true,subtree:true,characterData:true});
+ new MutationObserver(refreshBulkGuide).observe(sizePanel,{attributes:true,attributeFilter:["class"]});
+ destination.addEventListener("keydown",e=>{if(e.key==="Enter"){destinationConfirmed=true;limitConfirmed=false;refreshBulkGuide();}}); destination.addEventListener("change",()=>{destinationConfirmed=true;limitConfirmed=false;refreshBulkGuide();});
+ destination.addEventListener("blur",()=>{if(recoverySelected.size&&!destinationConfirmed){destinationConfirmed=true;refreshBulkGuide();}}); destination.addEventListener("click",()=>{if(recoverySelected.size&&!destinationConfirmed){destinationConfirmed=true;refreshBulkGuide();}});
+ limit.addEventListener("keydown",e=>{if(e.key==="Enter"){limitConfirmed=true;refreshBulkGuide();}}); limit.addEventListener("change",()=>{limitConfirmed=true;by("recoveryUnzipLimit").value=limit.value;refreshBulkGuide();});
+ limit.addEventListener("blur",()=>{if(destinationConfirmed&&!limitConfirmed){limitConfirmed=true;refreshBulkGuide();}}); limit.addEventListener("click",()=>{if(destinationConfirmed&&!limitConfirmed){limitConfirmed=true;refreshBulkGuide();}});
+ refreshBulkGuide();
+ guide("recoveryUnzipStatus",t=>{
+  if(!t.trim()||t.startsWith("Klaar:"))return null; if(!by("recoveryUnzipFile").files.length)return by("recoveryUnzipFile"); if(by("recoveryUnzip").disabled)return null;
+  if(/Bestand aangeboden aan de browser/i.test(t))return by("recoveryUnzipFiles").querySelector("button.btn-secondary:not(:disabled)"); if(by("recoveryUnzipFiles").children.length){if(/Kies de gewenste opslagmap|^[0-9]+ van /i.test(t))return null;return by("recoveryUnzipFiles").querySelector("button:not(:disabled)");} if(/afzonderlijk|opslagmap|opgeslagen|reservekopie/i.test(t)&&by("recoveryUnzipFiles")?.querySelector("button"))return by("recoveryUnzipFiles").querySelector("button:not(:disabled)");
+  if(/^[0-9]+ van ([0-9]+) bestanden opgeslagen en gecontroleerd/.test(t)){const m=t.match(/^([0-9]+) van ([0-9]+)/);return m[1]===m[2]?null:by("recoveryUnzipFiles").querySelector("button");}
+  return by("recoveryUnzip");
+ });
+})();
+</script>
+</body>
+  </html>

@@ -483,7 +483,7 @@ export default function ViaHomeControls() {
       }}
     >
       <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "2px", textDecoration: "none" }}>
-        <img src="/via-logo-original.jpg?v=2" alt="VIA" className="via-home-controls-logo" style={{ width: "76%", maxHeight: "76px", objectFit: "contain", display: "block", borderRadius: "14px" }} />
+        <img src="/via-logo-menu-transparent.png" alt="VIA" className="via-home-controls-logo" style={{ width: "76%", maxHeight: "76px", objectFit: "contain", display: "block", borderRadius: "14px" }} />
         <span style={{ color: "#8fd4a9", fontSize: "10px", fontWeight: 650, letterSpacing: ".14em", lineHeight: 1.2 }}>viadeso.online</span>
       </div>
 
@@ -511,7 +511,7 @@ export default function ViaHomeControls() {
           {standardNav.map(([key, href]) => key === "home" ? (
             <div ref={accountMenuRef} key={key} className="via-home-grid-account-wrap" style={{ position: "relative", width: "100%", order: menuOrder("home") }}>
               <button type="button" onClick={() => { if (!session) { void openDeSoIdentity(); return }; refreshAccounts(); setAccountsOpen((open) => !open) }} disabled={status === "waiting"} aria-label={session ? t.switchAccount : t.login} title={session ? t.switchAccount : t.login} aria-expanded={session ? accountsOpen : undefined} aria-haspopup={session ? "menu" : undefined} style={{ ...buttonStyle, width: "100%", minHeight: "48px", justifyContent: "center", paddingInline: "9px", cursor: "pointer", gap: "7px" }}>
-                {session && avatar ? <img src={avatar} alt="" referrerPolicy="no-referrer" style={{ width: 28, height: 28, borderRadius: "50%", objectFit: "cover", flexShrink: 0 }} /> : session ? <UsersRound aria-hidden="true" size={18} /> : <img src="/via-logo-original.jpg?v=2" alt="" aria-hidden="true" style={{ width: 28, height: 28, borderRadius: "50%", objectFit: "contain", flexShrink: 0 }} />}
+                {session && avatar ? <img src={avatar} alt="" referrerPolicy="no-referrer" style={{ width: 28, height: 28, borderRadius: "50%", objectFit: "cover", flexShrink: 0 }} /> : session ? <UsersRound aria-hidden="true" size={18} /> : <img src="/via-logo-menu-transparent.png" alt="" aria-hidden="true" style={{ width: 28, height: 28, borderRadius: "50%", objectFit: "contain", flexShrink: 0 }} />}
                 <span>{session ? accountName : t.login}</span>
                 {session ? <ViaIdentityStatusMarks verified={Boolean(profile?.isVerified)} inactive={Boolean(profile?.isInactive)} viaRecognized={Boolean(profile?.viaRecognized)} compact language={language} interactive={false} /> : null}
               </button>
@@ -534,6 +534,7 @@ export default function ViaHomeControls() {
                     </button>
                   })}
                   <button type="button" onClick={() => { setAccountsOpen(false); openDeSoIdentity() }} role="menuitem">{t.addAccount}</button>
+                  {session?.publicKey === "BC1YLiYZREAeJgL4337px5oGWDr1c5KKRNdd4mU5b4DKTG6MdMzqt3Q" ? <Link href="/nft-recovery-beheer" onClick={()=>setAccountsOpen(false)} role="menuitem">{language==="Dutch"?"Recovery Beheer":"Recovery Admin"}</Link> : null}
                   <button type="button" onClick={logout} role="menuitem" className="via-home-account-logout">{t.logout}</button>
 
                 </div>
