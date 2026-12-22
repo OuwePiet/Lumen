@@ -1,5 +1,6 @@
 "use client"
 import { viaModernIdentity } from "../deso-identity-modern"
+import { prepareGooglePicker, chooseGoogleFolder, uploadRecoveryZip } from "../recovery-google-drive"
 import { useEffect, useRef, useState } from "react"
 import { getSingleProfile, getProfiles } from "deso-protocol"
 import { readRecoveryCreated } from "../nft-recovery-read"
@@ -8,11 +9,13 @@ import { useNftRecoveryAccount } from "../use-nft-recovery-account"
 export default function RecoveryTrial() {
   const frame = useRef<HTMLIFrameElement>(null)
   const { activePublicKey, read } = useNftRecoveryAccount()
+  const [driveAllowed, setDriveAllowed] = useState(false)
   const [ready, setReady] = useState(false)
   const [approvedKey, setApprovedKey] = useState<string | null>(null)
   const [allowedTargets, setAllowedTargets] = useState<string[] | null>([])
   useEffect(() => {
     setApprovedKey(null)
+    setDriveAllowed(false)
     if (!activePublicKey) return
     const controller = new AbortController()
     void (async () => {
@@ -22,6 +25,7 @@ export default function RecoveryTrial() {
         if (response.ok) {
           const data = await response.json()
           if (!controller.signal.aborted && data.ok && (data.allowedTargets === null || Array.isArray(data.allowedTargets))) {
+            setDriveAllowed(data.role === "owner")
             setAllowedTargets(data.allowedTargets)
             setApprovedKey(activePublicKey)
           }
@@ -35,7 +39,15 @@ export default function RecoveryTrial() {
     if (!activePublicKey || approvedKey !== activePublicKey) { setReady(false); delete target.viaRecovery; return }
     const permitted = (key: string) => allowedTargets === null || allowedTargets.includes(key)
     const requireTarget = (key: string) => { if (!permitted(key)) throw new Error("Dit account is niet beschikbaar in VIA Recovery.") }
+    let drive: Awaited<ReturnType<typeof chooseGoogleFolder>> | null = null
+    let active = true
+    const driveAbort = new AbortController()
     target.viaRecovery = {
+      driveAllowed,
+      async prepareDrive() { if (!active || !driveAllowed) throw new Error("Geen toegang"); await prepareGooglePicker() },
+      async chooseDrive() { if (!active || !driveAllowed) throw new Error("Geen toegang"); const selected = await chooseGoogleFolder(); if (!active) throw new Error("Recovery-sessie gesloten"); drive = selected; return selected.name },
+      async saveDriveZip(name: string, blob: Blob) { if (!active || !driveAllowed || !drive) throw new Error("Kies eerst een Google Drive-map"); return uploadRecoveryZip(drive.token, drive.folderId, name, blob, driveAbort.signal) },
+      disconnectDrive() { drive = null },
       activePublicKey,
       permittedCreator(key: string) { return permitted(key) },
       async head(url: string, signal: AbortSignal, postHash?: string) {
@@ -78,11 +90,11 @@ export default function RecoveryTrial() {
       async owned(key: string) { requireTarget(key); return (await read("owned", key)).data },
     }
     setReady(true)
-    return () => { delete target.viaRecovery }
-  }, [activePublicKey, approvedKey, allowedTargets, read])
+    return () => { active = false; drive = null; driveAbort.abort(); delete target.viaRecovery }
+  }, [activePublicKey, approvedKey, allowedTargets, read, driveAllowed])
   if (!activePublicKey) return <p className="p-6">Log in via de centrale VIA-inlog om VIA Recovery te gebruiken.</p>
   if (approvedKey !== activePublicKey) return <p className="p-6">VIA Recovery: toegang nog niet bevestigd.</p>
   return ready ? <iframe key={activePublicKey} ref={frame}
-    src="/revolver-sdk-proef.html?v=49" title="VIA Recovery proef"
+    src="/revolver-sdk-proef.html?v=50" title="VIA Recovery proef"
     style={{width:"100%",height:"85vh",border:0}} /> : <p>Recovery SDK laden...</p>
 }
