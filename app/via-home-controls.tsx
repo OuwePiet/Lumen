@@ -218,7 +218,6 @@ function shortPublicKey(publicKey: string) {
 export default function ViaHomeControls() {
   const router = useRouter()
   const pathname = usePathname()
-  const loginLock = useRef(false)
   const accountMenuRef = useRef<HTMLDivElement | null>(null)
   const [session, setSession] = useState<ViaIdentitySession | null>(null)
   const [knownAccounts, setKnownAccounts] = useState<ViaIdentitySession[]>([])
@@ -421,12 +420,9 @@ export default function ViaHomeControls() {
 
   async function openDeSoIdentity() {
     if (pathname !== "/") { router.push("/"); return }
-    if (loginLock.current) return
-    loginLock.current = true
     setStatus("waiting")
     try { await viaModernIdentity.login(); setStatus("idle") }
     catch { setStatus("blocked") }
-    finally { loginLock.current = false }
   }
 
   async function chooseAccount(publicKey: string) {
