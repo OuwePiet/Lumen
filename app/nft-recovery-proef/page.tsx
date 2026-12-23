@@ -1,6 +1,6 @@
 "use client"
 import { viaModernIdentity } from "../deso-identity-modern"
-import { prepareGooglePicker, chooseGoogleFolder, uploadRecoveryZip, renewGoogleToken } from "../recovery-google-drive"
+import { prepareGooglePicker, chooseGoogleFolder, uploadRecoveryZip, renewGoogleToken, chooseRecoveryArchives, readRecoveryArchive, ensureRecoveryFolder, saveRecoveryEntry } from "../recovery-google-drive"
 import { useEffect, useRef, useState } from "react"
 import { getSingleProfile, getProfiles } from "deso-protocol"
 import { readRecoveryCreated } from "../nft-recovery-read"
@@ -42,12 +42,28 @@ export default function RecoveryTrial() {
     let drive: Awaited<ReturnType<typeof chooseGoogleFolder>> | null = null
     let active = true
     const driveAbort = new AbortController()
+    const recoveryFolders = new Set<string>()
+    async function withDrive<T>(operation: (selected: NonNullable<typeof drive>) => Promise<T>): Promise<T> {
+      if (!active || !driveAllowed || !drive) throw new Error("Geen toegang")
+      const selected = drive
+      try { return await operation(selected) } catch (error) {
+        if (!(error instanceof Error) || !/^Google Drive(?:-upload)?: 401$/.test(error.message)) throw error
+        const token = await renewGoogleToken()
+        if (!active || drive !== selected || driveAbort.signal.aborted) throw new Error("Recovery-sessie gesloten")
+        drive = { ...selected, token }
+        return operation(drive)
+      }
+    }
     target.viaRecovery = {
       driveAllowed,
       async prepareDrive() { if (!active || !driveAllowed) throw new Error("Geen toegang"); await prepareGooglePicker() },
-      async chooseDrive() { if (!active || !driveAllowed) throw new Error("Geen toegang"); const selected = await chooseGoogleFolder(); if (!active) throw new Error("Recovery-sessie gesloten"); drive = selected; return selected.name },
+      async chooseDrive() { if (!active || !driveAllowed) throw new Error("Geen toegang"); const selected = await chooseGoogleFolder(); if (!active) throw new Error("Recovery-sessie gesloten"); recoveryFolders.clear(); recoveryFolders.add(selected.folderId); drive = selected; return selected.name },
       async saveDriveZip(name: string, blob: Blob) { if (!driveAllowed || !active || !drive) throw new Error("Kies eerst een Google Drive-map"); const selected = drive; try { return await uploadRecoveryZip(selected.token, selected.folderId, name, blob, driveAbort.signal) } catch (error) { if (!(error instanceof Error) || !/^Google Drive(?:-upload)?: 401$/.test(error.message)) throw error; const token = await renewGoogleToken(); if (!active || drive !== selected || driveAbort.signal.aborted) throw new Error("Recovery-sessie gesloten"); drive = { ...selected, token }; return uploadRecoveryZip(token, selected.folderId, name, blob, driveAbort.signal) } },
-      disconnectDrive() { drive = null },
+      async chooseDriveArchives() { if (!active || !driveAllowed || !drive) throw new Error("Kies eerst een Google Drive-map"); return chooseRecoveryArchives(drive.token) },
+      async readDriveArchive(id: string) { if (!active || !driveAllowed || !drive) throw new Error("Geen toegang"); return withDrive(d => readRecoveryArchive(d.token,id,d.folderId,driveAbort.signal)) },
+      async createDriveRecoveryFolder(name: string, parentId?: string) { if (!active || !driveAllowed || !drive) throw new Error("Geen toegang"); const parent = parentId || drive.folderId; if (!recoveryFolders.has(parent)) throw new Error("Map buiten Recovery"); const id = await withDrive(d => ensureRecoveryFolder(d.token,parent,name,driveAbort.signal)); if (!active || !recoveryFolders.has(parent)) throw new Error("Recovery-sessie gesloten"); recoveryFolders.add(id); return id },
+      async saveDriveRecoveryEntry(folderId: string,name: string,blob: Blob,sha256: string) { if (!active || !driveAllowed || !drive) throw new Error("Geen toegang"); if (!recoveryFolders.has(folderId)) throw new Error("Map buiten Recovery"); return withDrive(d => saveRecoveryEntry(d.token,folderId,name,blob,sha256,driveAbort.signal)) },
+      disconnectDrive() { recoveryFolders.clear(); drive = null },
       activePublicKey,
       permittedCreator(key: string) { return permitted(key) },
       async head(url: string, signal: AbortSignal, postHash?: string) {
