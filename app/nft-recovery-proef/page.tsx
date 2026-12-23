@@ -1,6 +1,6 @@
 "use client"
 import { viaModernIdentity } from "../deso-identity-modern"
-import { prepareGooglePicker, chooseGoogleFolder, uploadRecoveryZip } from "../recovery-google-drive"
+import { prepareGooglePicker, chooseGoogleFolder, uploadRecoveryZip, renewGoogleToken } from "../recovery-google-drive"
 import { useEffect, useRef, useState } from "react"
 import { getSingleProfile, getProfiles } from "deso-protocol"
 import { readRecoveryCreated } from "../nft-recovery-read"
@@ -46,7 +46,7 @@ export default function RecoveryTrial() {
       driveAllowed,
       async prepareDrive() { if (!active || !driveAllowed) throw new Error("Geen toegang"); await prepareGooglePicker() },
       async chooseDrive() { if (!active || !driveAllowed) throw new Error("Geen toegang"); const selected = await chooseGoogleFolder(); if (!active) throw new Error("Recovery-sessie gesloten"); drive = selected; return selected.name },
-      async saveDriveZip(name: string, blob: Blob) { if (!active || !driveAllowed || !drive) throw new Error("Kies eerst een Google Drive-map"); return uploadRecoveryZip(drive.token, drive.folderId, name, blob, driveAbort.signal) },
+      async saveDriveZip(name: string, blob: Blob) { if (!driveAllowed || !active || !drive) throw new Error("Kies eerst een Google Drive-map"); const selected = drive; try { return await uploadRecoveryZip(selected.token, selected.folderId, name, blob, driveAbort.signal) } catch (error) { if (!(error instanceof Error) || !/^Google Drive(?:-upload)?: 401$/.test(error.message)) throw error; const token = await renewGoogleToken(); if (!active || drive !== selected || driveAbort.signal.aborted) throw new Error("Recovery-sessie gesloten"); drive = { ...selected, token }; return uploadRecoveryZip(token, selected.folderId, name, blob, driveAbort.signal) } },
       disconnectDrive() { drive = null },
       activePublicKey,
       permittedCreator(key: string) { return permitted(key) },

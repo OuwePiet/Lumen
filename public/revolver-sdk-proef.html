@@ -1077,7 +1077,7 @@ button.via-guide-next:not(:disabled),a.via-guide-next:not(:disabled){outline:non
  by("bulkNone").onclick=()=>{recoverySelected.clear();refresh();};
  stop.onclick=()=>{cancel=true;status.textContent="Stoppen na huidig bestand...";};
  const safe=s=>String(s).replace(/[^a-zA-Z0-9_-]/g,"_").slice(0,100);
- async function prepareZipParts(items,googleDrive=false){
+ async function prepareZipParts(items,googleDrive=false,driveName=""){
   const limit=Number(by("zipLimit").value)*1000000;
   const jobs=items.flatMap(item=>item.assets.length?item.assets.map((asset,index)=>({item,asset,index})):[{item,asset:null,index:-1}]);
   let cursor=0,part=0,failed=0;let pending=null;cancel=false;
@@ -1090,7 +1090,7 @@ button.via-guide-next:not(:disabled),a.via-guide-next:not(:disabled){outline:non
    next.disabled=true;status.textContent="ZIP wordt voorbereid. Wacht op de bewaarknop.";let bytes=0,count=0;const manifest=[];const packed=new Map();
    try{
     if(typeof JSZip!=="function")throw Error("ZIP-bibliotheek niet beschikbaar");const zip=new JSZip();while(cursor<jobs.length&&!cancel){
-     const {item,asset,index}=jobs[cursor];
+     status.textContent=(googleDrive?"Google Drive / "+driveName+": ":"")+"Bestanden ophalen: "+(cursor+1)+" / "+jobs.length+"; "+failed+" mislukt."; const {item,asset,index}=jobs[cursor];
      if(!asset){manifest.push({postHash:item.postHash,metadata:item,note:"Geen mediabestand gevonden"});cursor++;if(manifest.length>=100)break;continue;} let response;
      try{
       const key=normalizeUrl(asset.originalUrl||asset.url);
@@ -1123,8 +1123,8 @@ button.via-guide-next:not(:disabled),a.via-guide-next:not(:disabled){outline:non
      if(googleDrive){
       const name="VIA_Recovery_"+safe(currentTargetUser)+"_"+(++part)+".zip";
       const save=document.createElement("button");save.type="button";save.className="btn-primary";save.textContent="Bewaar in Google Drive: ZIP "+part;ready.insertBefore(save,next);
-      save.onclick=async()=>{save.disabled=true;try{status.textContent="Google Drive-upload bezig...";await parent.viaRecovery.saveDriveZip(name,blob);save.remove();status.textContent="Google Drive heeft de opslag bevestigd.";if(cursor<jobs.length&&!cancel){next.disabled=false;await next.onclick()}else finish()}catch(e){status.textContent="Opslag niet bevestigd: "+e.message+". Probeer opnieuw.";save.disabled=false}};
-      status.textContent="ZIP gereed. Klik op Bewaar in Google Drive.";return;
+      save.onclick=async()=>{save.disabled=true;try{status.textContent="Google Drive / "+driveName+": ZIP "+part+" uploaden ("+(blob.size/1000000).toFixed(2)+" MB)...";await parent.viaRecovery.saveDriveZip(name,blob);save.remove();status.textContent="Google Drive / "+driveName+": "+part+" ZIP-pakket(ten) bevestigd; "+cursor+" / "+jobs.length+" verwerkt; "+failed+" mislukt.";if(cursor<jobs.length&&!cancel){next.disabled=false;await next.onclick()}else finish()}catch(e){status.textContent="Opslag niet bevestigd: "+e.message+". Probeer opnieuw.";save.disabled=false}};
+      status.textContent="ZIP "+part+" gereed voor "+driveName+"; "+cursor+" / "+jobs.length+" verwerkt; "+failed+" mislukt. Klik op Bewaar in Google Drive.";return;
      }
      const link=document.createElement("a");const url=URL.createObjectURL(blob);link.href=url;link.download="VIA_Recovery_"+safe(currentTargetUser)+"_"+(++part)+".zip";link.className="btn-primary";link.textContent=(count?"Bewaar ZIP ":"Bewaar foutrapport ZIP ")+part+" ("+(blob.size/1000000).toFixed(2)+" MB)";ready.insertBefore(link,next);link.style.display="block";
      link.addEventListener("click",()=>{link.style.pointerEvents="none";link.setAttribute("aria-disabled","true");setTimeout(()=>{URL.revokeObjectURL(url);link.remove();status.textContent="ZIP aangeboden aan browser. Controleer Downloads. "+(cursor<jobs.length&&!cancel?"Het volgende pakket wordt automatisch voorbereid.":"Kies de ZIP bij ZIP uitpakken en controleren.");if(cursor<jobs.length&&!cancel){next.disabled=false;status.textContent="Bewaar het volgende pakket zodra het klaar is.";next.onclick();}else finish();},1500);},{once:true});
@@ -1139,8 +1139,8 @@ button.via-guide-next:not(:disabled),a.via-guide-next:not(:disabled){outline:non
   if(!items.length){status.textContent="Selecteer eerst NFT-publicaties met de selectievakjes of Alles selecteren.";return;}
   const folder=by("bulkDestination").value==="folder";
   const googleDrive=by("bulkDestination").value==="google";
-  if(googleDrive){try{await parent.viaRecovery.chooseDrive()}catch(e){status.textContent=e.message;return;}}
-  if(!folder){const limit=Number(by("zipLimit").value)*1000000;const oversized=items.flatMap(i=>i.assets).filter(a=>Number(a.detectedBytes)>limit);if(oversized.length){by("zipLimitChoice").hidden=false;status.textContent="Een bestand is te groot voor dit pakket. Kies een grotere ZIP-grootte of een opslagmap. Er is niets gedownload.";return;}await prepareZipParts(items,googleDrive);return;}
+  let driveName=""; if(googleDrive){try{await parent.viaRecovery.prepareDrive();driveName=await parent.viaRecovery.chooseDrive()}catch(e){status.textContent=e.message;return;}}
+  if(!folder){const limit=Number(by("zipLimit").value)*1000000;const oversized=items.flatMap(i=>i.assets).filter(a=>Number(a.detectedBytes)>limit);if(oversized.length){by("zipLimitChoice").hidden=false;status.textContent="Een bestand is te groot voor dit pakket. Kies een grotere ZIP-grootte of een opslagmap. Er is niets gedownload.";return;}await prepareZipParts(items,googleDrive,driveName);return;}
   let dir;
   try{
    if(folder){

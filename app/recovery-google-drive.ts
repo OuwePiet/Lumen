@@ -1,4 +1,4 @@
-﻿export const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file"
+export const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file"
 
 export async function uploadRecoveryZip(token: string, folderId: string, name: string, blob: Blob, signal?: AbortSignal) {
   if (!token || !/^[A-Za-z0-9_-]+$/.test(folderId) || !name.endsWith(".zip")) throw new Error("Ongeldige Google Drive-bestemming")
@@ -28,4 +28,13 @@ export function chooseGoogleFolder(): Promise<{token:string;folderId:string;name
   return new Promise((resolve,reject)=>{const g=(window as any).google; if(!g?.accounts?.oauth2||!g?.picker){reject(new Error("Google Picker nog niet geladen"));return}
     const client=g.accounts.oauth2.initTokenClient({client_id:clientId,scope:DRIVE_SCOPE,error_callback:()=>reject(new Error("Google-toestemming afgebroken")),callback:(r:any)=>{if(r.error||!r.access_token){reject(new Error("Google-toestemming ontbreekt"));return}try{const p=g.picker;const view=new p.DocsView(p.ViewId.FOLDERS).setIncludeFolders(true).setSelectFolderEnabled(true);new p.PickerBuilder().addView(view).setOAuthToken(r.access_token).setDeveloperKey(key).setAppId(clientId.split("-")[0]).setOrigin(window.location.origin).setCallback((d:any)=>{if(d.action===p.Action.CANCEL)reject(new Error("Geen map gekozen"));if(d.action===p.Action.PICKED){const f=d.docs?.[0];if(!f?.id||f.mimeType!=="application/vnd.google-apps.folder"){reject(new Error("Kies een Google Drive-map"));return}resolve({token:r.access_token,folderId:f.id,name:f.name})}}).build().setVisible(true)}catch(e){reject(e)}}});client.requestAccessToken({prompt:"consent"})
   })
+}
+
+export function renewGoogleToken(): Promise<string> {
+  return new Promise((resolve,reject)=>{
+    const g=(window as any).google; const clientId=process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+    if(!clientId||!g?.accounts?.oauth2){reject(new Error('Google-toestemming niet beschikbaar'));return}
+    const client=g.accounts.oauth2.initTokenClient({client_id:clientId,scope:DRIVE_SCOPE,error_callback:()=>reject(new Error('Google-toestemming afgebroken')),callback:(r:any)=>{if(r.error||!r.access_token)reject(new Error('Google-toestemming ontbreekt'));else resolve(r.access_token)}});
+    client.requestAccessToken({prompt:''});
+  });
 }
