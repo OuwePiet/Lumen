@@ -440,7 +440,7 @@ button.via-guide-next:not(:disabled),a.via-guide-next:not(:disabled){outline:non
       <p>Kies het opgeslagen VIA Recovery ZIP-bestand. De pakketgrootte is automatisch ingesteld en blijft aanpasbaar.</p>
       <div class="recovery-unzip-controls"><select id="recoveryUnzipLimit" aria-label="Uitpakgrens"><option value="50">50 MB</option><option value="100">100 MB</option><option value="250">250 MB</option><option value="500">500 MB</option></select> <input id="recoveryUnzipFile" type="file" accept=".zip,application/zip"><span id="recoveryZipName" class="recovery-zip-name" aria-live="polite">Geen bestand gekozen</span>
       <button id="recoveryUnzip" class="btn-primary" type="button">ZIP uitpakken</button></div>
-      <p id="recoveryUnzipStatus" aria-live="polite"></p><div id="recoveryUnzipFiles"></div>
+      <button id="recoveryDriveUnzip" type="button" class="btn-primary" hidden>Google Drive ZIP uitpakken</button><p id="recoveryUnzipStatus" aria-live="polite"></p><div id="recoveryUnzipFiles"></div>
     </section>
     <div class="grid" id="resultsGrid"></div>
   </div>
@@ -1343,5 +1343,39 @@ document.getElementById("recoveryUnzipFile").onchange=function(){document.getEle
  });
 })();
 </script>
-</body>
+<script>
+(function(){
+ const button=document.getElementById('recoveryDriveUnzip'),status=document.getElementById('recoveryUnzipStatus');
+ const api=parent.viaRecovery;if(!api?.driveAllowed)return;button.hidden=false;
+ button.onclick=async()=>{
+  button.disabled=true;let saved=0,skipped=0,missing=0;
+  try{
+   await api.prepareDrive();const destination=await api.chooseDrive();const archives=await api.chooseDriveArchives();if(!archives.length)throw Error('Geen Recovery ZIP gekozen');
+   for(const archive of archives){
+    status.textContent='Controleren: '+archive.name;
+    const match=/^VIA_Recovery_([A-Za-z0-9_]+)_(\d+)\.zip$/.exec(archive.name);if(!match)throw Error('Ongeldige ZIP-naam');
+    const blob=await api.readDriveArchive(archive.id);const zip=await JSZip.loadAsync(blob);
+    const manifestEntry=zip.file('recovery_manifest.json');if(!manifestEntry)throw Error('Herstelrapport ontbreekt');
+
+    const entries=Object.values(zip.files).filter(e=>!e.dir);let total=0;
+    for(const entry of entries){const size=entry._data?.uncompressedSize;if(!Number.isSafeInteger(size)||size<0||(total+=size)>300000000)throw Error('Uitpakgrens overschreden');if(entry.unsafeOriginalName&&entry.unsafeOriginalName!==entry.name)throw Error('Onveilig ZIP-pad');if(entry.name.split('/').some(p=>!p||p==='.'||p==='..'||/[\\\x00-\x1f]/.test(p)))throw Error('Onveilig ZIP-pad');}
+    if(manifestEntry._data.uncompressedSize>10000000)throw Error('Herstelrapport te groot');
+    const records=JSON.parse(await manifestEntry.async('string'));if(!Array.isArray(records))throw Error('Ongeldig herstelrapport');
+    for(const record of records){if(record.file&&!zip.file(record.file))throw Error('Bestand ontbreekt: '+record.file);}
+    for(const entry of entries){if(entry.name==='recovery_manifest.json')continue;const data=await entry.async('blob');const hash=await recoveryHashFile(data);const matches=records.filter(r=>r.file===entry.name);if(!matches.length||matches.some(r=>r.sha256!==hash||Number(r.bytes)!==data.size))throw Error('Integriteitscontrole mislukt: '+entry.name);}
+    const account=await api.createDriveRecoveryFolder(match[1]);const part=await api.createDriveRecoveryFolder('Herstelrapporten',account);
+    missing+=records.filter(r=>r.error||!r.file).length;
+    for(const entry of entries){
+     const data=await entry.async('blob');const hash=await recoveryHashFile(data);
+     if(entry.name!=='recovery_manifest.json'){const record=records.find(r=>r.file===entry.name&&r.sha256);if(!record||record.sha256!==hash||Number(record.bytes)!==data.size)throw Error('Integriteitscontrole mislukt: '+entry.name);}
+     let folder=entry.name==='recovery_manifest.json'?part:account;const segments=entry.name.split('/'),name=entry.name==='recovery_manifest.json'?'ZIP_'+match[2]+'_manifest.json':segments.pop();if(entry.name==='recovery_manifest.json')segments.length=0;for(const segment of segments)folder=await api.createDriveRecoveryFolder(segment,folder);
+     const result=await api.saveDriveRecoveryEntry(folder,name,data,hash);if(result==='skipped')skipped++;else saved++;
+     status.textContent=destination+' | '+saved+' opgeslagen, '+skipped+' identiek, '+missing+' manifestmeldingen.';
+    }
+   }
+   status.textContent='Google Drive: '+saved+' opgeslagen en gecontroleerd, '+skipped+' identiek, '+missing+' manifestmeldingen. Originele ZIPs behouden.';
+  }catch(e){status.textContent='Uitpakken gestopt: '+e.message+' | '+saved+' opgeslagen, '+skipped+' identiek. Originele ZIPs behouden.';}finally{button.disabled=false;}
+ };
+})();
+</script></body>
   </html>

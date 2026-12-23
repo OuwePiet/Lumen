@@ -38,3 +38,58 @@ export function renewGoogleToken(): Promise<string> {
     client.requestAccessToken({prompt:''});
   });
 }
+
+// Drive file scope: only files explicitly selected or created by Recovery.
+export async function driveRequest(token: string, path: string, signal?: AbortSignal, init: RequestInit = {}) {
+  const response = await fetch('https://www.googleapis.com/drive/v3/' + path, {...init, signal, headers:{...init.headers, Authorization:`Bearer ${token}`}})
+  if (!response.ok) throw new Error(`Google Drive: ${response.status}`)
+  return response
+}
+export function chooseRecoveryArchives(token: string): Promise<{id:string;name:string}[]> {
+  return new Promise((resolve,reject)=>{
+    const p=(window as any).google?.picker, key=process.env.NEXT_PUBLIC_GOOGLE_PICKER_API_KEY, clientId=process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+    if(!p||!key||!clientId){reject(new Error('Google Picker niet beschikbaar'));return}
+    const view=new p.DocsView(p.ViewId.DOCS).setMimeTypes('application/zip,application/x-zip-compressed');
+    new p.PickerBuilder().addView(view).enableFeature(p.Feature.MULTISELECT_ENABLED).setOAuthToken(token).setDeveloperKey(key).setAppId(clientId.split('-')[0]).setOrigin(window.location.origin).setCallback((d:any)=>{
+      if(d.action===p.Action.CANCEL)reject(new Error('Geen ZIP gekozen'));
+      if(d.action===p.Action.PICKED)resolve((d.docs??[]).filter((f:any)=>/^[A-Za-z0-9_-]+$/.test(f.id)&&/^VIA_Recovery_[A-Za-z0-9_]+_\d+\.zip$/.test(f.name)).map((f:any)=>({id:f.id,name:f.name})))
+    }).build().setVisible(true)
+  })
+}
+export async function readRecoveryArchive(token:string,id:string,folderId:string,signal?:AbortSignal){
+  if(!/^[A-Za-z0-9_-]+$/.test(id))throw new Error('Ongeldig ZIP-bestand');
+  const meta=await (await driveRequest(token,`files/${id}?fields=id,name,size,parents,trashed&supportsAllDrives=true`,signal)).json();
+  if(meta.trashed||!meta.parents?.includes(folderId)||!/^VIA_Recovery_[A-Za-z0-9_]+_\d+\.zip$/.test(meta.name)||!Number.isSafeInteger(Number(meta.size))||Number(meta.size)<=0||Number(meta.size)>250000000)throw new Error('ZIP buiten gekozen map of boven 250 MB');
+  const blob=await (await driveRequest(token,`files/${id}?alt=media&supportsAllDrives=true`,signal)).blob();
+  if(blob.size!==Number(meta.size))throw new Error('ZIP-grootte wijkt af');
+  return blob;
+}
+
+const folderMime='application/vnd.google-apps.folder';
+function driveQuote(value:string){return value.replace(/\\/g,'\\\\').replace(/'/g,"\\'")}
+async function findDriveChildren(token:string,parent:string,name:string,signal?:AbortSignal){
+  const q=`'${driveQuote(parent)}' in parents and name = '${driveQuote(name)}' and trashed = false`;
+  const params=new URLSearchParams({q,fields:'nextPageToken,files(id,name,mimeType,size,sha256Checksum)',pageSize:'100',supportsAllDrives:'true',includeItemsFromAllDrives:'true'});
+  const result=await (await driveRequest(token,'files?'+params,signal)).json();
+  if(result.nextPageToken||result.files?.length>1)throw new Error('Meerdere bestanden met dezelfde naam: '+name);
+  return result.files?.[0];
+}
+export async function ensureRecoveryFolder(token:string,parent:string,name:string,signal?:AbortSignal){
+  if(!name||name==='.'||name==='..'||/[\\/\x00-\x1f]/.test(name))throw new Error('Ongeldige mapnaam');
+  const existing=await findDriveChildren(token,parent,name,signal);
+  if(existing){if(existing.mimeType!==folderMime)throw new Error('Mapnaam bestaat als bestand');return String(existing.id)}
+  const created=await (await driveRequest(token,'files?fields=id&supportsAllDrives=true',signal,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,parents:[parent],mimeType:folderMime})})).json();
+  if(!created.id)throw new Error('Map niet bevestigd');return String(created.id);
+}
+export async function saveRecoveryEntry(token:string,parent:string,name:string,blob:Blob,sha256:string,signal?:AbortSignal){
+  if(!name||name==='.'||name==='..'||/[\\/\x00-\x1f]/.test(name)||!/^[a-f0-9]{64}$/.test(sha256))throw new Error('Ongeldig herstelbestand');
+  const existing=await findDriveChildren(token,parent,name,signal);
+  if(existing){if(Number(existing.size)===blob.size&&existing.sha256Checksum===sha256)return 'skipped';throw new Error('Bestaand bestand wijkt af: '+name)}
+  const start=await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true&fields=id,size,sha256Checksum',{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json','X-Upload-Content-Type':'application/octet-stream','X-Upload-Content-Length':String(blob.size)},body:JSON.stringify({name,parents:[parent],mimeType:'application/octet-stream'}),signal});
+  if(!start.ok)throw new Error(`Google Drive: ${start.status}`);
+  const location=start.headers.get('location');if(!location||new URL(location).origin!=='https://www.googleapis.com')throw new Error('Uploadadres ontbreekt');
+  const response=await fetch(location,{method:'PUT',headers:{'Content-Type':'application/octet-stream'},body:blob,signal});
+  if(!response.ok)throw new Error(`Google Drive-upload: ${response.status}`);
+  const result=await response.json();if(!result.id||Number(result.size)!==blob.size||result.sha256Checksum!==sha256)throw new Error('SHA-256-opslagcontrole niet bevestigd: '+name);
+  return 'saved';
+}
