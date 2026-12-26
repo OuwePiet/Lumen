@@ -4,7 +4,7 @@ import {viaModernIdentity} from "./deso-identity-modern"
 import {readRecoveryCreated,readRecoveryOwned,resolveRecoveryAccount} from "./nft-recovery-read"
 type Entry = {id:string;cid:string;name:string;size:number;network:string}
 export default function RecoveryPinataPanel({publicKey}:{publicKey:string}) {
-  const secret = useRef<HTMLInputElement>(null);const previousReport=useRef<HTMLInputElement>(null)
+  const [fixedAccount,setFixedAccount] = useState(true); const secret = useRef<HTMLInputElement>(null);const previousReport=useRef<HTMLInputElement>(null)
   const account=useRef<HTMLInputElement>(null)
   const running = useRef<AbortController|null>(null)
   const [arIds,setArIds]=useState<string[]>([]);const [files,setFiles] = useState<Entry[]>([])
@@ -20,7 +20,7 @@ export default function RecoveryPinataPanel({publicKey}:{publicKey:string}) {
     if(running.current) return
     let token=secret.current?.value.trim() || ""
     if(secret.current) secret.current.value=""
-    if(!token){setStatus("Voer een tijdelijke Pinata JWT in.");return}
+    if(!fixedAccount&&!token){setStatus("Voer een tijdelijke Pinata JWT in.");return}
     const controller=new AbortController()
     running.current=controller;setBusy(true);setFiles([]);setComplete(false)
     const entries:Entry[]=[]
@@ -31,7 +31,7 @@ export default function RecoveryPinataPanel({publicKey}:{publicKey:string}) {
         const seen=new Set<string>()
         do {
           controller.signal.throwIfAborted()
-          const res: Response=await fetch("/api/via/recovery-pinata",{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+jwt,"x-via-public-key":publicKey,"x-pinata-token":token},body:JSON.stringify({network,pageToken:cursor}),cache:"no-store",signal:controller.signal})
+          const res: Response=await fetch("/api/via/recovery-pinata",{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+jwt,"x-via-public-key":publicKey,"x-pinata-token":token,"x-pinata-account":fixedAccount?"nftz":"manual"},body:JSON.stringify({network,pageToken:cursor}),cache:"no-store",signal:controller.signal})
           const data: {files:Entry[];nextPageToken:string|null}=await res.json()
           if(!res.ok || !Array.isArray(data.files)) throw new Error("Inventarisatie mislukt: "+res.status)
           entries.push(...data.files)
@@ -53,7 +53,7 @@ export default function RecoveryPinataPanel({publicKey}:{publicKey:string}) {
     running.current=controller;setBusy(true)
     let token=network==="private"?(secret.current?.value.trim()||""):"";if(secret.current)secret.current.value="";const source="Pinata "+network;const report: {cid:string;status:string;sha256?:string;bytes?:number}[]=[];let total=0,received=0,lastUpdate=0,planned=0;let plannedEntries:Entry[]=[];let failure="";const started=performance.now()
     try {
-      if(network==="private"&&!token)throw new Error("Tijdelijke JWT vereist");const root=await picker.call(window,{mode:"readwrite"});const dir=network==="private"?await root.getDirectoryHandle("Pinata-private",{create:true}):root;const jwt=network==="private"?await viaModernIdentity.jwt():""
+      if(network==="private"&&!fixedAccount&&!token)throw new Error("Tijdelijke JWT vereist");const root=await picker.call(window,{mode:"readwrite"});const dir=network==="private"?await root.getDirectoryHandle("Pinata-private",{create:true}):root;const jwt=network==="private"?await viaModernIdentity.jwt():""
       const hashModule="/recovery-hashes/sha2.js"
       const {sha256}=await import(/* webpackIgnore: true */ hashModule)
       const prior=new Map<string,{sha256:string;bytes:number}>();const selected=previousReport.current?.files?.[0];if(selected){if(selected.size>30*1024*1024)throw new Error("Rapport te groot");const parsed=JSON.parse(await selected.text());if(parsed.source!==source||!Array.isArray(parsed.files))throw new Error("Ongeldig overdrachtsrapport");for(const item of parsed.files){if(["SHA256_MATCH","EXISTING_SHA256_MATCH","LOCAL_REPORT_MATCH"].includes(item.status)&&typeof item.cid==="string"&&/^[a-f0-9]{64}$/.test(item.sha256)&&Number.isSafeInteger(item.bytes)&&item.bytes>=0)prior.set(item.cid,{sha256:item.sha256,bytes:item.bytes})}}const unique=[...new Map(files.filter(f=>f.network===network).map(f=>[f.cid,f])).values()]
@@ -65,7 +65,7 @@ export default function RecoveryPinataPanel({publicKey}:{publicKey:string}) {
           let exists=false
           try {await dir.getFileHandle(f.cid);exists=true} catch(e){if(!(e instanceof DOMException)||e.name!=="NotFoundError")throw e}
 
-          const baseline=prior.get(f.cid);if(exists&&baseline){const local=await (await dir.getFileHandle(f.cid)).getFile();if(local.size===baseline.bytes){const hash=sha256.create();const reader=local.stream().getReader();try{while(true){controller.signal.throwIfAborted();const {done,value}=await reader.read();if(done)break;hash.update(value)}}finally{await reader.cancel().catch(()=>{})}const digest=Array.from(hash.digest() as Uint8Array,b=>b.toString(16).padStart(2,"0")).join("");if(digest===baseline.sha256){report.push({cid:f.cid,status:"LOCAL_REPORT_MATCH",sha256:digest,bytes:local.size});total=Math.max(0,total-f.size);setStatus("Lokaal gecontroleerd: "+report.length+"/"+planned);continue}}}let target="https://nftz.mypinata.cloud/ipfs/"+f.cid;if(network==="private"){const signed=await fetch("/api/via/recovery-pinata",{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+jwt,"x-via-public-key":publicKey,"x-pinata-token":token},body:JSON.stringify({network,action:"downloadLink",cid:f.cid}),cache:"no-store",signal:controller.signal});const data=await signed.json();if(!signed.ok||typeof data.url!=="string")throw new Error("PRIVATE_LINK_FAILED");target=data.url}const response=await fetch(target,{signal:controller.signal,cache:"no-store",redirect:"error",referrerPolicy:"no-referrer"})
+          const baseline=prior.get(f.cid);if(exists&&baseline){const local=await (await dir.getFileHandle(f.cid)).getFile();if(local.size===baseline.bytes){const hash=sha256.create();const reader=local.stream().getReader();try{while(true){controller.signal.throwIfAborted();const {done,value}=await reader.read();if(done)break;hash.update(value)}}finally{await reader.cancel().catch(()=>{})}const digest=Array.from(hash.digest() as Uint8Array,b=>b.toString(16).padStart(2,"0")).join("");if(digest===baseline.sha256){report.push({cid:f.cid,status:"LOCAL_REPORT_MATCH",sha256:digest,bytes:local.size});total=Math.max(0,total-f.size);setStatus("Lokaal gecontroleerd: "+report.length+"/"+planned);continue}}}let target="https://nftz.mypinata.cloud/ipfs/"+f.cid;if(network==="private"){const signed=await fetch("/api/via/recovery-pinata",{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+jwt,"x-via-public-key":publicKey,"x-pinata-token":token,"x-pinata-account":fixedAccount?"nftz":"manual"},body:JSON.stringify({network,action:"downloadLink",cid:f.cid}),cache:"no-store",signal:controller.signal});const data=await signed.json();if(!signed.ok||typeof data.url!=="string")throw new Error("PRIVATE_LINK_FAILED");target=data.url}const response=await fetch(target,{signal:controller.signal,cache:"no-store",redirect:"error",referrerPolicy:"no-referrer"})
           if(!response.ok||!response.body)throw new Error("DOWNLOAD_FAILED")
           const mime=response.headers.get("content-type")||""
           if(mime.includes("text/html")){await response.body.cancel();throw new Error("HTML_OR_DIRECTORY")}
@@ -240,7 +240,7 @@ export default function RecoveryPinataPanel({publicKey}:{publicKey:string}) {
   }
   return <details open className="mx-auto my-3 max-w-[950px] rounded-xl border border-zinc-700 bg-zinc-950 p-4 text-base leading-relaxed [&_summary]:cursor-pointer [&_summary]:font-semibold [&_button]:my-1 [&_button]:mr-2 [&_button]:min-h-11 [&_button]:rounded-lg [&_button]:border [&_button]:border-zinc-600 [&_button]:bg-zinc-800 [&_button]:px-3 [&_button]:py-2 [&_button]:disabled:opacity-50 [&_input]:my-2 [&_input]:block [&_input]:w-full [&_input]:min-w-0 [&_input]:rounded-lg [&_input]:border [&_input]:border-zinc-600 [&_input]:bg-zinc-900 [&_input]:p-2 [&_label]:mt-3 [&_label]:block [&_p]:my-3 max-sm:[&_button]:w-full"><summary>Beheer · Pinata</summary>
     <p>Gebruik een tijdelijke JWT met leesrechten voor inventarisatie. Besloten downloads vereisen daarnaast de Pinata-bevoegdheid org:files:write; voer de JWT opnieuw in. Openbare en besloten bestanden blijven gescheiden.</p>
-    <input ref={secret} type="password" autoComplete="off" aria-label="Tijdelijke Pinata JWT" disabled={busy}/>
+    <label>Pinata-aansluiting<select className="block w-full rounded border border-zinc-600 bg-zinc-900 p-2" value={fixedAccount?"nftz":"manual"} disabled={busy} onChange={e=>setFixedAccount(e.target.value==="nftz")}><option value="nftz">Pinata – NFTz (vaste aansluiting)</option><option value="manual">Ander Pinata-account (JWT)</option></select></label><input ref={secret} type="password" autoComplete="off" aria-label="Tijdelijke Pinata JWT" hidden={fixedAccount} style={{display:fixedAccount?"none":undefined}} disabled={busy}/>
     <button disabled={busy} onClick={()=>void scan()}>Inventariseren</button>
     <label>Optioneel: eerder overdrachtsrapport (lokale controle, geen nieuw bronbewijs)<input ref={previousReport} type="file" accept=".json,application/json" disabled={busy}/></label><button disabled={busy||!complete} onClick={()=>void downloadPublic()}>Openbare bestanden naar map</button><button disabled={busy||!complete} onClick={()=>void downloadPublic("private")}>Besloten bestanden naar aparte map</button>
     <button disabled={!busy} onClick={()=>running.current?.abort()}>Stop</button>
