@@ -13,16 +13,11 @@ export default function RecoveryTrial() {
   const { activePublicKey, read } = useNftRecoveryAccount()
   const [ready, setReady] = useState(false)
   const [driveAllowed, setDriveAllowed] = useState(false)
+  const [adminOpen, setAdminOpen] = useState(false)
   useEffect(() => {
     if (!driveAllowed) return
     const openAdmin = () => {
-      const panel = document.getElementById("via-recovery-admin") as HTMLDetailsElement | null
-      if (!panel) return
-      panel.open = true
-      const pinata = panel.querySelector("details")
-      if (pinata) pinata.open = true
-      panel.scrollIntoView({block:"start"})
-      panel.querySelector("summary")?.focus({preventScroll:true})
+      setAdminOpen(open => !open)
     }
     window.addEventListener("via:recovery:admin", openAdmin)
     return () => window.removeEventListener("via:recovery:admin", openAdmin)
@@ -30,7 +25,7 @@ export default function RecoveryTrial() {
   const [approvedKey, setApprovedKey] = useState<string | null>(null)
   const [allowedTargets, setAllowedTargets] = useState<string[] | null>([])
   useEffect(() => {
-    setApprovedKey(null); setDriveAllowed(false)
+    setApprovedKey(null); setDriveAllowed(false); setAdminOpen(false)
     if (!activePublicKey) return
     const controller = new AbortController()
     void (async () => {
@@ -178,6 +173,6 @@ export default function RecoveryTrial() {
   if (!activePublicKey) return <p className="p-6">Log in via de centrale VIA-inlog om VIA Recovery te gebruiken.</p>
   if (approvedKey !== activePublicKey) return <p className="p-6">VIA Recovery: toegang nog niet bevestigd.</p>
   return ready ? <main className="mx-auto w-full max-w-none min-w-0"><iframe key={activePublicKey} ref={frame}
-    onLoad={() => { syncRecoveryLanguage(); window.dispatchEvent(new Event("via:recovery:access-sync")) }} src="/revolver-sdk-proef.html?v=54" title="VIA Recovery proef"
-    style={{width:0,minWidth:"100%",maxWidth:"100%",height:"calc(100dvh - 100px)",border:0,display:"block"}} />{driveAllowed && <details id="via-recovery-admin" className="mx-3 my-2 scroll-mt-24"><summary className="cursor-pointer py-3">Recovery-beheer</summary><RecoveryPinataPanel key={activePublicKey} publicKey={activePublicKey}/></details>}</main> : <p>Recovery SDK laden...</p>
+    onLoad={() => { syncRecoveryLanguage(); window.dispatchEvent(new Event("via:recovery:access-sync")) }} src="/revolver-sdk-proef.html?v=55" title="VIA Recovery proef"
+    style={{width:0,minWidth:"100%",maxWidth:"100%",height:"calc(100dvh - 100px)",border:0,display:adminOpen && driveAllowed ? "none" : "block"}} />{driveAllowed && <section id="via-recovery-admin" hidden={!adminOpen} className="mx-auto my-2 max-w-[950px] p-3"><button type="button" className="rounded border border-green-500 px-4 py-2" onClick={()=>setAdminOpen(false)}>Terug naar Recovery</button><RecoveryPinataPanel key={activePublicKey} publicKey={activePublicKey}/></section>}</main> : <p>Recovery SDK laden...</p>
 }
