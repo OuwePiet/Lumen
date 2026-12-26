@@ -113,5 +113,5 @@ export default function RecoveryTrial() {
   if (approvedKey !== activePublicKey) return <p className="p-6">VIA Recovery: toegang nog niet bevestigd.</p>
   return ready ? <main className="mx-auto w-full max-w-none min-w-0"><iframe key={activePublicKey} ref={frame}
     src="/revolver-sdk-proef.html?v=51" title="VIA Recovery proef"
-    style={{width:"100%",height:"calc(100dvh - 100px)",border:0,display:"block"}} />{driveAllowed && <details className="mx-3 my-2"><summary className="cursor-pointer py-3">Recovery-beheer</summary><RecoveryPinataPanel key={activePublicKey} publicKey={activePublicKey}/></details>}</main> : <p>Recovery SDK laden...</p>
+    style={{width:0,minWidth:"100%",maxWidth:"100%",height:"calc(100dvh - 100px)",border:0,display:"block"}} />{driveAllowed && <details className="mx-3 my-2"><summary className="cursor-pointer py-3">Recovery-beheer</summary><RecoveryPinataPanel key={activePublicKey} publicKey={activePublicKey}/></details>}</main> : <p>Recovery SDK laden...</p>
 }
