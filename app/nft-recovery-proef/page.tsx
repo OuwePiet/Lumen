@@ -13,20 +13,21 @@ export default function RecoveryTrial() {
   const { activePublicKey, read } = useNftRecoveryAccount()
   const [ready, setReady] = useState(false)
   const [driveAllowed, setDriveAllowed] = useState(false)
+  const [ownerAllowed, setOwnerAllowed] = useState(false)
   const [adminOpen, setAdminOpen] = useState(false)
-  useEffect(() => { window.dispatchEvent(new CustomEvent("via:recovery:admin-state",{detail:adminOpen && driveAllowed})); return () => { window.dispatchEvent(new CustomEvent("via:recovery:admin-state",{detail:false})) } }, [adminOpen,driveAllowed])
+  useEffect(() => { window.dispatchEvent(new CustomEvent("via:recovery:admin-state",{detail:adminOpen && ownerAllowed})); return () => { window.dispatchEvent(new CustomEvent("via:recovery:admin-state",{detail:false})) } }, [adminOpen,ownerAllowed])
   useEffect(() => {
-    if (!driveAllowed) return
+    if (!ownerAllowed) return
     const openAdmin = () => {
       setAdminOpen(open => !open)
     }
     window.addEventListener("via:recovery:admin", openAdmin)
     return () => window.removeEventListener("via:recovery:admin", openAdmin)
-  }, [driveAllowed])
+  }, [ownerAllowed])
   const [approvedKey, setApprovedKey] = useState<string | null>(null)
   const [allowedTargets, setAllowedTargets] = useState<string[] | null>([])
   useEffect(() => {
-    setApprovedKey(null); setDriveAllowed(false); setAdminOpen(false)
+    setApprovedKey(null); setDriveAllowed(false); setOwnerAllowed(false); setAdminOpen(false)
     if (!activePublicKey) return
     const controller = new AbortController()
     void (async () => {
@@ -36,7 +37,7 @@ export default function RecoveryTrial() {
         if (response.ok) {
           const data = await response.json()
           if (!controller.signal.aborted && data.ok && (data.allowedTargets === null || Array.isArray(data.allowedTargets))) {
-            setAllowedTargets(data.allowedTargets); setDriveAllowed(data.role === "owner")
+            setAllowedTargets(data.allowedTargets); setDriveAllowed(data.role === "owner" || data.role === "member"); setOwnerAllowed(data.role === "owner")
             setApprovedKey(activePublicKey)
           }
         }
@@ -172,8 +173,8 @@ export default function RecoveryTrial() {
     return () => { window.removeEventListener(VIA_SETTINGS_EVENT, syncRecoveryLanguage); window.removeEventListener("languagechange", syncRecoveryLanguage) }
   }, [])
   if (!activePublicKey) return <p className="p-6">Log in via de centrale VIA-inlog om VIA Recovery te gebruiken.</p>
-  if (approvedKey !== activePublicKey) return <p className="p-6">VIA Recovery: toegang nog niet bevestigd.</p>
+  if (approvedKey !== activePublicKey) return <main className="mx-auto max-w-[950px] p-6"><p>VIA Recovery: toegang nog niet bevestigd.</p><details className="mt-4 rounded-lg border border-neutral-600 p-4"><summary className="cursor-pointer font-semibold">Toegang voor creators</summary><p className="mt-3">Om het NFTz-erfgoed veilig te stellen, zijn door Arnoud kosten gemaakt voor Pinata en door VIA voor ontwikkeling, herstel en archivering.</p><p className="mt-3 font-semibold">Eenmalige bijdrage: $10 in DESO, rechtstreeks aan @Arnoud.</p><p>Na bevestigde betaling: toegang tot uw eigen bestanden tot en met 12 januari 2027.</p><p className="mt-3">Betalen is nog niet beschikbaar. Wacht tot de toegangscontrole is geactiveerd.</p></details></main>
   return ready ? <main className="mx-auto w-full max-w-none min-w-0"><iframe key={activePublicKey} ref={frame}
     onLoad={() => { syncRecoveryLanguage(); window.dispatchEvent(new Event("via:recovery:access-sync")) }} src="/revolver-sdk-proef.html?v=55" title="VIA Recovery proef"
-    style={{width:0,minWidth:"100%",maxWidth:"100%",height:"calc(100dvh - 100px)",border:0,display:adminOpen && driveAllowed ? "none" : "block"}} />{driveAllowed && <section id="via-recovery-admin" hidden={!adminOpen} className="mx-auto my-2 max-w-[950px] p-3"><RecoveryPinataPanel key={activePublicKey} publicKey={activePublicKey}/></section>}</main> : <p>Recovery SDK laden...</p>
+    style={{width:0,minWidth:"100%",maxWidth:"100%",height:"calc(100dvh - 100px)",border:0,display:adminOpen && ownerAllowed ? "none" : "block"}} />{ownerAllowed && <section id="via-recovery-admin" hidden={!adminOpen} className="mx-auto my-2 max-w-[950px] p-3"><RecoveryPinataPanel key={activePublicKey} publicKey={activePublicKey}/></section>}</main> : <p>Recovery SDK laden...</p>
 }

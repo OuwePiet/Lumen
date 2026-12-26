@@ -22,12 +22,13 @@ export function recoveryRole(key: string): "owner" | "member" | null {
 export function recoveryTargets(key: string): string[] | null | undefined {
   const role = recoveryRole(key)
   if (!role) return undefined
-  if (process.env.VERCEL_ENV !== "production") return role === "owner" ? null : undefined
+  if (role === "owner") return null
+  if (process.env.VERCEL_ENV !== "production") return undefined
   const owner = process.env.VIA_RECOVERY_OWNER_PUBLIC_KEY?.trim() || ""
   const member = process.env.VIA_RECOVERY_MEMBER_PUBLIC_KEY?.trim() || ""
   const legacy = process.env.VIA_RECOVERY_MEMBER_LEGACY_PUBLIC_KEY?.trim() || ""
   if (!validKey(legacy) || legacy === owner || legacy === member) return undefined
-  return role === "owner" ? [owner, member, legacy] : [member, legacy]
+  return [member, legacy]
 }
 
 export function recoveryTargetAllowed(actor: string, target: string): boolean {
