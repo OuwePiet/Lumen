@@ -358,7 +358,7 @@ export default function ViaSiteHeader() {
         </Link>
 
         <div style={styles.topRow} className="via-site-header-top">
-          {pathname === "/nft-recovery-proef" && <div className="via-recovery-heading" style={{marginLeft:"auto",display:"flex",alignItems:"center",gap:8,flexWrap:"wrap",minWidth:0}}><strong>Recovery</strong>{[["voice",language === "Dutch" ? "Stem" : "Voice"],["font","Aa"],["dyslexic","Dyslexie"],["read",language === "Dutch" ? "Voorlezen" : "Read aloud"]].map(([event,label]) => <button key={event} type="button" style={pill} onClick={() => window.dispatchEvent(new Event("via:recovery:"+event))}>{label}</button>)}<span className="via-recovery-description">{language === "Dutch" ? "Digitale bestanden veiligstellen" : "Safeguard digital files"}</span><button type="button" style={pill} onClick={() => window.dispatchEvent(new Event("via:recovery:guide"))}>{language === "Dutch" ? "Handleiding" : "Guide"}</button></div>}
+          {pathname === "/nft-recovery-proef" && <div className="via-recovery-heading" style={{marginLeft:"auto",display:"flex",alignItems:"center",gap:8,flexWrap:"wrap",minWidth:0}}><strong>Recovery</strong>{[["voice",language === "Dutch" ? "Stem" : "Voice"],["font","Aa"],["dyslexic","Dyslexie"],["read",language === "Dutch" ? "Voorlezen" : "Read aloud"]].map(([event,label]) => <button key={event} type="button" style={pill} onClick={() => window.dispatchEvent(new Event("via:recovery:"+event))}>{label}</button>)}<span className="via-recovery-description">{language === "Dutch" ? "Digitale bestanden veiligstellen" : "Safeguard digital files"}</span><button type="button" style={pill} onClick={() => window.dispatchEvent(new Event("via:recovery:guide"))}>{language === "Dutch" ? "Handleiding" : "Guide"}</button>{session?.publicKey === "BC1YLiYZREAeJgL4337px5oGWDr1c5KKRNdd4mU5b4DKTG6MdMzqt3Q" && <button type="button" style={pill} onClick={() => window.dispatchEvent(new Event("via:recovery:admin"))}>{language === "Dutch" ? "Beheer" : "Admin"}</button>}</div>}
           <nav style={styles.nav} className={`via-site-header-nav ${pathname === "/notifications" || pathname === "/radio" || pathname === "/messages" || pathname === "/profile" ? "via-site-header-nav-compact-mobile" : ""}`} aria-label="VIA main navigation">
             {nav.map(([key, href]) => {
               const active = href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`)
@@ -785,7 +785,7 @@ export default function ViaSiteHeader() {
           }
         .via-site-header-shell:has(.via-recovery-heading) .via-site-header-top { height:auto!important; flex-wrap:wrap; pointer-events:auto!important; }
         .via-recovery-heading { order:2; justify-content:flex-end; }
-        .via-recovery-heading button { min-height:36px; }
+        .via-recovery-heading { font-size:15px; line-height:1.4; } .via-recovery-heading button { min-height:36px; font-size:15px!important; font-weight:600!important; }
         @media(max-width:1100px) { .via-recovery-description { display:none; } .via-site-header-shell:has(.via-recovery-heading) { grid-template-rows:auto auto!important; } }
         @media(max-width:720px) {
           .via-site-header-shell:has(.via-recovery-heading) { height:auto!important; max-height:none!important; grid-template-rows:56px auto!important; padding-bottom:6px!important; overflow:visible!important; }
