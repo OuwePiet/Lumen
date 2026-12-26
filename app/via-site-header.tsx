@@ -358,6 +358,7 @@ export default function ViaSiteHeader() {
         </Link>
 
         <div style={styles.topRow} className="via-site-header-top">
+          {pathname === "/nft-recovery-proef" && <div className="via-recovery-heading" style={{marginLeft:"auto",display:"flex",alignItems:"center",gap:8,flexWrap:"wrap",minWidth:0}}><strong>Recovery</strong>{[["voice",language === "Dutch" ? "Stem" : "Voice"],["font","Aa"],["dyslexic","Dyslexie"],["read",language === "Dutch" ? "Voorlezen" : "Read aloud"]].map(([event,label]) => <button key={event} type="button" style={pill} onClick={() => window.dispatchEvent(new Event("via:recovery:"+event))}>{label}</button>)}<span className="via-recovery-description">{language === "Dutch" ? "Digitale bestanden veiligstellen" : "Safeguard digital files"}</span><button type="button" style={pill} onClick={() => window.dispatchEvent(new Event("via:recovery:guide"))}>{language === "Dutch" ? "Handleiding" : "Guide"}</button></div>}
           <nav style={styles.nav} className={`via-site-header-nav ${pathname === "/notifications" || pathname === "/radio" || pathname === "/messages" || pathname === "/profile" ? "via-site-header-nav-compact-mobile" : ""}`} aria-label="VIA main navigation">
             {nav.map(([key, href]) => {
               const active = href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`)
@@ -368,7 +369,7 @@ export default function ViaSiteHeader() {
 
         <div style={styles.toolsRow} className={`via-site-header-tools ${pathname === "/notifications" || pathname === "/radio" || pathname === "/messages" || pathname === "/profile" ? "via-site-header-tools-notifications" : ""} ${pathname === "/messages" ? "via-site-header-tools-messages" : ""} ${pathname === "/radio" ? "via-site-header-tools-radio" : ""}`} aria-label="VIA utility controls">
           <div className="via-notifications-top-control" ref={searchWrapRef} style={{ position: "relative" }}><button type="button" style={{ ...styles.search, cursor: "pointer" }} className={`via-site-header-search ${pathname === "/notifications" || pathname === "/radio" || pathname === "/messages" || pathname === "/profile" ? "via-site-header-search-notifications" : ""}`} aria-label={t.search} title={t.search} aria-expanded={searchOpen} onClick={() => setSearchOpen((open) => !open)}><span className="via-notifications-members-icon" aria-hidden="true"><UsersRound className="h-4 w-4" /></span><span className="via-site-header-search-label">&nbsp;&nbsp; {t.search}</span></button>{searchOpen ? <div style={{ ...styles.menu, left: 0, right: "auto", top: "44px", width: "300px" }} role="search"><input autoFocus value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder={t.search} aria-label={t.search} autoComplete="off" style={{ width: "100%", minHeight: "38px", padding: "8px 10px", borderRadius: "9px", border: "1px solid rgba(143,212,169,.18)", background: "rgba(2,7,4,.96)", color: "#e3ebe6", outline: "none" }} />{searchFailed ? <p role="status">{language === "Dutch" ? "DeSo zoeken tijdelijk niet beschikbaar." : "DeSo search temporarily unavailable."}</p> : null}{searchResults.map((item) => { const resultAvatar = safeProfileImage(item.profilePic); return <Link key={item.publicKey} href={`/profile/${encodeURIComponent(item.publicKey)}`} onClick={() => setSearchOpen(false)} style={{ ...styles.accountChoice, textDecoration: "none" }}>{resultAvatar ? <img src={resultAvatar} alt="" style={styles.avatar} referrerPolicy="no-referrer" /> : <span style={styles.avatarFallback} aria-hidden="true">{item.username.slice(0, 1).toUpperCase()}</span>}<span style={styles.accountChoiceText}><span style={styles.accountChoiceName}>@{item.username}{item.isVerified ? " ✓" : ""}</span><span style={styles.accountChoiceKey}>{shortPublicKey(item.publicKey)}</span></span></Link> })}</div> : null}{pathname === "/notifications" || pathname === "/radio" || pathname === "/messages" || pathname === "/profile" ? <span className="via-notifications-top-label">Members</span> : null}</div>
-          {!isHomepage ? <ViaHeaderMicrophone onTranscript={text => { setSearchQuery(text); setSearchOpen(true) }} onFallback={() => setSearchOpen(true)} /> : null}
+          {pathname === "/nft-recovery-proef" ? <button type="button" aria-label="Gesproken Recovery-begeleiding" style={pill} onClick={() => window.dispatchEvent(new Event("via:recovery:voice"))}>🎙</button> : !isHomepage ? <ViaHeaderMicrophone onTranscript={text => { setSearchQuery(text); setSearchOpen(true) }} onFallback={() => setSearchOpen(true)} /> : null}
           {session?.publicKey && /^\/(social|notifications|messages|discover|saved|profile|wallet|collection|nft|studio|my-via|communities|live|market|settings|drafts|wereldkalender|mijn-agenda)(\/|$)/.test(pathname) ? <ViaHeaderBalance publicKey={session.publicKey} /> : null}
           <div className="via-site-header-language-wrap">
             <button type="button" onClick={() => setLanguageOpen((open) => !open)} style={styles.language} className={`via-site-header-language ${pathname === "/notifications" || pathname === "/radio" || pathname === "/messages" || pathname === "/profile" ? "via-site-header-language-notifications" : ""}`} aria-label="VIA language" aria-expanded={languageOpen}>
@@ -782,6 +783,16 @@ export default function ViaSiteHeader() {
             .via-mobile-drawer-trigger { z-index:120 !important; }
             .via-mobile-drawer-overlay { z-index:2147483000 !important; }
           }
+        .via-site-header-shell:has(.via-recovery-heading) .via-site-header-top { height:auto!important; flex-wrap:wrap; pointer-events:auto!important; }
+        .via-recovery-heading { order:2; justify-content:flex-end; }
+        .via-recovery-heading button { min-height:36px; }
+        @media(max-width:1100px) { .via-recovery-description { display:none; } .via-site-header-shell:has(.via-recovery-heading) { grid-template-rows:auto auto!important; } }
+        @media(max-width:720px) {
+          .via-site-header-shell:has(.via-recovery-heading) { height:auto!important; max-height:none!important; grid-template-rows:56px auto!important; padding-bottom:6px!important; overflow:visible!important; }
+          .via-site-header-shell:has(.via-recovery-heading) .via-site-header-top { display:flex!important; grid-column:1 / -1!important; grid-row:2!important; padding:0!important; margin-right:-50px; }
+          .via-recovery-heading { margin:0!important; width:100%; justify-content:flex-start; gap:4px!important; }
+          .via-recovery-heading button { min-height:44px; }
+        }
       `}</style>
     </header>
   )
