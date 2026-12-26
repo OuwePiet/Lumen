@@ -8,6 +8,8 @@ import { getSingleProfile, getProfiles } from "deso-protocol"
 import { readRecoveryCreated } from "../nft-recovery-read"
 import { useNftRecoveryAccount } from "../use-nft-recovery-account"
 
+function CreatorPaymentNotice({preview=false}:{preview?:boolean}) { return (<details className="mt-4 rounded-lg border border-neutral-600 p-4"><summary className="cursor-pointer font-semibold">{preview ? "Betaalmenu bekijken" : "Toegang voor creators"}</summary><p className="mt-3">Om het NFTz-erfgoed veilig te stellen, zijn door Arnoud kosten gemaakt voor Pinata en door VIA voor ontwikkeling, herstel en archivering.</p><p className="mt-3 font-semibold">Eenmalige bijdrage: $10 in DESO, rechtstreeks aan @Arnoud.</p><p>Na bevestigde betaling: toegang tot uw eigen bestanden tot en met 12 januari 2027.</p><p className="mt-3">Betalen is nog niet beschikbaar. Wacht tot de toegangscontrole is geactiveerd.</p></details>) }
+
 export default function RecoveryTrial() {
   const frame = useRef<HTMLIFrameElement>(null)
   const { activePublicKey, read } = useNftRecoveryAccount()
@@ -173,8 +175,8 @@ export default function RecoveryTrial() {
     return () => { window.removeEventListener(VIA_SETTINGS_EVENT, syncRecoveryLanguage); window.removeEventListener("languagechange", syncRecoveryLanguage) }
   }, [])
   if (!activePublicKey) return <p className="p-6">Log in via de centrale VIA-inlog om VIA Recovery te gebruiken.</p>
-  if (approvedKey !== activePublicKey) return <main className="mx-auto max-w-[950px] p-6"><p>VIA Recovery: toegang nog niet bevestigd.</p><details className="mt-4 rounded-lg border border-neutral-600 p-4"><summary className="cursor-pointer font-semibold">Toegang voor creators</summary><p className="mt-3">Om het NFTz-erfgoed veilig te stellen, zijn door Arnoud kosten gemaakt voor Pinata en door VIA voor ontwikkeling, herstel en archivering.</p><p className="mt-3 font-semibold">Eenmalige bijdrage: $10 in DESO, rechtstreeks aan @Arnoud.</p><p>Na bevestigde betaling: toegang tot uw eigen bestanden tot en met 12 januari 2027.</p><p className="mt-3">Betalen is nog niet beschikbaar. Wacht tot de toegangscontrole is geactiveerd.</p></details></main>
+  if (approvedKey !== activePublicKey) return <main className="mx-auto max-w-[950px] p-6"><p>VIA Recovery: toegang nog niet bevestigd.</p><CreatorPaymentNotice /></main>
   return ready ? <main className="mx-auto w-full max-w-none min-w-0"><iframe key={activePublicKey} ref={frame}
     onLoad={() => { syncRecoveryLanguage(); window.dispatchEvent(new Event("via:recovery:access-sync")) }} src="/revolver-sdk-proef.html?v=55" title="VIA Recovery proef"
-    style={{width:0,minWidth:"100%",maxWidth:"100%",height:"calc(100dvh - 100px)",border:0,display:adminOpen && ownerAllowed ? "none" : "block"}} />{ownerAllowed && <section id="via-recovery-admin" hidden={!adminOpen} className="mx-auto my-2 max-w-[950px] p-3"><RecoveryPinataPanel key={activePublicKey} publicKey={activePublicKey}/></section>}</main> : <p>Recovery SDK laden...</p>
+    style={{width:0,minWidth:"100%",maxWidth:"100%",height:"calc(100dvh - 100px)",border:0,display:adminOpen && ownerAllowed ? "none" : "block"}} />{ownerAllowed && <section id="via-recovery-admin" hidden={!adminOpen} className="mx-auto my-2 max-w-[950px] p-3"><CreatorPaymentNotice preview /><RecoveryPinataPanel key={activePublicKey} publicKey={activePublicKey}/></section>}</main> : <p>Recovery SDK laden...</p>
 }
