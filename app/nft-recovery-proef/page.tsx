@@ -3,6 +3,7 @@ import { viaModernIdentity } from "../deso-identity-modern"
 import RecoveryPinataPanel from "../recovery-pinata-panel"
 import { prepareGooglePicker, chooseGoogleFolder, uploadRecoveryZip, renewGoogleToken, chooseRecoveryArchives, readRecoveryArchive, ensureRecoveryFolder, saveRecoveryEntry } from "../recovery-google-drive"
 import { useEffect, useRef, useState } from "react"
+import { readViaLocalSettings, VIA_SETTINGS_EVENT } from "../via-local-settings"
 import { getSingleProfile, getProfiles } from "deso-protocol"
 import { readRecoveryCreated } from "../nft-recovery-read"
 import { useNftRecoveryAccount } from "../use-nft-recovery-account"
@@ -109,9 +110,60 @@ export default function RecoveryTrial() {
     setReady(true)
     return () => { active = false; drive = null; driveAbort.abort(); delete target.viaRecovery }
   }, [activePublicKey, approvedKey, allowedTargets, read, driveAllowed])
+  useEffect(() => {
+    const openVoice = () => {
+      const bar = frame.current?.contentDocument?.getElementById("viaVoiceBar")
+      const details = bar?.closest("details")
+      if (details) { details.hidden = false; details.open = !details.open; if (details.open) details.scrollIntoView({block:"nearest"}) }
+      if (details?.open) bar?.querySelector<HTMLButtonElement>("#viaListen")?.focus()
+    }
+    const applyAccess = () => {
+      const doc = frame.current?.contentDocument
+      if (!doc) return
+      const sizes = ["small", "normal", "large", "extra"]
+      const size = localStorage.getItem("via:fontSize") || "normal"
+      doc.documentElement.dataset.recoveryFont = sizes.includes(size) ? size : "normal"
+      doc.documentElement.dataset.dyslexic = String(localStorage.getItem("viaDyslexic") === "true")
+    }
+    const changeFont = () => {
+      const sizes = ["small", "normal", "large", "extra"]
+      localStorage.setItem("via:fontSize", sizes[(sizes.indexOf(localStorage.getItem("via:fontSize") || "normal") + 1) % sizes.length])
+      applyAccess()
+    }
+    const changeDyslexic = () => { localStorage.setItem("viaDyslexic", String(localStorage.getItem("viaDyslexic") !== "true")); applyAccess() }
+    const readAloud = () => frame.current?.contentDocument?.getElementById("viaReadAloud")?.click()
+    window.addEventListener("via:recovery:font", changeFont)
+    window.addEventListener("via:recovery:dyslexic", changeDyslexic)
+    window.addEventListener("via:recovery:read", readAloud)
+    window.addEventListener("via:recovery:access-sync", applyAccess)
+    const openGuide = () => frame.current?.contentDocument?.getElementById("viaUiOpenGuide")?.click()
+    window.addEventListener("via:recovery:guide", openGuide)
+    window.addEventListener("via:recovery:voice", openVoice)
+    return () => { window.removeEventListener("via:recovery:font", changeFont); window.removeEventListener("via:recovery:dyslexic", changeDyslexic); window.removeEventListener("via:recovery:read", readAloud); window.removeEventListener("via:recovery:access-sync", applyAccess); window.removeEventListener("via:recovery:voice", openVoice); window.removeEventListener("via:recovery:guide", openGuide) }
+  }, [])
+  function syncRecoveryLanguage() {
+    const doc = frame.current?.contentDocument
+    const select = doc?.getElementById("viaUiLanguage") as HTMLSelectElement | null
+    if (!doc || !select) return
+    const language = readViaLocalSettings().interfaceLanguage
+    const code = language === "Dutch" ? "nl" : "en"
+    select.value = code
+    select.dispatchEvent(new Event("change", { bubbles: true }))
+    const row = select.parentElement
+    if (row) row.style.display = "none"
+    const header = doc.querySelector(".container > header") as HTMLElement | null
+    if (header) header.style.display = "none"
+    const notice = doc.getElementById("viaCentralLanguageNotice")
+    if (notice) notice.textContent = language !== "Dutch" && language !== "English" ? "Recovery: English fallback; this interface language is not yet available." : ""
+  }
+  useEffect(() => {
+    window.addEventListener(VIA_SETTINGS_EVENT, syncRecoveryLanguage)
+    window.addEventListener("languagechange", syncRecoveryLanguage)
+    return () => { window.removeEventListener(VIA_SETTINGS_EVENT, syncRecoveryLanguage); window.removeEventListener("languagechange", syncRecoveryLanguage) }
+  }, [])
   if (!activePublicKey) return <p className="p-6">Log in via de centrale VIA-inlog om VIA Recovery te gebruiken.</p>
   if (approvedKey !== activePublicKey) return <p className="p-6">VIA Recovery: toegang nog niet bevestigd.</p>
   return ready ? <main className="mx-auto w-full max-w-none min-w-0"><iframe key={activePublicKey} ref={frame}
-    src="/revolver-sdk-proef.html?v=51" title="VIA Recovery proef"
+    onLoad={() => { syncRecoveryLanguage(); window.dispatchEvent(new Event("via:recovery:access-sync")) }} src="/revolver-sdk-proef.html?v=53" title="VIA Recovery proef"
     style={{width:0,minWidth:"100%",maxWidth:"100%",height:"calc(100dvh - 100px)",border:0,display:"block"}} />{driveAllowed && <details className="mx-3 my-2"><summary className="cursor-pointer py-3">Recovery-beheer</summary><RecoveryPinataPanel key={activePublicKey} publicKey={activePublicKey}/></details>}</main> : <p>Recovery SDK laden...</p>
 }
