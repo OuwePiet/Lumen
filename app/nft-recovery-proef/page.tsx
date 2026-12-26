@@ -1,5 +1,6 @@
 "use client"
 import { viaModernIdentity } from "../deso-identity-modern"
+import RecoveryPinataPanel from "../recovery-pinata-panel"
 import { prepareGooglePicker, chooseGoogleFolder, uploadRecoveryZip, renewGoogleToken, chooseRecoveryArchives, readRecoveryArchive, ensureRecoveryFolder, saveRecoveryEntry } from "../recovery-google-drive"
 import { useEffect, useRef, useState } from "react"
 import { getSingleProfile, getProfiles } from "deso-protocol"
@@ -9,13 +10,12 @@ import { useNftRecoveryAccount } from "../use-nft-recovery-account"
 export default function RecoveryTrial() {
   const frame = useRef<HTMLIFrameElement>(null)
   const { activePublicKey, read } = useNftRecoveryAccount()
-  const [driveAllowed, setDriveAllowed] = useState(false)
   const [ready, setReady] = useState(false)
+  const [driveAllowed, setDriveAllowed] = useState(false)
   const [approvedKey, setApprovedKey] = useState<string | null>(null)
   const [allowedTargets, setAllowedTargets] = useState<string[] | null>([])
   useEffect(() => {
-    setApprovedKey(null)
-    setDriveAllowed(false)
+    setApprovedKey(null); setDriveAllowed(false)
     if (!activePublicKey) return
     const controller = new AbortController()
     void (async () => {
@@ -25,8 +25,7 @@ export default function RecoveryTrial() {
         if (response.ok) {
           const data = await response.json()
           if (!controller.signal.aborted && data.ok && (data.allowedTargets === null || Array.isArray(data.allowedTargets))) {
-            setDriveAllowed(data.role === "owner")
-            setAllowedTargets(data.allowedTargets)
+            setAllowedTargets(data.allowedTargets); setDriveAllowed(data.role === "owner")
             setApprovedKey(activePublicKey)
           }
         }
@@ -55,6 +54,8 @@ export default function RecoveryTrial() {
       }
     }
     target.viaRecovery = {
+      async verifyDag(root: string, car: Blob, local: Blob, relativePath = "") { if (!active) throw new Error("Recovery-sessie gesloten"); const { verifyRecoveryDag } = await import("../recovery-dag"); return verifyRecoveryDag(root, car, local, driveAbort.signal, relativePath) },
+      async translateGuide(text: string, language: string) { if (!active || text.length > 20000 || !/^[a-z]{2,3}$/.test(language)) throw new Error("Ongeldige vertaalopdracht"); const { translateViaTextLocally } = await import("../via-local-translation"); return translateViaTextLocally(text, language) },
       driveAllowed,
       async prepareDrive() { if (!active || !driveAllowed) throw new Error("Geen toegang"); await prepareGooglePicker() },
       async chooseDrive() { if (!active || !driveAllowed) throw new Error("Geen toegang"); const selected = await chooseGoogleFolder(); if (!active) throw new Error("Recovery-sessie gesloten"); recoveryFolders.clear(); recoveryFolders.add(selected.folderId); drive = selected; return selected.name },
@@ -110,7 +111,7 @@ export default function RecoveryTrial() {
   }, [activePublicKey, approvedKey, allowedTargets, read, driveAllowed])
   if (!activePublicKey) return <p className="p-6">Log in via de centrale VIA-inlog om VIA Recovery te gebruiken.</p>
   if (approvedKey !== activePublicKey) return <p className="p-6">VIA Recovery: toegang nog niet bevestigd.</p>
-  return ready ? <iframe key={activePublicKey} ref={frame}
-    src="/revolver-sdk-proef.html?v=50" title="VIA Recovery proef"
-    style={{width:"100%",height:"85vh",border:0}} /> : <p>Recovery SDK laden...</p>
+  return ready ? <>{driveAllowed && <RecoveryPinataPanel key={activePublicKey} publicKey={activePublicKey}/>}<iframe key={activePublicKey} ref={frame}
+    src="/revolver-sdk-proef.html?v=49" title="VIA Recovery proef"
+    style={{width:"100%",height:"85vh",border:0}} /></> : <p>Recovery SDK laden...</p>
 }
