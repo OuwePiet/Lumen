@@ -14,7 +14,9 @@ export async function POST(request: Request) {
       cache:"no-store", redirect:"error", signal
     })
     if (!verified.ok) return reply({error:"ACCESS_DENIED"},403)
-    const token = request.headers.get("x-pinata-token") || ""
+    const fixed = request.headers.get("x-pinata-account") === "nftz"
+    const token = fixed ? (process.env.VIA_RECOVERY_PINATA_JWT || "") : (request.headers.get("x-pinata-token") || "")
+    if (fixed && !token) return reply({error:"PINATA_CONNECTION_NOT_CONFIGURED"},503)
     if (!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token) || token.length > 8192) return reply({error:"INVALID_TOKEN"},400)
     const {network, pageToken, action, cid} = await request.json()
     if (action === "downloadLink") {

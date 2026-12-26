@@ -14,6 +14,7 @@ export default function RecoveryTrial() {
   const [ready, setReady] = useState(false)
   const [driveAllowed, setDriveAllowed] = useState(false)
   const [adminOpen, setAdminOpen] = useState(false)
+  useEffect(() => { window.dispatchEvent(new CustomEvent("via:recovery:admin-state",{detail:adminOpen && driveAllowed})); return () => { window.dispatchEvent(new CustomEvent("via:recovery:admin-state",{detail:false})) } }, [adminOpen,driveAllowed])
   useEffect(() => {
     if (!driveAllowed) return
     const openAdmin = () => {
@@ -174,5 +175,5 @@ export default function RecoveryTrial() {
   if (approvedKey !== activePublicKey) return <p className="p-6">VIA Recovery: toegang nog niet bevestigd.</p>
   return ready ? <main className="mx-auto w-full max-w-none min-w-0"><iframe key={activePublicKey} ref={frame}
     onLoad={() => { syncRecoveryLanguage(); window.dispatchEvent(new Event("via:recovery:access-sync")) }} src="/revolver-sdk-proef.html?v=55" title="VIA Recovery proef"
-    style={{width:0,minWidth:"100%",maxWidth:"100%",height:"calc(100dvh - 100px)",border:0,display:adminOpen && driveAllowed ? "none" : "block"}} />{driveAllowed && <section id="via-recovery-admin" hidden={!adminOpen} className="mx-auto my-2 max-w-[950px] p-3"><button type="button" className="rounded border border-green-500 px-4 py-2" onClick={()=>setAdminOpen(false)}>Terug naar Recovery</button><RecoveryPinataPanel key={activePublicKey} publicKey={activePublicKey}/></section>}</main> : <p>Recovery SDK laden...</p>
+    style={{width:0,minWidth:"100%",maxWidth:"100%",height:"calc(100dvh - 100px)",border:0,display:adminOpen && driveAllowed ? "none" : "block"}} />{driveAllowed && <section id="via-recovery-admin" hidden={!adminOpen} className="mx-auto my-2 max-w-[950px] p-3"><RecoveryPinataPanel key={activePublicKey} publicKey={activePublicKey}/></section>}</main> : <p>Recovery SDK laden...</p>
 }
