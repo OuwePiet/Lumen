@@ -1,19 +1,45 @@
 export const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file"
 
+async function hashRecoveryZip(blob: Blob, signal?: AbortSignal) {
+  // Use the existing streaming SHA-256 implementation; avoid buffering large ZIPs.
+  const path = "/recovery-hashes/sha2.js";
+  const { sha256 } = await import(/* webpackIgnore: true */ path);
+  const hash = sha256.create(), reader = blob.stream().getReader();
+  let localSha256: string;
+  try {
+    while (true) { if(signal?.aborted) throw new DOMException("Afgebroken","AbortError"); const chunk=await reader.read(); if(chunk.done)break; hash.update(chunk.value); }
+    localSha256=Array.from(hash.digest() as Uint8Array,b=>b.toString(16).padStart(2,"0")).join("");
+  } finally { reader.releaseLock(); hash.destroy(); }
+  return localSha256;
+}
+
+export async function verifyDriveZipChecksum(token: string, id: string, blob: Blob, signal?: AbortSignal, expectedSha256?: string) {
+  if (!/^[A-Za-z0-9_-]+$/.test(id)) throw new Error("Ongeldig Drive-bestand");
+  const localSha256=expectedSha256 ?? await hashRecoveryZip(blob,signal);
+  const response=await fetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(id)+"?fields=id,size,sha256Checksum,trashed", {headers:{Authorization:"Bearer "+token},signal,cache:"no-store",redirect:"error"});
+  if(!response.ok) return {status:"CHECK_UNAVAILABLE",localSha256,remoteSha256:null,bytes:blob.size};
+  const meta=await response.json();
+  const remoteSha256=typeof meta.sha256Checksum==="string"&&/^[a-f0-9]{64}$/i.test(meta.sha256Checksum)?meta.sha256Checksum.toLowerCase():null;
+  const status=meta.id!==id||meta.trashed!==false||Number(meta.size)!==blob.size?"MISMATCH":!remoteSha256?"CHECK_UNAVAILABLE":remoteSha256===localSha256?"DRIVE_CHECKSUM_MATCH":"MISMATCH";
+  return {status,localSha256,remoteSha256,bytes:blob.size};
+}
+
 export async function uploadRecoveryZip(token: string, folderId: string, name: string, blob: Blob, signal?: AbortSignal) {
   if (!token || !/^[A-Za-z0-9_-]+$/.test(folderId) || !name.endsWith(".zip")) throw new Error("Ongeldige Google Drive-bestemming")
+  const localSha256 = await hashRecoveryZip(blob,signal);
   const start = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,size", {
     method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", "X-Upload-Content-Type": "application/zip", "X-Upload-Content-Length": String(blob.size) },
-    body: JSON.stringify({ name, parents: [folderId], mimeType: "application/zip" }), signal,
+    body: JSON.stringify({ name, parents: [folderId], mimeType: "application/zip" }), signal, redirect: "error",
   })
   if (!start.ok) throw new Error(`Google Drive: ${start.status}`)
   const location = start.headers.get("location")
   if (!location || new URL(location).origin !== "https://www.googleapis.com") throw new Error("Google Drive-uploadadres ontbreekt")
-  const result = await fetch(location, { method: "PUT", headers: { "Content-Type": "application/zip" }, body: blob, signal })
+  const result = await fetch(location, { method: "PUT", headers: { "Content-Type": "application/zip" }, body: blob, signal, redirect: "error" })
   if (!result.ok) throw new Error(`Google Drive-upload: ${result.status}`)
   const file = await result.json()
   if (!file.id || Number(file.size) !== blob.size) throw new Error("Google Drive-opslag niet bevestigd")
-  return { id: String(file.id), name: String(file.name), size: Number(file.size) }
+  const integrity = await verifyDriveZipChecksum(token, String(file.id), blob, signal, localSha256).catch(()=>({status:"CHECK_UNAVAILABLE",localSha256,remoteSha256:null,bytes:blob.size}));
+  return { id: String(file.id), name: String(file.name), size: Number(file.size), integrity }
 }
 
 let googleScripts: Promise<void> | undefined
@@ -39,8 +65,7 @@ export function renewGoogleToken(): Promise<string> {
   });
 }
 
-// Drive file scope: only files explicitly selected or created by Recovery.
-export async function driveRequest(token: string, path: string, signal?: AbortSignal, init: RequestInit = {}) {
+async function driveRequest(token: string, path: string, signal?: AbortSignal, init: RequestInit = {}) {
   const response = await fetch('https://www.googleapis.com/drive/v3/' + path, {...init, signal, headers:{...init.headers, Authorization:`Bearer ${token}`}})
   if (!response.ok) throw new Error(`Google Drive: ${response.status}`)
   return response
