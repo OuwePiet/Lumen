@@ -787,6 +787,8 @@ export default function ViaSiteHeader() {
           }
         .via-site-header-shell:has(.via-recovery-heading) .via-site-header-top { height:auto!important; flex-wrap:wrap; pointer-events:auto!important; }
         .via-recovery-heading { order:2; justify-content:flex-end; }
+        .via-site-header-shell:has(.via-recovery-heading) .via-site-header-nav > a, .via-site-header-shell:has(.via-recovery-heading) .via-site-header-nav > button { color:#fff!important; font-size:15px!important; font-weight:600!important; line-height:1!important; border:0!important; box-shadow:none!important; background:transparent!important; padding:0 6px!important; min-height:36px; display:inline-flex; align-items:center; }
+        .via-site-header-shell:has(.via-recovery-heading) .via-site-header-tools > button, .via-site-header-shell:has(.via-recovery-heading) .via-site-header-tools > a, .via-recovery-heading button { color:#fff!important; border-color:#39414a!important; box-shadow:none!important; font-size:15px!important; font-weight:600!important; }
         .via-recovery-heading { font-size:15px; line-height:1.4; } .via-recovery-heading button { height:36px!important; min-height:36px; padding:0 12px!important; border-radius:999px!important; font-size:15px!important; font-weight:600!important; line-height:1!important; display:inline-flex!important; align-items:center; justify-content:center; }
         @media(max-width:1100px) { .via-recovery-description { display:none; } .via-site-header-shell:has(.via-recovery-heading) { grid-template-rows:auto auto!important; } }
         @media(max-width:720px) {
