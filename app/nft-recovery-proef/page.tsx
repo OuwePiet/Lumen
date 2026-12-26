@@ -111,7 +111,7 @@ export default function RecoveryTrial() {
   }, [activePublicKey, approvedKey, allowedTargets, read, driveAllowed])
   if (!activePublicKey) return <p className="p-6">Log in via de centrale VIA-inlog om VIA Recovery te gebruiken.</p>
   if (approvedKey !== activePublicKey) return <p className="p-6">VIA Recovery: toegang nog niet bevestigd.</p>
-  return ready ? <>{driveAllowed && <RecoveryPinataPanel key={activePublicKey} publicKey={activePublicKey}/>}<iframe key={activePublicKey} ref={frame}
-    src="/revolver-sdk-proef.html?v=49" title="VIA Recovery proef"
-    style={{width:"100%",height:"85vh",border:0}} /></> : <p>Recovery SDK laden...</p>
+  return ready ? <main className="mx-auto w-full max-w-[1000px] min-w-0"><iframe key={activePublicKey} ref={frame}
+    src="/revolver-sdk-proef.html?v=50" title="VIA Recovery proef"
+    style={{width:"100%",height:"85dvh",border:0,display:"block"}} />{driveAllowed && <RecoveryPinataPanel key={activePublicKey} publicKey={activePublicKey}/>}</main> : <p>Recovery SDK laden...</p>
 }

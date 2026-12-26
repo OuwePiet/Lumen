@@ -238,7 +238,7 @@ export default function RecoveryPinataPanel({publicKey}:{publicKey:string}) {
     const url=URL.createObjectURL(new Blob([JSON.stringify({complete,source:"Pinata",files},null,2)],{type:"application/json"}))
     const a=document.createElement("a");a.href=url;a.download="pinata-inventory.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
   }
-  return <details className="p-4"><summary>Pinata-accountinventarisatie (beheer)</summary>
+  return <details className="mx-auto my-3 max-w-[950px] rounded-xl border border-zinc-700 bg-zinc-950 p-4 text-base leading-relaxed [&_summary]:cursor-pointer [&_summary]:font-semibold [&_button]:my-1 [&_button]:mr-2 [&_button]:min-h-11 [&_button]:rounded-lg [&_button]:border [&_button]:border-zinc-600 [&_button]:bg-zinc-800 [&_button]:px-3 [&_button]:py-2 [&_button]:disabled:opacity-50 [&_input]:my-2 [&_input]:block [&_input]:w-full [&_input]:min-w-0 [&_input]:rounded-lg [&_input]:border [&_input]:border-zinc-600 [&_input]:bg-zinc-900 [&_input]:p-2 [&_label]:mt-3 [&_label]:block [&_p]:my-3 max-sm:[&_button]:w-full"><summary>Beheer · Pinata</summary>
     <p>Gebruik een tijdelijke JWT met leesrechten voor inventarisatie. Besloten downloads vereisen daarnaast de Pinata-bevoegdheid org:files:write; voer de JWT opnieuw in. Openbare en besloten bestanden blijven gescheiden.</p>
     <input ref={secret} type="password" autoComplete="off" aria-label="Tijdelijke Pinata JWT" disabled={busy}/>
     <button disabled={busy} onClick={()=>void scan()}>Inventariseren</button>
@@ -247,6 +247,6 @@ export default function RecoveryPinataPanel({publicKey}:{publicKey:string}) {
     <button disabled={busy||!files.length} onClick={exportManifest}>JSON-manifest</button>
     <button disabled={busy||!files.length} onClick={exportCsv}>CSV-manifest</button>
     <label>DeSo-account (leeg = eigen account)<input ref={account} disabled={busy}/></label><button disabled={busy||!complete} onClick={()=>void compareDeSo()}>Vergelijk DeSo met Pinata</button><button disabled={busy||!arIds.length} onClick={()=>void downloadArweave()}>Arweave-bestanden naar map ({arIds.length})</button><button disabled={busy||!complete} onClick={()=>void compareLocal()}>Vergelijk lokale map</button><label>Vergelijk met extern CID-manifest (JSON)<input type="file" accept=".json,application/json" disabled={busy||!complete} onChange={e=>{const f=e.currentTarget.files?.[0];e.currentTarget.value="";if(f)void compareInventory(f)}}/></label><p role="status">{status}</p>
-    <p>Openbaar: {files.filter(f=>f.network==="public").length} Ã‚Â· Besloten: {files.filter(f=>f.network==="private").length}</p>
+    <p>Openbaar: {files.filter(f=>f.network==="public").length} · Besloten: {files.filter(f=>f.network==="private").length}</p>
   </details>
 }
