@@ -209,7 +209,6 @@ export default function RecoveryTrial() {
     return () => { window.removeEventListener(VIA_SETTINGS_EVENT, syncRecoveryLanguage); window.removeEventListener("languagechange", syncRecoveryLanguage) }
   }, [])
   if (!activePublicKey) return <p className="p-6">Log in via de centrale VIA-inlog om VIA Recovery te gebruiken.</p>
-  if (approvedKey !== activePublicKey) return <main className="mx-auto max-w-[950px] p-6"><p>VIA Recovery: toegang nog niet bevestigd.</p><CreatorPaymentNotice /></main>
   const termsAccepted = termsKey === activePublicKey
   const terms = <section role="region" aria-label={termsDutch ? "Voorwaarden en aansprakelijkheid" : "Terms and liability"} className="mx-auto max-w-[950px] space-y-4 p-5">
     <h1 className="text-xl font-semibold">{termsDutch ? "Voorwaarden en aansprakelijkheid – VIA Recovery" : "Terms and liability – VIA Recovery"}</h1>
@@ -224,6 +223,7 @@ export default function RecoveryTrial() {
     <button type="button" className="rounded-lg bg-green-700 px-5 py-3 font-semibold text-white" onClick={() => { if (!termsAccepted) { try { localStorage.setItem("via-recovery-terms-20261227:"+activePublicKey,"accepted") } catch {} setTermsKey(activePublicKey) } setTermsOpen(false) }}>{termsAccepted ? (termsDutch ? "Sluiten" : "Close") : (termsDutch ? "Ik ga akkoord" : "I agree")}</button>
   </section>
   if (!termsAccepted) return <main>{terms}</main>
+  if (approvedKey !== activePublicKey) return <main className="mx-auto max-w-[950px] p-6"><p>VIA Recovery: toegang nog niet bevestigd.</p><CreatorPaymentNotice /></main>
   return ready ? <main className="mx-auto w-full max-w-none min-w-0">{termsOpen && terms}<iframe key={activePublicKey} ref={frame}
     onLoad={() => { syncRecoveryLanguage(); window.dispatchEvent(new Event("via:recovery:access-sync")) }} src="/revolver-sdk-proef.html?v=55" title="VIA Recovery proef" allow="microphone"
     style={{width:0,minWidth:"100%",maxWidth:"100%",height:"calc(100dvh - 100px)",border:0,display:adminOpen && ownerAllowed ? "none" : "block"}} />{ownerAllowed && <section id="via-recovery-admin" hidden={!adminOpen} className="mx-auto my-2 max-w-[950px] p-3"><div className="flex justify-end"><button type="button" aria-label="Beheer sluiten" title="Beheer sluiten" className="rounded border border-neutral-600 px-3 py-1 text-xl" onClick={() => setAdminOpen(false)}>×</button></div><style>{`#via-recovery-admin[data-dyslexic=true] :where(p,span,button,input,label,summary,select,textarea,h1,h2,h3,td,th){font-family:OpenDyslexic,Lexend,Verdana,Arial,sans-serif!important;letter-spacing:.06em;word-spacing:.16em;line-height:1.65}`}</style><CreatorPaymentNotice preview /><RecoveryPinataPanel key={activePublicKey} publicKey={activePublicKey}/></section>}</main> : <p>Recovery SDK laden...</p>
