@@ -43,6 +43,12 @@ export default function RecoveryTrial() {
   const entitlementHeaders = (key: string): Record<string,string> => {
     try { const token = localStorage.getItem("via-recovery-entitlement:"+key); return token ? {"x-via-recovery-entitlement":token} : {} } catch { return {} }
   }
+  const [accessRevision, setAccessRevision] = useState(0)
+  useEffect(() => {
+    const refresh = () => setAccessRevision(value => value + 1)
+    window.addEventListener("via:recovery:entitlement", refresh)
+    return () => window.removeEventListener("via:recovery:entitlement", refresh)
+  }, [])
   const [approvedKey, setApprovedKey] = useState<string | null>(null)
   const allowedTargets = useRef<string[] | null>([])
   useEffect(() => {
@@ -77,7 +83,7 @@ export default function RecoveryTrial() {
     window.addEventListener("focus", checkDeadline)
     document.addEventListener("visibilitychange", checkDeadline)
     return () => { controller.abort(); if (timer !== undefined) clearTimeout(timer); window.removeEventListener("focus", checkDeadline); document.removeEventListener("visibilitychange", checkDeadline) }
-  }, [activePublicKey])
+  }, [activePublicKey, accessRevision])
   useEffect(() => {
     const target = window as Window & { viaRecovery?: unknown }
     if (!activePublicKey || approvedKey !== activePublicKey) { setReady(false); delete target.viaRecovery; return }
