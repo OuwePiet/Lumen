@@ -40,6 +40,9 @@ export default function RecoveryTrial() {
     window.addEventListener("via:recovery:admin", openAdmin)
     return () => window.removeEventListener("via:recovery:admin", openAdmin)
   }, [ownerAllowed])
+  const entitlementHeaders = (key: string): Record<string,string> => {
+    try { const token = localStorage.getItem("via-recovery-entitlement:"+key); return token ? {"x-via-recovery-entitlement":token} : {} } catch { return {} }
+  }
   const [approvedKey, setApprovedKey] = useState<string | null>(null)
   const allowedTargets = useRef<string[] | null>([])
   useEffect(() => {
@@ -49,7 +52,7 @@ export default function RecoveryTrial() {
     const refreshAccess = async () => {
       try {
         const jwt = await viaModernIdentity.jwt()
-        const response = await fetch("/api/via/recovery-access", {method:"POST",headers:{"authorization":"Bearer "+jwt,"x-via-public-key":activePublicKey},cache:"no-store",signal:controller.signal})
+        const response = await fetch("/api/via/recovery-access", {method:"POST",headers:{"authorization":"Bearer "+jwt,"x-via-public-key":activePublicKey,...entitlementHeaders(activePublicKey)},cache:"no-store",signal:controller.signal})
         if (response.ok) {
           const data = await response.json()
           if (!controller.signal.aborted && data.ok && (data.allowedTargets === null || Array.isArray(data.allowedTargets))) {
@@ -112,7 +115,7 @@ export default function RecoveryTrial() {
       async head(url: string, signal: AbortSignal, postHash?: string) {
         const jwt = await viaModernIdentity.jwt()
         signal.throwIfAborted()
-        const response = await fetch("/api/via/recovery-head", {method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+jwt,"x-via-public-key":activePublicKey},body:JSON.stringify({url,postHash}),signal,cache:"no-store"})
+        const response = await fetch("/api/via/recovery-head", {method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+jwt,"x-via-public-key":activePublicKey,...entitlementHeaders(activePublicKey)},body:JSON.stringify({url,postHash}),signal,cache:"no-store"})
         const data = await response.json()
         const headers = new Headers(); const retry = response.headers.get("retry-after"); if(retry) headers.set("retry-after",retry)
         if(data.bytes!==null && Number.isSafeInteger(data.bytes)) headers.set("content-length",String(data.bytes))
@@ -122,13 +125,13 @@ export default function RecoveryTrial() {
       async authorizeDownload(url: string, signal: AbortSignal, postHash?: string) {
         const jwt = await viaModernIdentity.jwt()
         signal.throwIfAborted()
-        const response = await fetch("/api/via/recovery-access", {method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+jwt,"x-via-public-key":activePublicKey},body:JSON.stringify({url,postHash}),signal,cache:"no-store"})
+        const response = await fetch("/api/via/recovery-access", {method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+jwt,"x-via-public-key":activePublicKey,...entitlementHeaders(activePublicKey)},body:JSON.stringify({url,postHash}),signal,cache:"no-store"})
         if (!response.ok) throw new Error("RECOVERY_ACCESS_DENIED")
       },
       async media(url: string, signal: AbortSignal, postHash?: string) {
         const jwt = await viaModernIdentity.jwt()
         signal.throwIfAborted()
-        return fetch("/api/via/recovery-media",{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+jwt,"x-via-public-key":activePublicKey},body:JSON.stringify({url,postHash}),signal,cache:"no-store"})
+        return fetch("/api/via/recovery-media",{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+jwt,"x-via-public-key":activePublicKey,...entitlementHeaders(activePublicKey)},body:JSON.stringify({url,postHash}),signal,cache:"no-store"})
       },
       async search(prefix: string) {
         const requested = prefix.trim().replace(/^@/, '').slice(0,64)
