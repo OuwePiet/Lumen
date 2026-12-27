@@ -1,20 +1,43 @@
 import "server-only"
+import { verifyCreatorEntitlement } from "./recovery-creator-payment"
+
+// Paid access is request-scoped and never grants administrative privileges.
+export function recoveryPaidRequest(request: Request, key: string): boolean {
+  if (recoveryIsFree() || !validKey(key)) return false
+  const url = new URL(request.url)
+  if (!["https://viadeso.online","https://www.viadeso.online"].includes(url.origin) ||
+      request.headers.get("host") !== url.host || request.headers.get("origin") !== url.origin) return false
+  const token = request.headers.get("x-via-recovery-entitlement") || ""
+  return verifyCreatorEntitlement(token,key)
+}
+
+export function recoveryRequestTargets(request: Request, key: string): string[] | null | undefined {
+  const existing = recoveryTargets(key)
+  if (existing !== undefined) return existing
+  return recoveryPaidRequest(request,key) ? [key] : undefined
+}
+
 
 const validKey = (key: string) => /^BC1[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(key)
+
+export const RECOVERY_FREE_FROM = Date.parse("2027-01-13T00:00:00+01:00")
+export function recoveryIsFree(now = Date.now()): boolean { return now >= RECOVERY_FREE_FROM }
 
 export function recoveryRequestAllowed(request: Request, key: string): boolean {
   const role = recoveryRole(key)
   if (role === "owner") return true
-  if (role !== "member") return false
+  if (role !== "member" && role !== "public") return recoveryPaidRequest(request,key)
   const url = new URL(request.url)
   return ["https://viadeso.online","https://www.viadeso.online"].includes(url.origin) && request.headers.get("host") === url.host && request.headers.get("origin") === url.origin
 }
 
-export function recoveryRole(key: string): "owner" | "member" | null {
+export function recoveryRole(key: string): "owner" | "member" | "public" | null {
   const owner = process.env.VIA_RECOVERY_OWNER_PUBLIC_KEY?.trim() || ""
   const member = process.env.VIA_RECOVERY_MEMBER_PUBLIC_KEY?.trim() || ""
-  if (!validKey(key) || !validKey(owner) || !validKey(member) || owner === member) return null
-  if (key === owner) return "owner"
+  if (!validKey(key)) return null
+  if (validKey(owner) && key === owner) return "owner"
+  if (recoveryIsFree()) return "public"
+  if (!validKey(owner) || !validKey(member) || owner === member) return null
   if (key === member && process.env.VERCEL_ENV === "production") return "member"
   return null
 }
@@ -23,6 +46,7 @@ export function recoveryTargets(key: string): string[] | null | undefined {
   const role = recoveryRole(key)
   if (!role) return undefined
   if (role === "owner") return null
+  if (role === "public") return null
   if (process.env.VERCEL_ENV !== "production") return undefined
   const owner = process.env.VIA_RECOVERY_OWNER_PUBLIC_KEY?.trim() || ""
   const member = process.env.VIA_RECOVERY_MEMBER_PUBLIC_KEY?.trim() || ""

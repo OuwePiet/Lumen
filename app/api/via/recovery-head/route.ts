@@ -26,7 +26,7 @@ export async function POST(request:Request){
  if(sessions.size>=100)sessions.clear()
  sessions.set(cacheKey,Date.now()+60000)
  }
- if(process.env.VERCEL_ENV==="production" && !await recoveryPublicationAllows(key,postHash,url))return reply(403)
+ if(process.env.VERCEL_ENV==="production" && !await recoveryPublicationAllows(key,postHash,url,request))return reply(403)
  const r=await fetch(url,{method:"HEAD",redirect:"error",credentials:"omit",cache:"no-store",signal:AbortSignal.any([request.signal,AbortSignal.timeout(8000)])})
  if(r.status===429){const retry=r.headers.get("retry-after")||"60";const seconds=/^\d+$/.test(retry)?Number(retry):Math.ceil((Date.parse(retry)-Date.now())/1000);blockedUntil=Date.now()+1000*Math.max(1,Number.isFinite(seconds)?seconds:60);return reply(429,null,null,retry)}
  if(!r.ok)return reply(r.status>=400&&r.status<=599?r.status:502)

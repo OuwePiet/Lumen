@@ -1,7 +1,7 @@
 import "server-only"
-import { recoveryTargetAllowed } from "./recovery-access"
+import { recoveryRequestTargets, recoveryTargetAllowed } from "./recovery-access"
 
-export async function recoveryPublicationAllows(actor: string, postHash: string, url: string): Promise<boolean> {
+export async function recoveryPublicationAllows(actor: string, postHash: string, url: string, request?: Request): Promise<boolean> {
   if (!/^[a-f0-9]{64}$/i.test(postHash)) return false
   try {
     const response = await fetch("https://node.deso.org/api/v0/get-single-post", {
@@ -12,7 +12,9 @@ export async function recoveryPublicationAllows(actor: string, postHash: string,
     })
     if (!response.ok) return false
     const post = (await response.json()).PostFound
-    if (!post || post.PostHashHex?.toLowerCase() !== postHash.toLowerCase() || !recoveryTargetAllowed(actor,post.PosterPublicKeyBase58Check)) return false
+    if (!post || post.PostHashHex?.toLowerCase() !== postHash.toLowerCase() || post.IsHidden || !/^BC1[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(post.PosterPublicKeyBase58Check)) return false
+    const targets = request ? recoveryRequestTargets(request,actor) : undefined
+    if (request ? !(targets === null || targets?.includes(post.PosterPublicKeyBase58Check)) : !recoveryTargetAllowed(actor,post.PosterPublicKeyBase58Check)) return false
     const links = new Set<string>()
     function collect(value: unknown, depth = 0) {
       if (depth > 8) return
