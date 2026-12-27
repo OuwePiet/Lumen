@@ -1,0 +1,122 @@
+const test = require("node:test")
+const assert = require("node:assert/strict")
+const ts = require("typescript")
+const fs = require("node:fs")
+const Module = require("node:module")
+
+// Exercise the real Next handlers with in-memory private Blob and DeSo responses.
+const original = Module._load
+Module._load = function(name,...args) {
+  if (name === "server-only") return {}
+  return original.call(this,name,...args)
+}
+require.extensions[".ts"] = (mod,file) => mod._compile(ts.transpileModule(fs.readFileSync(file,"utf8"),{
+  compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}
+}).outputText,file)
+const pay = require("../app/recovery-creator-payment.ts")
+const access = require("../app/recovery-access.ts")
+const route = name => require("../app/api/via/recovery-"+name+"/route.ts").POST
+const actor = "BC1"+"A".repeat(52)
+const other = "BC1"+"B".repeat(52)
+const owner = "BC1"+"C".repeat(52)
+const blobs = new Map()
+const hash = "b".repeat(64)
+const media = "https://images.deso.org/"+hash+".jpg"
+let tx, recipient = pay.RECOVERY_RECIPIENT, poster = actor
+Date.now = ()=>Date.parse("2026-12-28T15:00:00Z")
+Object.assign(process.env,{
+  VIA_RECOVERY_OWNER_PUBLIC_KEY:owner,VIA_RECOVERY_MEMBER_PUBLIC_KEY:other,
+  VIA_RECOVERY_PAYMENT_ENABLED:"true",VIA_RECOVERY_PAYMENT_SECRET:"x".repeat(40),
+  VERCEL_ENV:"preview",BLOB_STORE_ID:"test",VERCEL_OIDC_TOKEN:"test"
+})
+global.fetch = async (url,options)=>{
+  const u = new URL(url)
+  const json = Response.json
+  if (u.hostname === "vercel.com") {
+    const key = u.searchParams.get("pathname")
+    if (options.method === "PUT") {
+      assert.equal(options.headers["x-allow-overwrite"],"0")
+      if (blobs.has(key)) return new Response(null,{status:409})
+      blobs.set(key,JSON.parse(options.body))
+      return json({})
+    }
+    return json({blobs:[...blobs.keys()].filter(k=>k.startsWith(u.searchParams.get("prefix"))).map(k=>({url:"https://private.test/"+k}))})
+  }
+  if (u.hostname === "private.test") return json(blobs.get(u.pathname.slice(1)))
+  if (url === media) return new Response(new Uint8Array([1]),{headers:{"Content-Length":"1","Content-Type":"image/jpeg"}})
+  switch(u.pathname.split("/").pop()){
+    case "get-user-global-metadata": return json({})
+    case "get-single-post": return json({PostFound:{PostHashHex:hash,PosterPublicKeyBase58Check:poster,ImageURLs:[media]}})
+    case "get-single-profile": return json({Profile:{Username:"Arnoud",PublicKeyBase58Check:recipient}})
+    case "get-exchange-rate": return json({USDCentsPerDeSoExchangeRate:32})
+    case "transaction-info": return json({Transactions:tx?[JSON.parse(options.body).TransactionIDBase58Check?{...tx,BlockInfo:undefined}:tx]:[]})
+    default: throw Error(url)
+  }
+}
+function call(name,body,key=actor,entitlement="") {
+  return route(name)(new Request("https://viadeso.online/api/via/recovery-"+name,{
+    method:"POST",headers:{origin:"https://viadeso.online",host:"viadeso.online",authorization:"Bearer test",
+      "x-via-public-key":key,"x-via-recovery-entitlement":entitlement,...body&&{"content-type":"application/json"}},
+    body:JSON.stringify(body)
+  }))
+}
+const payment = async(action="status",token,key)=>(await call("payment",{action,token},key)).json()
+test("quote, concurrent reservations, cancellation, confirmation, new device and download",async()=>{
+  recipient = other
+  assert.equal((await payment()).ok,false)
+  recipient = pay.RECOVERY_RECIPIENT
+  const {quote} = await payment()
+  assert.equal(quote.amountNanos,31250000000)
+  assert.equal(quote.recipient,recipient)
+  const races = await Promise.all([payment("reserve",quote.token),payment("reserve",quote.token)])
+  assert.equal(races.filter(r=>r.reserved).length,1)
+  assert.equal((await payment()).pending,true)
+  assert.equal((await payment("cancel",quote.token)).cancelled,true)
+  const start = Date.now()+1000
+  Date.now = ()=>start
+  const {token} = (await payment()).quote
+  assert.equal((await payment("reserve",token)).reserved,true)
+  tx = {TransactionType:"BASIC_TRANSFER",TransactionIDBase58Check:"3".repeat(55),BlockHashHex:hash,
+    TransactionMetadata:{TransactorPublicKeyBase58Check:actor},ExtraData:{VIARecovery:token},
+    Outputs:[{PublicKeyBase58Check:recipient,AmountNanos:quote.amountNanos}]}
+  assert.equal((await payment()).pending,true)
+  Date.now = ()=>start+720000
+  tx.BlockInfo = {Height:123,TimestampSecs:Date.now()/1000}
+  for (const bad of [{ExtraData:{}},{TransactionMetadata:{TransactorPublicKeyBase58Check:other}},
+    {Outputs:[{PublicKeyBase58Check:other,AmountNanos:quote.amountNanos}]},
+    {Outputs:[{PublicKeyBase58Check:recipient,AmountNanos:1}]},{BlockHashHex:"0".repeat(64)},{TransactionIDBase58Check:""}])
+    assert.equal(pay.matchesCreatorPayment({...tx,...bad},actor,token),false)
+  const {entitlement} = await payment()
+  assert.ok(entitlement)
+  tx = null
+  assert.equal((await payment()).entitlement,entitlement)
+  assert.equal(pay.verifyCreatorEntitlement(entitlement,other),false)
+  assert.deepEqual((await (await call("access",undefined,actor,entitlement)).json()).allowedTargets,[actor])
+  for (const path of ["head","media"]) {
+    poster = actor
+    assert.equal((await call(path,{postHash:hash,url:media},actor,entitlement)).status,200)
+    poster = other
+    assert.equal((await call(path,{postHash:hash,url:media},actor,entitlement)).status,403)
+  }
+})
+test("exemptions, free mode and Amsterdam deadline", async()=>{
+  for (const key of [owner,other]) assert.equal((await payment("status",undefined,key)).paymentRequired,false)
+  assert.equal(access.recoveryIsFree(pay.RECOVERY_CREATOR_DEADLINE-1),false)
+  assert.equal(access.recoveryIsFree(Date.parse("2027-01-12T23:00:00Z")),true)
+  process.env.VIA_RECOVERY_PAYMENT_ENABLED="false"
+  assert.equal(access.recoveryRole(actor),"public")
+})
+test("central SDK arguments, account change, insufficient funds, cancellation and uncertain response",async()=>{
+  let params
+  const sdk = {sendDeso:async p=>{params=p;return {submittedTransactionResponse:{TxnHashHex:hash}}}}
+  require.cache[require.resolve("../app/deso-identity-modern.ts")]={exports:{viaModernIdentity:sdk}}
+  const {sendRecoveryPayment,paymentFailure} = require("../app/recovery-send-deso.ts")
+  const q = {actor,recipient,amountNanos:123,expiresAt:Date.now()+1000,token:"quote"}
+  await assert.rejects(sendRecoveryPayment(other,q))
+  assert.equal(params,undefined)
+  assert.equal(await sendRecoveryPayment(actor,q),hash)
+  assert.deepEqual(params,{SenderPublicKeyBase58Check:actor,RecipientPublicKeyOrUsername:recipient,AmountNanos:123,ExtraData:{VIARecovery:"quote"}})
+  assert.equal(paymentFailure({type:"NO_MONEY"}),"balance")
+  assert.equal(paymentFailure({type:"IDENTITY_WINDOW_CLOSED"}),"cancel")
+  assert.equal(paymentFailure(Error("timeout")),"unknown")
+})

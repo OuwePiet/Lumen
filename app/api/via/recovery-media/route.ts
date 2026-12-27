@@ -21,7 +21,7 @@ export async function POST(request:Request){
  const auth=await fetch("https://node.deso.org/api/v0/get-user-global-metadata",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({UserPublicKeyBase58Check:key,JWT:jwt}),cache:"no-store",redirect:"error",signal})
  if(auth.status===429){blockedUntil=Date.now()+60000;return fail(429)}
  if(!auth.ok)return fail(403)
- if(process.env.VERCEL_ENV==="production" && !await recoveryPublicationAllows(key,postHash,url,request))return fail(403)
+ if(!await recoveryPublicationAllows(key,postHash,url,request))return fail(403)
  const r=await fetch(url,{redirect:"error",cache:"no-store",signal})
  if(r.status===429){blockedUntil=Date.now()+60000;return fail(429)}
  if(!r.ok||!r.body)return fail(r.ok?502:r.status)
