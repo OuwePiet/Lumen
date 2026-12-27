@@ -8,6 +8,22 @@ import { getSingleProfile, getProfiles } from "deso-protocol"
 import { readRecoveryCreated } from "../nft-recovery-read"
 import { useNftRecoveryAccount } from "../use-nft-recovery-account"
 
+async function verifyRecoveryPayment(actor: string, token: string, transactionId: string): Promise<boolean> {
+  const jwt = await viaModernIdentity.jwt()
+  const response = await fetch("/api/via/recovery-payment", {
+    method:"POST", cache:"no-store",
+    headers:{"content-type":"application/json","authorization":"Bearer "+jwt,"x-via-public-key":actor},
+    body:JSON.stringify({action:"verify",token,transactionId})
+  })
+  if (!response.ok) return false
+  const data = await response.json()
+  if (data.confirmed !== true || data.accessGranted !== true || typeof data.entitlement !== "string") return false
+  if ((await viaModernIdentity.currentUser())?.publicKey !== actor) return false
+  localStorage.setItem("via-recovery-entitlement:"+actor,data.entitlement)
+  window.dispatchEvent(new Event("via:recovery:entitlement"))
+  return true
+}
+
 function CreatorPaymentNotice({preview=false}:{preview?:boolean}) { if (Date.now() >= Date.parse("2027-01-13T00:00:00+01:00")) return null; return (<details className="mt-4 rounded-lg border border-neutral-600 p-4"><summary className="cursor-pointer font-semibold">{preview ? "Betaalmenu bekijken" : "Toegang voor creators"}</summary><p className="mt-3">Om het NFTz-erfgoed veilig te stellen, zijn door Arnoud kosten gemaakt voor Pinata en door VIA voor ontwikkeling, herstel en archivering.</p><p className="mt-3 font-semibold">Eenmalige bijdrage: $10 in DESO, rechtstreeks aan @Arnoud.</p><p>Na bevestigde betaling: toegang tot uw eigen bestanden tot en met 12 januari 2027.</p><p className="mt-3">Betalen is nog niet beschikbaar. Wacht tot de toegangscontrole is geactiveerd.</p></details>) }
 
 export default function RecoveryTrial() {
