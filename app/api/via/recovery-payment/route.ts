@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { issueCreatorQuote, verifyCreatorReceipt, RECOVERY_CREATOR_DEADLINE } from "../../../recovery-creator-payment"
+import { signCreatorEntitlement, verifyCreatorReceipt, RECOVERY_CREATOR_DEADLINE } from "../../../recovery-creator-payment"
 import { recoveryRole } from "../../../recovery-access"
 export const dynamic = "force-dynamic"
 const reply = (data: object, status = 200) => NextResponse.json(data,{status,headers:{"Cache-Control":"no-store"}})
@@ -22,7 +22,7 @@ export async function POST(request: Request) {
     if (Date.now() >= RECOVERY_CREATOR_DEADLINE || recoveryRole(actor)) return reply({ok:true,paymentRequired:false})
     if (body.action === "verify" && typeof body.token === "string" && typeof body.transactionId === "string") {
       const confirmed = await verifyCreatorReceipt(actor,body.token,body.transactionId)
-      return reply({ok:confirmed,confirmed,accessGranted:false})
+      return reply(confirmed ? {ok:true,confirmed:true,accessGranted:true,entitlement:signCreatorEntitlement(actor,body.transactionId)} : {ok:false,confirmed:false,accessGranted:false})
     }
     // Quote issuance remains locked until all access routes enforce paid entitlements.
     return reply({ok:false,code:"PAYMENT_NOT_RELEASED"},503)
