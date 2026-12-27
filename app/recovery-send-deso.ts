@@ -28,8 +28,8 @@ export async function sendRecoveryPayment(actor:string, quote:RecoveryQuote) {
 // Only definite failures before broadcast may release the reservation.
 export function paymentFailure(error:unknown) {
   const type = (error as {type?:string})?.type
-  const message = error instanceof Error ? error.message : ""
-  if (type === "NO_MONEY" || /RuleErrorInsufficientBalance|not sufficient to cover the spend amount|insufficient balance/i.test(message)) return "balance"
+  const message = String((error as {message?:unknown})?.message ?? "")
+  if (type === "NO_MONEY" || /RuleErrorInsufficientBalance|not sufficient|insufficient balance/i.test(message)) return "balance"
   if (type === "IDENTITY_WINDOW_CLOSED" || ["Active DeSo account changed","Invalid Recovery quote"].includes(message)) return "cancel"
   return "unknown"
 }

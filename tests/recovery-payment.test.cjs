@@ -120,3 +120,54 @@ test("central SDK arguments, account change, insufficient funds, cancellation an
   assert.equal(paymentFailure({type:"IDENTITY_WINDOW_CLOSED"}),"cancel")
   assert.equal(paymentFailure(Error("timeout")),"unknown")
 })
+
+test("two clicks call Identity once; denied and uncertain SDK outcomes survive reload",async()=>{
+  process.env.VIA_RECOVERY_PAYMENT_ENABLED="true"
+  const identity = require("../app/deso-identity-modern.ts").viaModernIdentity
+  const {paymentFailure} = require("../app/recovery-send-deso.ts")
+  assert.equal(paymentFailure({status:400,message:"Total input 0 is not sufficient to cover the spend amount"}),"balance")
+  const source = fs.readFileSync(require.resolve("../app/nft-recovery-proef/page.tsx"),"utf8")
+  const code = ts.transpileModule(source+"\nexport { CreatorPaymentNotice }",{
+    compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}
+  }).outputText
+  const network = global.fetch
+  let active=actor, sends=0, issue
+  identity.currentUser=async()=>({publicKey:active})
+  identity.jwt=async()=>"test"
+  identity.sendDeso=async()=>{sends++;throw issue}
+  async function render(){
+    let i=0, effect
+    const values=[]
+    const hooks={
+      useState(v){const n=i++;if(!(n in values))values[n]=v;return [values[n],next=>values[n]=typeof next==="function"?next(values[n]):next]},
+      useRef:v=>({current:v}),useEffect:f=>effect=f
+    }
+    const exports={}
+    const load=name=>name==="react"?hooks:name==="react/jsx-runtime"?require(name):
+      name==="../deso-identity-modern"?{viaModernIdentity:identity}:
+      name==="../recovery-send-deso"?require("../app/recovery-send-deso.ts"):{}
+    const fetch=(url,options)=>call("payment",JSON.parse(options.body),options.headers["x-via-public-key"])
+    new Function("exports","require","fetch","setTimeout","clearTimeout",code)(exports,load,fetch,()=>0,()=>{})
+    const run=()=>{i=0;return exports.CreatorPaymentNotice({actor,dutch:true})}
+    run()
+    effect()
+    await new Promise(resolve=>setImmediate(resolve))
+    const node=run()
+    return node.props.children.at(-1)?.props.children[1].props.onClick
+  }
+  for(const failure of [{type:"IDENTITY_WINDOW_CLOSED"},{status:400,message:"not sufficient to cover the spend amount"},Error("timeout")]){
+    blobs.clear()
+    sends=0
+    issue=failure
+    const click=await render()
+    assert.equal(typeof click,"function")
+    active=other
+    await click()
+    assert.equal(sends,0)
+    active=actor
+    await Promise.all([click(),click()])
+    assert.equal(sends,1)
+    assert.equal(typeof await render(),failure instanceof Error?"undefined":"function")
+  }
+  assert.equal(global.fetch,network)
+})

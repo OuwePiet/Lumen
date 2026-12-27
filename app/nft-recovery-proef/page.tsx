@@ -26,6 +26,7 @@ async function paymentRequest(actor:string, action:string, token?:string, sessio
 function CreatorPaymentNotice({actor,dutch,preview=false}:{actor:string;dutch:boolean;preview?:boolean}) {
   const [quote,setQuote] = useState<RecoveryQuote>()
   const [message,setMessage] = useState("")
+  const [failureNotice,setFailureNotice] = useState("")
   const [revision,recheck] = useState(0)
   const busy = useRef(false)
   const t = (nl:string,en:string) => dutch ? nl : en
@@ -47,7 +48,7 @@ function CreatorPaymentNotice({actor,dutch,preview=false}:{actor:string;dutch:bo
         }
         if (data.quote) {
           setQuote(data.quote)
-          setMessage(old=>old === "Betaling controleren…" || old === "Checking payment…" ? "" : old)
+          setMessage("")
           return
         }
         setMessage(t("Wachten op bevestiging door DeSo. Niet opnieuw betalen.","Waiting for DeSo confirmation. Do not send again."))
@@ -63,6 +64,7 @@ function CreatorPaymentNotice({actor,dutch,preview=false}:{actor:string;dutch:bo
   async function pay() {
     if (!quote || busy.current) return
     busy.current = true
+    setFailureNotice("")
     setQuote(undefined)
     setMessage(t("Betaling controleren…","Checking payment…"))
     try {
@@ -76,7 +78,7 @@ function CreatorPaymentNotice({actor,dutch,preview=false}:{actor:string;dutch:bo
         const failure = paymentFailure(error)
         if (failure !== "unknown") {
           await paymentRequest(actor,"cancel",quote.token,session)
-          setMessage(failure === "balance" ? t("Onvoldoende saldo.","Insufficient balance.") : t("Betaling afgebroken.","Payment cancelled."))
+          setFailureNotice(failure === "balance" ? t("Onvoldoende saldo.","Insufficient balance.") : t("Betaling afgebroken.","Payment cancelled."))
         }
       }
     } catch {
@@ -91,7 +93,7 @@ function CreatorPaymentNotice({actor,dutch,preview=false}:{actor:string;dutch:bo
     <h2 className="font-semibold">{t("Eenmalige bijdrage voor Recovery","One-time Recovery contribution")}</h2>
     <p>{t("Voor herstel en archivering van uw eigen NFTz-bestanden tot en met 12 januari 2027.","For recovery and archiving of your own NFTz files through January 12, 2027.")}</p>
     <p>$10 USD → @Arnoud {t("plus DeSo-netwerkkosten","plus DeSo network fees")}</p>
-    {!preview && <p role="status">{message || (!quote && t("Toegang controleren…","Checking access…"))}</p>}
+    {!preview && <p role="status">{failureNotice || message || (!quote && t("Toegang controleren…","Checking access…"))}</p>}
     {quote && <><p className="break-all">@Arnoud · {quote.recipient}</p>
       <button className="rounded-lg bg-green-700 px-5 py-3 font-semibold text-white" type="button" onClick={pay}>
         {t("Betaal","Send")} {(quote.amountNanos/1e9).toFixed(9)} DESO
