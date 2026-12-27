@@ -85,7 +85,14 @@ export async function readRecoveryArchive(token:string,id:string,folderId:string
   if(!/^[A-Za-z0-9_-]+$/.test(id))throw new Error('Ongeldig ZIP-bestand');
   const meta=await (await driveRequest(token,`files/${id}?fields=id,name,size,parents,trashed&supportsAllDrives=true`,signal)).json();
   if(meta.trashed||!meta.parents?.includes(folderId)||!/^VIA_Recovery_[A-Za-z0-9_]+_\d+\.zip$/.test(meta.name)||!Number.isSafeInteger(Number(meta.size))||Number(meta.size)<=0||Number(meta.size)>250000000)throw new Error('ZIP buiten gekozen map of boven 250 MB');
-  const blob=await (await driveRequest(token,`files/${id}?alt=media&supportsAllDrives=true`,signal)).blob();
+  const response=await driveRequest(token,`files/${id}?alt=media&supportsAllDrives=true`,signal,{redirect:"error"});
+  if(!response.body)throw new Error('ZIP-download ontbreekt');
+  const reader=response.body.getReader(),chunks:BlobPart[]=[];let bytes=0;
+  try{while(true){const chunk=await reader.read();if(chunk.done)break;bytes+=chunk.value.byteLength;if(bytes>Number(meta.size)||bytes>250000000)throw new Error('ZIP-downloadgrens overschreden');chunks.push(new Uint8Array(chunk.value));}}
+  catch(e){await reader.cancel().catch(()=>{});throw e;}finally{reader.releaseLock();}
+  const blob=new Blob(chunks,{type:'application/zip'});
+  const integrity=await verifyDriveZipChecksum(token,id,blob,signal);
+  if(integrity.status!=='DRIVE_CHECKSUM_MATCH')throw new Error('SHA-256-downloadcontrole niet bevestigd');
   if(blob.size!==Number(meta.size))throw new Error('ZIP-grootte wijkt af');
   return blob;
 }

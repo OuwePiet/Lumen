@@ -3,6 +3,12 @@ import { recoveryRole } from "../../../recovery-access"
 export const dynamic = "force-dynamic"
 const reply = (data: unknown, status = 200) => NextResponse.json(data, {status, headers: {"Cache-Control":"no-store"}})
 export async function POST(request: Request) {
+  // Never expose the shared NFTz connection to cross-origin requests.
+  const origin = request.headers.get("origin")
+  const host = request.headers.get("host")
+  if (!["https://viadeso.online","https://www.viadeso.online"].includes(origin || "") ||
+      host !== new URL(origin!).host || request.headers.get("sec-fetch-site") === "cross-site")
+    return reply({error:"ACCESS_DENIED"},403)
   const key = request.headers.get("x-via-public-key") || ""
   const auth = request.headers.get("authorization") || ""
   if (recoveryRole(key) !== "owner" || !/^Bearer [^\s]{1,8192}$/.test(auth)) return reply({error:"ACCESS_DENIED"},403)
@@ -18,7 +24,10 @@ export async function POST(request: Request) {
     const token = fixed ? (process.env.VIA_RECOVERY_PINATA_JWT || "") : (request.headers.get("x-pinata-token") || "")
     if (fixed && !token) return reply({error:"PINATA_CONNECTION_NOT_CONFIGURED"},503)
     if (!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token) || token.length > 8192) return reply({error:"INVALID_TOKEN"},400)
-    const {network, pageToken, action, cid} = await request.json()
+    const raw = await request.text()
+    if (raw.length > 8192) return reply({error:"INVALID_REQUEST"},400)
+    const {network, pageToken, action, cid} = JSON.parse(raw)
+    if (action != null && action !== "downloadLink" && action !== "list") return reply({error:"READ_ONLY"},403)
     if (action === "downloadLink") {
       if (network !== "private" || typeof cid !== "string" || !/^(Qm[1-9A-HJ-NP-Za-km-z]{44}|b[a-z2-7]{20,120})$/.test(cid)) return reply({error:"INVALID_CID"},400)
       const target = "https://nftz.mypinata.cloud/files/"+cid

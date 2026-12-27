@@ -8,12 +8,26 @@ import { getSingleProfile, getProfiles } from "deso-protocol"
 import { readRecoveryCreated } from "../nft-recovery-read"
 import { useNftRecoveryAccount } from "../use-nft-recovery-account"
 
-function CreatorPaymentNotice({preview=false}:{preview?:boolean}) { return (<details className="mt-4 rounded-lg border border-neutral-600 p-4"><summary className="cursor-pointer font-semibold">{preview ? "Betaalmenu bekijken" : "Toegang voor creators"}</summary><p className="mt-3">Om het NFTz-erfgoed veilig te stellen, zijn door Arnoud kosten gemaakt voor Pinata en door VIA voor ontwikkeling, herstel en archivering.</p><p className="mt-3 font-semibold">Eenmalige bijdrage: $10 in DESO, rechtstreeks aan @Arnoud.</p><p>Na bevestigde betaling: toegang tot uw eigen bestanden tot en met 12 januari 2027.</p><p className="mt-3">Betalen is nog niet beschikbaar. Wacht tot de toegangscontrole is geactiveerd.</p></details>) }
+function CreatorPaymentNotice({preview=false}:{preview?:boolean}) { if (Date.now() >= Date.parse("2027-01-13T00:00:00+01:00")) return null; return (<details className="mt-4 rounded-lg border border-neutral-600 p-4"><summary className="cursor-pointer font-semibold">{preview ? "Betaalmenu bekijken" : "Toegang voor creators"}</summary><p className="mt-3">Om het NFTz-erfgoed veilig te stellen, zijn door Arnoud kosten gemaakt voor Pinata en door VIA voor ontwikkeling, herstel en archivering.</p><p className="mt-3 font-semibold">Eenmalige bijdrage: $10 in DESO, rechtstreeks aan @Arnoud.</p><p>Na bevestigde betaling: toegang tot uw eigen bestanden tot en met 12 januari 2027.</p><p className="mt-3">Betalen is nog niet beschikbaar. Wacht tot de toegangscontrole is geactiveerd.</p></details>) }
 
 export default function RecoveryTrial() {
   const frame = useRef<HTMLIFrameElement>(null)
   const { activePublicKey, read } = useNftRecoveryAccount()
   const [ready, setReady] = useState(false)
+  const [termsKey, setTermsKey] = useState<string | null>(null)
+  const [termsOpen, setTermsOpen] = useState(false)
+  const [termsDutch, setTermsDutch] = useState(false)
+  useEffect(() => {
+    setTermsKey(null); setTermsOpen(false)
+    if (activePublicKey) { try { if (localStorage.getItem("via-recovery-terms-20261227:"+activePublicKey)==="accepted") setTermsKey(activePublicKey) } catch {} }
+  }, [activePublicKey])
+  useEffect(() => {
+    const sync = () => setTermsDutch(readViaLocalSettings().interfaceLanguage === "Dutch")
+    sync(); window.addEventListener(VIA_SETTINGS_EVENT,sync)
+    const guide = () => setTermsOpen(true)
+    window.addEventListener("via:recovery:guide",guide)
+    return () => { window.removeEventListener(VIA_SETTINGS_EVENT,sync); window.removeEventListener("via:recovery:guide",guide) }
+  }, [])
   const [driveAllowed, setDriveAllowed] = useState(false)
   const [ownerAllowed, setOwnerAllowed] = useState(false)
   const [adminOpen, setAdminOpen] = useState(false)
@@ -27,30 +41,44 @@ export default function RecoveryTrial() {
     return () => window.removeEventListener("via:recovery:admin", openAdmin)
   }, [ownerAllowed])
   const [approvedKey, setApprovedKey] = useState<string | null>(null)
-  const [allowedTargets, setAllowedTargets] = useState<string[] | null>([])
+  const allowedTargets = useRef<string[] | null>([])
   useEffect(() => {
-    setApprovedKey(null); setDriveAllowed(false); setOwnerAllowed(false); setAdminOpen(false)
+    allowedTargets.current = []; setApprovedKey(null); setDriveAllowed(false); setOwnerAllowed(false); setAdminOpen(false)
     if (!activePublicKey) return
     const controller = new AbortController()
-    void (async () => {
+    const refreshAccess = async () => {
       try {
         const jwt = await viaModernIdentity.jwt()
         const response = await fetch("/api/via/recovery-access", {method:"POST",headers:{"authorization":"Bearer "+jwt,"x-via-public-key":activePublicKey},cache:"no-store",signal:controller.signal})
         if (response.ok) {
           const data = await response.json()
           if (!controller.signal.aborted && data.ok && (data.allowedTargets === null || Array.isArray(data.allowedTargets))) {
-            setAllowedTargets(data.allowedTargets); setDriveAllowed(data.role === "owner" || data.role === "member"); setOwnerAllowed(data.role === "owner")
-            setApprovedKey(activePublicKey)
+            allowedTargets.current = data.allowedTargets; setDriveAllowed(data.role === "owner" || data.role === "member" || data.role === "public"); setOwnerAllowed(data.role === "owner")
+            setApprovedKey(activePublicKey); return true
           }
         }
-      } catch { /* fail closed */ }
-    })()
-    return () => controller.abort()
+      } catch { /* fail closed */ } return false
+    }
+    if (Date.now() < Date.parse("2027-01-13T00:00:00+01:00")) void refreshAccess()
+    const deadline = Date.parse("2027-01-13T00:00:00+01:00")
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let refreshed = false, refreshing = false
+    const checkDeadline = () => {
+      if (refreshed || refreshing || controller.signal.aborted) return
+      if (timer !== undefined) clearTimeout(timer)
+      const remaining = deadline - Date.now()
+      if (remaining <= 0) { refreshing = true; void refreshAccess().then(ok => { refreshing = false; refreshed = ok; if (!ok && !controller.signal.aborted) timer = setTimeout(checkDeadline, 60000) }); return }
+      timer = setTimeout(checkDeadline, Math.min(remaining, 2147483647))
+    }
+    checkDeadline()
+    window.addEventListener("focus", checkDeadline)
+    document.addEventListener("visibilitychange", checkDeadline)
+    return () => { controller.abort(); if (timer !== undefined) clearTimeout(timer); window.removeEventListener("focus", checkDeadline); document.removeEventListener("visibilitychange", checkDeadline) }
   }, [activePublicKey])
   useEffect(() => {
     const target = window as Window & { viaRecovery?: unknown }
     if (!activePublicKey || approvedKey !== activePublicKey) { setReady(false); delete target.viaRecovery; return }
-    const permitted = (key: string) => allowedTargets === null || allowedTargets.includes(key)
+    const permitted = (key: string) => allowedTargets.current === null || allowedTargets.current.includes(key)
     const requireTarget = (key: string) => { if (!permitted(key)) throw new Error("Dit account is niet beschikbaar in VIA Recovery.") }
     let drive: Awaited<ReturnType<typeof chooseGoogleFolder>> | null = null
     let active = true
@@ -122,19 +150,24 @@ export default function RecoveryTrial() {
     }
     setReady(true)
     return () => { active = false; drive = null; driveAbort.abort(); delete target.viaRecovery }
-  }, [activePublicKey, approvedKey, allowedTargets, read, driveAllowed])
+  }, [activePublicKey, approvedKey, read, driveAllowed])
   useEffect(() => {
     const openVoice = () => {
+      setAdminOpen(false)
       const bar = frame.current?.contentDocument?.getElementById("viaVoiceBar")
       const details = bar?.closest("details")
       if (details) { details.hidden = false; details.open = !details.open; if (details.open) details.scrollIntoView({block:"nearest"}) }
-      if (details?.open) bar?.querySelector<HTMLButtonElement>("#viaListen")?.focus()
+      if (!details && bar) { bar.hidden = false; bar.scrollIntoView({block:"nearest"}) }
+      if (details?.open || (!details && bar)) bar?.querySelector<HTMLButtonElement>("#viaListen")?.focus()
+      if (details && !details.open) bar?.querySelector<HTMLButtonElement>("#viaVoiceStop")?.click()
     }
     const applyAccess = () => {
       const doc = frame.current?.contentDocument
-      if (!doc) return
+      const admin = document.getElementById("via-recovery-admin")
       const sizes = ["small", "normal", "large", "extra"]
       const size = localStorage.getItem("via:fontSize") || "normal"
+      if (admin) { admin.style.zoom = ({small:"0.9",normal:"1",large:"1.15",extra:"1.3"} as Record<string,string>)[size] || "1"; admin.dataset.dyslexic = String(localStorage.getItem("viaDyslexic") === "true") }
+      if (!doc) return
       doc.documentElement.dataset.recoveryFont = sizes.includes(size) ? size : "normal"
       doc.documentElement.dataset.dyslexic = String(localStorage.getItem("viaDyslexic") === "true")
     }
@@ -144,15 +177,13 @@ export default function RecoveryTrial() {
       applyAccess()
     }
     const changeDyslexic = () => { localStorage.setItem("viaDyslexic", String(localStorage.getItem("viaDyslexic") !== "true")); applyAccess() }
-    const readAloud = () => frame.current?.contentDocument?.getElementById("viaReadAloud")?.click()
     window.addEventListener("via:recovery:font", changeFont)
     window.addEventListener("via:recovery:dyslexic", changeDyslexic)
-    window.addEventListener("via:recovery:read", readAloud)
     window.addEventListener("via:recovery:access-sync", applyAccess)
-    const openGuide = () => frame.current?.contentDocument?.getElementById("viaUiOpenGuide")?.click()
+    const openGuide = () => { setAdminOpen(false); frame.current?.contentDocument?.getElementById("viaUiOpenGuide")?.click() }
     window.addEventListener("via:recovery:guide", openGuide)
     window.addEventListener("via:recovery:voice", openVoice)
-    return () => { window.removeEventListener("via:recovery:font", changeFont); window.removeEventListener("via:recovery:dyslexic", changeDyslexic); window.removeEventListener("via:recovery:read", readAloud); window.removeEventListener("via:recovery:access-sync", applyAccess); window.removeEventListener("via:recovery:voice", openVoice); window.removeEventListener("via:recovery:guide", openGuide) }
+    return () => { window.removeEventListener("via:recovery:font", changeFont); window.removeEventListener("via:recovery:dyslexic", changeDyslexic); window.removeEventListener("via:recovery:access-sync", applyAccess); window.removeEventListener("via:recovery:voice", openVoice); window.removeEventListener("via:recovery:guide", openGuide) }
   }, [])
   function syncRecoveryLanguage() {
     const doc = frame.current?.contentDocument
@@ -176,7 +207,21 @@ export default function RecoveryTrial() {
   }, [])
   if (!activePublicKey) return <p className="p-6">Log in via de centrale VIA-inlog om VIA Recovery te gebruiken.</p>
   if (approvedKey !== activePublicKey) return <main className="mx-auto max-w-[950px] p-6"><p>VIA Recovery: toegang nog niet bevestigd.</p><CreatorPaymentNotice /></main>
-  return ready ? <main className="mx-auto w-full max-w-none min-w-0"><iframe key={activePublicKey} ref={frame}
-    onLoad={() => { syncRecoveryLanguage(); window.dispatchEvent(new Event("via:recovery:access-sync")) }} src="/revolver-sdk-proef.html?v=55" title="VIA Recovery proef"
-    style={{width:0,minWidth:"100%",maxWidth:"100%",height:"calc(100dvh - 100px)",border:0,display:adminOpen && ownerAllowed ? "none" : "block"}} />{ownerAllowed && <section id="via-recovery-admin" hidden={!adminOpen} className="mx-auto my-2 max-w-[950px] p-3"><CreatorPaymentNotice preview /><RecoveryPinataPanel key={activePublicKey} publicKey={activePublicKey}/></section>}</main> : <p>Recovery SDK laden...</p>
+  const termsAccepted = termsKey === activePublicKey
+  const terms = <section role="region" aria-label={termsDutch ? "Voorwaarden en aansprakelijkheid" : "Terms and liability"} className="mx-auto max-w-[950px] space-y-4 p-5">
+    <h1 className="text-xl font-semibold">{termsDutch ? "Voorwaarden en aansprakelijkheid – VIA Recovery" : "Terms and liability – VIA Recovery"}</h1>
+    <p>{termsDutch ? "VIA Recovery is onder behoorlijke druk en binnen een zeer beperkte tijd ontwikkeld, met als doel zoveel mogelijk te redden van wat wij met elkaar kwijt dreigen te raken door de beëindiging van NFTz en de bijbehorende opslagvoorzieningen." : "VIA Recovery was developed under considerable pressure and within a very limited time, to rescue as much as possible of what we collectively risk losing through the closure of NFTz and its associated storage services."}</p>
+    <p>{termsDutch ? "Ondanks alle inspanningen kunnen wij niet garanderen dat alle bestanden teruggevonden, veiliggesteld, gecontroleerd of hersteld kunnen worden." : "Despite all efforts, we cannot guarantee that all files can be found, secured, verified or recovered."}</p>
+    <p>{termsDutch ? "VIA is, voor zover wettelijk toegestaan, niet aansprakelijk voor:" : "To the extent permitted by law, VIA is not liable for:"}</p>
+    <ul className="list-disc space-y-1 pl-6">{(termsDutch ? ["Niet-uitvoerbare of onvolledig uitgevoerde werkzaamheden.","Technische fouten, storingen en onvolkomenheden.","Ontbrekende, beschadigde of onbereikbare bestanden.","Beperkingen of beëindiging van externe opslagdiensten.","Gegevensverlies en eventuele waardevermindering van NFT's.","Handelingen en beslissingen van derden."] : ["Work that cannot be performed or is incomplete.","Technical errors, outages and imperfections.","Missing, damaged or inaccessible files.","Restrictions or termination of external storage services.","Data loss and potential loss of NFT value.","Actions and decisions of third parties."]).map(item => <li key={item}>{item}</li>)}</ul>
+    <p>{termsDutch ? "De gebruiker blijft verantwoordelijk voor het controleren en veilig bewaren van de eigen bestanden." : "Users remain responsible for verifying and safely storing their own files."}</p>
+    <p>{termsDutch ? "Een eventuele financiële bijdrage aan @Arnoud biedt geen garantie op succesvol herstel. VIA ontvangt hiervan niets." : "Any financial contribution to @Arnoud does not guarantee successful recovery. VIA receives none of it."}</p>
+    <p>{termsDutch ? "VIA Recovery is ontwikkeld vanuit betrokkenheid bij de DeSo-gemeenschap en het behoud van haar digitale erfgoed. Wij doen wat binnen onze mogelijkheden ligt om zoveel mogelijk van dit erfgoed te behouden." : "VIA Recovery was developed out of commitment to the DeSo community and preservation of its digital heritage. We do what is within our means to preserve as much of this heritage as possible."}</p>
+    <p>{termsDutch ? "De wettelijke rechten van de gebruiker blijven onverlet." : "Users' statutory rights remain unaffected."}</p>
+    <button type="button" className="rounded-lg bg-green-700 px-5 py-3 font-semibold text-white" onClick={() => { if (!termsAccepted) { try { localStorage.setItem("via-recovery-terms-20261227:"+activePublicKey,"accepted") } catch {} setTermsKey(activePublicKey) } setTermsOpen(false) }}>{termsAccepted ? (termsDutch ? "Sluiten" : "Close") : (termsDutch ? "Ik ga akkoord" : "I agree")}</button>
+  </section>
+  if (!termsAccepted) return <main>{terms}</main>
+  return ready ? <main className="mx-auto w-full max-w-none min-w-0">{termsOpen && terms}<iframe key={activePublicKey} ref={frame}
+    onLoad={() => { syncRecoveryLanguage(); window.dispatchEvent(new Event("via:recovery:access-sync")) }} src="/revolver-sdk-proef.html?v=55" title="VIA Recovery proef" allow="microphone"
+    style={{width:0,minWidth:"100%",maxWidth:"100%",height:"calc(100dvh - 100px)",border:0,display:adminOpen && ownerAllowed ? "none" : "block"}} />{ownerAllowed && <section id="via-recovery-admin" hidden={!adminOpen} className="mx-auto my-2 max-w-[950px] p-3"><div className="flex justify-end"><button type="button" aria-label="Beheer sluiten" title="Beheer sluiten" className="rounded border border-neutral-600 px-3 py-1 text-xl" onClick={() => setAdminOpen(false)}>×</button></div><style>{`#via-recovery-admin[data-dyslexic=true] :where(p,span,button,input,label,summary,select,textarea,h1,h2,h3,td,th){font-family:OpenDyslexic,Lexend,Verdana,Arial,sans-serif!important;letter-spacing:.06em;word-spacing:.16em;line-height:1.65}`}</style><CreatorPaymentNotice preview /><RecoveryPinataPanel key={activePublicKey} publicKey={activePublicKey}/></section>}</main> : <p>Recovery SDK laden...</p>
 }
