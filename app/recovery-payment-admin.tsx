@@ -47,7 +47,11 @@ export default function RecoveryPaymentAdmin({actor,dutch,children}:{actor:strin
     if (!result || result.version===undefined || saving) return
     const active=result.status!=="waived"
     const question=active ? t("Vrijstelling geven aan","Grant exemption to") : t("Vrijstelling intrekken voor","Revoke exemption for")
-    if (!window.confirm(question+" @"+result.username+"?\n"+result.key)) return
+    const warning = result.status === "pending" ? "\n\n"+t(
+      "De eerdere betaalpoging blijft open. Een vrijstelling geeft toegang en annuleert geen transactie.",
+      "The earlier payment attempt remains pending. An exemption grants access without cancelling any transaction."
+    ) : ""
+    if (!window.confirm(question+" @"+result.username+"?\n"+result.key+warning)) return
     setSaving(true)
     setFailed(false)
     try {
@@ -114,7 +118,7 @@ export default function RecoveryPaymentAdmin({actor,dutch,children}:{actor:strin
         result===null ? t("Profiel of betaalstatus niet beschikbaar. Probeer opnieuw.","Profile or status unavailable. Try again.") : t("Controleren…","Checking…"))}</div>
     </form>
     {failed && <p role="alert">{t("Wijziging niet bevestigd. Controleer de status opnieuw.","Change not confirmed. Check the status again.")}</p>}
-    {result && result.version!==undefined && ["missing","waived","removed"].includes(result.status) &&
+    {result && result.version!==undefined && ["missing","pending","waived","removed"].includes(result.status) &&
       <button type="button" className={button} disabled={saving} onClick={toggle}>
         {saving ? t("Opslaan…","Saving…") : result.status==="waived" ? t("Vrijstelling intrekken","Revoke exemption") : t("Vrijstelling geven","Grant exemption")} @{result.username}
       </button>}

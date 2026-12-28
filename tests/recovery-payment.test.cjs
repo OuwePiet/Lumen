@@ -305,3 +305,37 @@ test("insufficient funds stop quotes and reservations without releasing earlier 
   assert.equal((await payment()).pending,true)
   assert.equal(blobs.size,1)
 })
+
+test("owner can waive pending creator access without clearing or duplicating the reservation",async()=>{
+  blobs.clear()
+  tx=null
+  balance=100000000000
+  const {quote}=await payment()
+  assert.equal((await payment("reserve",quote.token)).reserved,true)
+  const [path,record]=[...blobs.entries()][0]
+  const lookup={action:"admin-lookup",username:"Creator"}
+  const inspect=async()=> (await call("payment",lookup,owner)).json()
+  const pending=await inspect()
+  assert.equal(pending.status,"pending")
+  const source=fs.readFileSync(require.resolve("../app/recovery-payment-admin.tsx"),"utf8")
+  const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText
+  const exports={}
+  let index=0, question=""
+  const hooks={useEffect(){},useState(initial){return [index++===7?pending:initial]}}
+  new Function("exports","require","window",code)(exports,name=>name==="react"?hooks:name==="react/jsx-runtime"?require(name):{},
+    {confirm(text){question=text;return false}})
+  const view=exports.default({actor:owner,dutch:true})
+  const button=view.props.children.at(-1)
+  assert.equal(button.type,"button")
+  await button.props.onClick()
+  assert.match(question,/annuleert geen transactie/)
+  const change={action:"admin-exemption",username:"Creator",key:actor,active:true,version:pending.version}
+  assert.equal((await call("payment",change,owner)).status,200)
+  assert.equal((await inspect()).status,"waived")
+  assert.equal((await call("access")).status,200)
+  assert.equal((await payment("reserve",quote.token)).paymentRequired,false)
+  assert.equal((await call("payment",{...change,active:false,version:1},owner)).status,200)
+  assert.equal((await inspect()).status,"pending")
+  assert.equal((await payment("reserve",quote.token)).pending,true)
+  assert.deepEqual(blobs.get(path),record)
+})
