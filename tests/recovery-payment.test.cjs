@@ -47,7 +47,7 @@ global.fetch = async (url,options)=>{
   if (u.hostname === "private.test") return json(blobs.get(u.pathname.slice(1)))
   if (url === media) return new Response(new Uint8Array([1]),{headers:{"Content-Length":"1","Content-Type":"image/jpeg"}})
   switch(u.pathname.split("/").pop()){
-    case "get-users-stateless": return json({UserList:[{PublicKeyBase58Check:actor,BalanceNanos:balance}]})
+    case "get-users-stateless": return json({UserList:[{PublicKeyBase58Check:JSON.parse(options.body).PublicKeysBase58Check[0],BalanceNanos:JSON.parse(options.body).SkipForLeaderboard?0:balance}]})
     case "get-user-global-metadata": return json({})
     case "get-single-post": return json({PostFound:{PostHashHex:hash,PosterPublicKeyBase58Check:poster,ImageURLs:[media]}})
     case "get-single-profile": {
@@ -358,4 +358,38 @@ test("owner can waive pending creator access without clearing or duplicating the
   assert.equal((await inspect()).status,"pending")
   assert.equal((await payment("reserve",quote.token)).pending,true)
   assert.deepEqual(blobs.get(path),record)
+})
+
+test("DECUS cent trial isolates reservations and receipts on the preview branch",async()=>{
+  blobs.clear()
+  tx=null
+  balance=100000000000
+  const key="BC1YLi3YU1jPgk4k6R5xvCKASZ1Ez27bej5VSDJUaTt1TLxBwTMiUL7"
+  process.env.VERCEL_GIT_COMMIT_REF="other"
+  const old=(await payment("status",undefined,key)).quote
+  assert.equal(old.amountNanos,31250000000)
+  assert.ok((await payment("reserve",old.token,key)).reserved)
+  process.env.VERCEL_GIT_COMMIT_REF="recovery-payment-preparation"
+  assert.equal((await payment()).quote.amountNanos,31250000000)
+  const status=()=>payment("status",undefined,key)
+  assert.ok((await status()).pending)
+  const start=Date.now()
+  Date.now=()=>start+700000
+  balance=215074763
+  const {quote}=await status()
+  assert.equal(quote.amountNanos,31250000)
+  assert.equal(quote.trial,true)
+  const token=quote.token
+  assert.ok((await payment("reserve",token,key)).reserved)
+  assert.ok((await status()).pending)
+  tx={TransactionType:"BASIC_TRANSFER",TransactionIDBase58Check:"3".repeat(55),BlockHashHex:hash,
+    TransactionMetadata:{TransactorPublicKeyBase58Check:key},ExtraData:{VIARecovery:token},
+    Outputs:[{PublicKeyBase58Check:recipient,AmountNanos:quote.amountNanos}],
+    BlockInfo:{Height:123,TimestampSecs:Date.now()/1000}}
+  const {entitlement}=await status()
+  assert.ok(pay.verifyCreatorEntitlement(entitlement,key))
+  process.env.VERCEL_ENV="production"
+  assert.equal(pay.verifyCreatorQuote(token,key),null)
+  assert.equal(pay.verifyCreatorEntitlement(entitlement,key),false)
+  assert.ok((await pay.paymentState(key,"status")).pending)
 })

@@ -29,6 +29,7 @@ function CreatorPaymentNotice({actor,dutch,preview=false}:{actor:string;dutch:bo
   const [message,setMessage] = useState("")
   const [failureNotice,setFailureNotice] = useState("")
   const [revision,recheck] = useState(0)
+  const [trial,setTrial] = useState<boolean>()
   const busy = useRef(false)
   const t = (nl:string,en:string) => dutch ? nl : en
   useEffect(()=>{
@@ -47,6 +48,11 @@ function CreatorPaymentNotice({actor,dutch,preview=false}:{actor:string;dutch:bo
           window.dispatchEvent(new Event("via:recovery:entitlement"))
           return
         }
+        setTrial(!!data.trial)
+        if (data.trialEnded) {
+          setMessage(t("Testperiode afgelopen.","Test period ended."))
+          return
+        }
         if (data.quote) {
           setQuote(data.quote)
           setMessage("")
@@ -55,7 +61,7 @@ function CreatorPaymentNotice({actor,dutch,preview=false}:{actor:string;dutch:bo
         if (data.insufficient) {
           setMessage(data.pending
             ? t("Onvoldoende saldo voor een nieuwe betaling. De eerdere poging is nog niet bevestigd. Betaal niet opnieuw.","Insufficient balance for a new payment. Previous attempt unconfirmed. Do not pay again.")
-            : t("Onvoldoende DESO-saldo voor $10 plus netwerkkosten. Er is geen betaling gestart.","Insufficient DESO balance for $10 plus network fees. No payment started."))
+            : t("Onvoldoende DESO-saldo voor de bijdrage plus netwerkkosten. Er is geen betaling gestart.","Insufficient DESO balance for the contribution plus network fees. No payment started."))
         } else {
           setMessage(t("Eerdere poging nog niet bevestigd. Betaal niet opnieuw.","Previous attempt unconfirmed. Do not pay again."))
         }
@@ -72,8 +78,8 @@ function CreatorPaymentNotice({actor,dutch,preview=false}:{actor:string;dutch:bo
     if (!quote || busy.current) return
     const amount = (quote.amountNanos / 1e9).toLocaleString(dutch ? "nl-NL" : "en-US", {maximumFractionDigits:9})
     if (!window.confirm(t(
-      "Nu " + amount + " DESO ($10) aan @Arnoud betalen? DeSo brengt ook netwerkkosten in rekening.",
-      "Send " + amount + " DESO ($10) to @Arnoud now? DeSo network fees also apply."
+      "Nu " + amount + " DESO (" + (quote.trial ? "test US$ 0,01" : "$10") + ") aan @Arnoud betalen? DeSo brengt ook netwerkkosten in rekening.",
+      "Send " + amount + " DESO (" + (quote.trial ? "test US$ 0.01" : "$10") + ") to @Arnoud now? DeSo network fees also apply."
     ))) return
     busy.current = true
     setFailureNotice("")
@@ -117,11 +123,11 @@ function CreatorPaymentNotice({actor,dutch,preview=false}:{actor:string;dutch:bo
   return <section className="mt-4 space-y-3 rounded-lg border border-neutral-600 p-4">
     <h2 className="font-semibold">{t("Eenmalige bijdrage voor Recovery","One-time Recovery contribution")}</h2>
     <p>{t("Voor herstel en archivering van uw eigen NFTz-bestanden tot en met 12 januari 2027.","For recovery and archiving of your own NFTz files through January 12, 2027.")}</p>
-    <p>$10 USD → @Arnoud {t("plus DeSo-netwerkkosten","plus DeSo network fees")}</p>
+    {(preview || trial !== undefined) && <p>{trial ? t("Echte testbetaling @DECUS · US$ 0,01","Real test payment @DECUS · US$ 0.01") : "$10 USD"} → @Arnoud {t("plus DeSo-netwerkkosten","plus DeSo network fees")}</p>}
     {!preview && <p role="status">{failureNotice || message || (!quote && t("Toegang controleren…","Checking access…"))}</p>}
     {quote && <><p className="break-all">@Arnoud · {quote.recipient}</p>
       <button className="rounded-lg bg-green-700 px-5 py-3 font-semibold text-white" type="button" onClick={pay}>
-        {t("Betaal $10 in DESO","Pay $10 in DESO")}
+        {quote.trial ? t("Betaal US$ 0,01 in DESO","Pay US$ 0.01 in DESO") : t("Betaal $10 in DESO","Pay $10 in DESO")}
       </button></>}
   </section>
 }

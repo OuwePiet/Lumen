@@ -1,6 +1,6 @@
 import { exemption, changeExemption } from "../../../recovery-exemptions"
 import { NextResponse } from "next/server"
-import { recoveryRate, recoveryProfile, inspectRecoveryPayment, paymentState, RECOVERY_RECIPIENT, RECOVERY_CREATOR_DEADLINE } from "../../../recovery-creator-payment"
+import { trialAccount, recoveryRate, recoveryProfile, inspectRecoveryPayment, paymentState, RECOVERY_RECIPIENT, RECOVERY_CREATOR_DEADLINE } from "../../../recovery-creator-payment"
 import { recoveryRole, recoveryOrigin } from "../../../recovery-access"
 export const dynamic = "force-dynamic"
 const reply = (data: object, status = 200) => NextResponse.json(data,{status,headers:{"Cache-Control":"no-store"}})
@@ -42,6 +42,6 @@ export async function POST(request: Request) {
     if (Date.now() >= RECOVERY_CREATOR_DEADLINE || recoveryRole(actor)) return reply({ok:true,paymentRequired:false})
     if (actor === RECOVERY_RECIPIENT || !["status","reserve","cancel"].includes(body.action)) return reply({ok:false},400)
     if ((await exemption(actor)).active) return reply({ok:true,paymentRequired:false})
-    return reply({ok:true,...await paymentState(actor,body.action,body.token)})
+    return reply({ok:true,...(trialAccount(actor)?{trial:true}:{}),...await paymentState(actor,body.action,body.token)})
   } catch { return reply({ok:false},503) }
 }

@@ -2,6 +2,7 @@
 import { viaModernIdentity } from "./deso-identity-modern"
 
 export type RecoveryQuote = {
+  trial?:boolean
   actor:string
   recipient:string
   amountNanos:number

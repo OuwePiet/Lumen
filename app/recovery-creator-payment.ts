@@ -3,7 +3,17 @@ import {listPrivateJson,putPrivateJson} from "./via-private-blob"
 import type { TransactionResponse } from "deso-protocol"
 import { createHmac, timingSafeEqual } from "node:crypto"
 
-type CreatorQuote = { actor: string; amountNanos: number; issuedAt: number; expiresAt: number }
+const trialEnd = Date.parse("2027-01-01T00:00:00+01:00")
+export function trialAccount(actor:string) {
+  return process.env.VERCEL_ENV === "preview" &&
+    process.env.VERCEL_GIT_COMMIT_REF === "recovery-payment-preparation" &&
+    actor === "BC1YLi3YU1jPgk4k6R5xvCKASZ1Ez27bej5VSDJUaTt1TLxBwTMiUL7"
+}
+function paymentPrefix(actor:string) {
+  return (trialAccount(actor) ? "via-recovery/decus-test/" : "via-recovery/2027/")+actor+"/"
+}
+
+type CreatorQuote = { trial?:boolean; actor: string; amountNanos: number; issuedAt: number; expiresAt: number }
 
 function quoteSecret(): string {
   const secret = process.env.VIA_RECOVERY_PAYMENT_SECRET || ""
@@ -13,7 +23,7 @@ function quoteSecret(): string {
 
 export function signCreatorQuote(quote: CreatorQuote): string {
   const payload = Buffer.from(JSON.stringify(quote)).toString("base64url")
-  return payload + "." + createHmac("sha256", quoteSecret()).update(payload).digest("base64url")
+  return payload + "." + createHmac("sha256", quoteSecret()).update(quote.trial ? "trial:"+payload : payload).digest("base64url")
 }
 
 export function verifyCreatorQuote(token: string, actor: string): CreatorQuote | null {
@@ -22,10 +32,12 @@ export function verifyCreatorQuote(token: string, actor: string): CreatorQuote |
     const parts = token.split(".")
     if (parts.length !== 2) return null
     const [payload, signature] = parts
-    const expected = createHmac("sha256", quoteSecret()).update(payload).digest()
+    const q = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"))
+    if (q.trial && !trialAccount(actor)) return null
+    const expected = createHmac("sha256", quoteSecret()).update(q.trial ? "trial:"+payload : payload).digest()
     const supplied = Buffer.from(signature, "base64url")
     if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) return null
-    const q = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"))
+
     if (q.actor !== actor || !Number.isSafeInteger(q.amountNanos) || q.amountNanos <= 0 ||
         !Number.isSafeInteger(q.issuedAt) || !Number.isSafeInteger(q.expiresAt) ||
         q.issuedAt > Date.now() || q.expiresAt <= q.issuedAt ||
@@ -39,9 +51,9 @@ export const RECOVERY_RECIPIENT = "BC1YLgBND6GqfWYb8HyY3hAm2UpT8aeFv2fX41sMPAu7u
 export const RECOVERY_PRICE_USD_CENTS = 1000
 export const RECOVERY_CREATOR_DEADLINE = Date.parse("2027-01-13T00:00:00+01:00")
 
-export function creatorPaymentAmount(centsPerDeso: number): number {
+export function creatorPaymentAmount(centsPerDeso: number, price = RECOVERY_PRICE_USD_CENTS): number {
   if (!Number.isFinite(centsPerDeso) || centsPerDeso <= 0) throw new Error("Invalid DeSo exchange rate")
-  const nanos = Math.ceil(RECOVERY_PRICE_USD_CENTS * 1_000_000_000 / centsPerDeso)
+  const nanos = Math.ceil(price * 1_000_000_000 / centsPerDeso)
   if (!Number.isSafeInteger(nanos) || nanos <= 0) throw new Error("Invalid payment amount")
   return nanos
 }
@@ -51,18 +63,21 @@ export async function issueCreatorQuote(actor: string) {
   if (process.env.VIA_RECOVERY_PAYMENT_ENABLED !== "true" || Date.now() >= RECOVERY_CREATOR_DEADLINE ||
       !/^BC1[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(actor) || actor === RECOVERY_RECIPIENT) throw new Error("Payment unavailable")
   quoteSecret()
-  const {amountNanos} = await recoveryRate()
+  const trial = trialAccount(actor)
+  const {cents} = await recoveryRate()
+  const amountNanos = creatorPaymentAmount(cents,trial ? 1 : RECOVERY_PRICE_USD_CENTS)
   const issuedAt = Date.now()
   if (issuedAt >= RECOVERY_CREATOR_DEADLINE) throw new Error("Recovery is free")
-  const quote = { actor, amountNanos,
-    issuedAt, expiresAt: Math.min(issuedAt + 600000, RECOVERY_CREATOR_DEADLINE) }
+  if (trial && issuedAt >= trialEnd) throw new Error("Trial ended")
+  const quote = { actor, amountNanos, ...(trial ? {trial:true} : {}),
+    issuedAt, expiresAt: Math.min(issuedAt + 600000, trial ? trialEnd : RECOVERY_CREATOR_DEADLINE) }
   return { ...quote, recipient: RECOVERY_RECIPIENT, token: signCreatorQuote(quote) }
 }
 
 // Entitlement is issued only after a confirmed payment and is bound to the payer.
 export function signCreatorEntitlement(actor: string, transactionId: string): string {
   const payload = Buffer.from(JSON.stringify({actor,transactionId,expiresAt:RECOVERY_CREATOR_DEADLINE})).toString("base64url")
-  return payload + "." + createHmac("sha256",quoteSecret()).update("recovery-entitlement:"+payload).digest("base64url")
+  return payload + "." + createHmac("sha256",quoteSecret()).update((trialAccount(actor) ? "trial-entitlement:" : "recovery-entitlement:")+payload).digest("base64url")
 }
 
 export function verifyCreatorEntitlement(token: string, actor: string): boolean {
@@ -71,7 +86,7 @@ export function verifyCreatorEntitlement(token: string, actor: string): boolean 
     const parts = token.split(".")
     if (parts.length !== 2) return false
     const [payload,signature] = parts
-    const expected = createHmac("sha256",quoteSecret()).update("recovery-entitlement:"+payload).digest()
+    const expected = createHmac("sha256",quoteSecret()).update((trialAccount(actor) ? "trial-entitlement:" : "recovery-entitlement:")+payload).digest()
     const supplied = Buffer.from(signature,"base64url")
     if (supplied.length !== expected.length || !timingSafeEqual(supplied,expected)) return false
     const data = JSON.parse(Buffer.from(payload,"base64url").toString("utf8"))
@@ -115,7 +130,7 @@ export function matchesCreatorPayment(tx:TransactionResponse, actor:string, toke
 
 // The ID lookup passes a nil block in backend/routes/exchange.go. The public
 // key index supplies BlockInfo and also lets us recover after a lost SDK reply.
-export async function confirmedId(actor:string, token:string) {
+export async function confirmedId(actor:string, token:string, blockUnconfirmed=false) {
   const quote = verifyCreatorQuote(token,actor)
   if (!quote) throw new Error("Invalid reservation")
   let cursor = 0
@@ -126,6 +141,7 @@ export async function confirmedId(actor:string, token:string) {
     const rows:TransactionResponse[] = page.Transactions
     if (!Array.isArray(rows)) throw new Error("Missing history")
     for (const tx of rows) {
+      if (blockUnconfirmed && tx.ExtraData?.VIARecovery === token) throw new Error("Previous payment found")
       if (!matchesCreatorPayment(tx,actor,token)) continue
       const id = tx.TransactionIDBase58Check
       const detail = await nodePost("v1/transaction-info",{TransactionIDBase58Check:id})
@@ -142,7 +158,7 @@ export async function confirmedId(actor:string, token:string) {
 
 // Read the active account only. The SDK still calculates and validates the final fee.
 export async function insufficientBalance(actor:string, amountNanos:number) {
-  const data = await nodePost("v0/get-users-stateless",{PublicKeysBase58Check:[actor],SkipForLeaderboard:true})
+  const data = await nodePost("v0/get-users-stateless",{PublicKeysBase58Check:[actor],SkipForLeaderboard:false})
   const user = data.UserList?.[0]
   if (user?.PublicKeyBase58Check !== actor || !Number.isSafeInteger(user.BalanceNanos) || user.BalanceNanos < 0)
     throw new Error("Cannot verify DeSo balance")
@@ -152,7 +168,7 @@ export async function insufficientBalance(actor:string, amountNanos:number) {
 // One immutable slot per attempt. Only an explicit pre-broadcast failure
 // advances the slot. An incomplete list can never overwrite an occupied slot.
 export async function paymentState(actor:string, action:string, token?:string) {
-  const prefix = "via-recovery/2027/"+actor+"/"
+  const prefix = paymentPrefix(actor)
   const records = await listPrivateJson(prefix,100)
   if (!records.ok) throw new Error("Storage unavailable")
   const rows = records.items as {slot:number; token?:string; cancelled?:string; entitlement?:string}[]
@@ -181,12 +197,25 @@ export async function paymentState(actor:string, action:string, token?:string) {
     const previous = verifyCreatorQuote(attempt.token,actor)
     return {pending:true,insufficient:previous ? await insufficientBalance(actor,previous.amountNanos) : false}
   }
+  if (trialAccount(actor)) {
+    if (Date.now() >= trialEnd) return {trialEnded:true}
+    // Never cancel or replace the original reservation for the full contribution.
+    const original = await listPrivateJson("via-recovery/2027/"+actor+"/",100)
+    if (!original.ok) throw new Error("Storage unavailable")
+    const prior = original.items as {token?:string; cancelled?:string; entitlement?:string}[]
+    for (const row of prior) {
+      if (row.entitlement) return {pending:true}
+      if (!row.token || prior.some(r=>r.cancelled === row.token)) continue
+      const old = verifyCreatorQuote(row.token,actor)
+      if (!old || old.expiresAt >= Date.now() || await confirmedId(actor,row.token,true)) return {pending:true}
+    }
+  }
   if (action === "status") {
     const quote = await issueCreatorQuote(actor)
     return await insufficientBalance(actor,quote.amountNanos) ? {insufficient:true} : {quote}
   }
   const quote = token && verifyCreatorQuote(token,actor)
-  if (action !== "reserve" || !quote || quote.expiresAt <= Date.now() ||
+  if (action !== "reserve" || !quote || !!quote.trial !== trialAccount(actor) || quote.expiresAt <= Date.now() ||
       rows.some(row=>row.cancelled === token)) return {expired:true}
   await checkRecipient()
   if (await insufficientBalance(actor,quote.amountNanos)) return {insufficient:true}
@@ -214,7 +243,7 @@ export async function recoveryProfile(username:string) {
 }
 
 export async function inspectRecoveryPayment(key:string) {
-  const records = await listPrivateJson("via-recovery/2027/"+key+"/",100)
+  const records = await listPrivateJson(paymentPrefix(key),100)
   if (!records.ok) throw new Error("Storage unavailable")
   const rows = records.items as {token?:string; cancelled?:string; entitlement?:string}[]
   if (rows.some(row=>row.entitlement && verifyCreatorEntitlement(row.entitlement,key))) return "paid"
