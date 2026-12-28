@@ -62,19 +62,13 @@ function CreatorPaymentNotice({actor,dutch,preview=false}:{actor:string;dutch:bo
           setMessage("")
           return
         }
-        if (data.pendingNanos && data.permissionUntil > Date.now()) {
-          const ready = await viaModernIdentity.recoveryPermission(actor,data.pendingNanos,false)
-          if (stopped) return
-          if (!busy.current) {
-            setPermissionQuote(ready ? undefined : {amountNanos:data.pendingNanos,expiresAt:data.permissionUntil})
-            setMessage(ready
-              ? t("Toestemming aanwezig. De eerdere betaling is nog niet bevestigd. Betaal niet opnieuw.","Permission available. Previous payment unconfirmed. Do not pay again.")
-              : t("Geen bevestigde betaling gevonden. U kunt alleen de toestemming bijwerken. De eerdere poging blijft geblokkeerd.","No confirmed payment found. You can update permission only. The previous attempt remains locked."))
-          }
+        // A submitted transfer consumes its permission before indexing finishes.
+        setPermissionQuote(undefined)
+        setQuote(undefined)
+        if (data.pending) {
+          setMessage(t("VIA controleert de betaling. Betaal niet opnieuw.","VIA is checking the payment. Do not pay again."))
         } else if (data.insufficient) {
-          setMessage(data.pending
-            ? t("Onvoldoende saldo voor een nieuwe betaling. De eerdere poging is nog niet bevestigd. Betaal niet opnieuw.","Insufficient balance for a new payment. Previous attempt unconfirmed. Do not pay again.")
-            : t("Onvoldoende DESO-saldo voor de bijdrage plus netwerkkosten. Er is geen betaling gestart.","Insufficient DESO balance for the contribution plus network fees. No payment started."))
+          setMessage(t("Onvoldoende DESO-saldo voor de bijdrage plus netwerkkosten. Er is geen betaling gestart.","Insufficient DESO balance for the contribution plus network fees. No payment started."))
         } else {
           setMessage(t("Eerdere poging nog niet bevestigd. Betaal niet opnieuw.","Previous attempt unconfirmed. Do not pay again."))
         }
@@ -133,7 +127,7 @@ function CreatorPaymentNotice({actor,dutch,preview=false}:{actor:string;dutch:bo
         await paymentRequest(actor,"cancel",quote.token,session)
         return
       }
-      setMessage(t("Wachten op DeSo Identity…","Waiting for DeSo Identity…"))
+      setMessage(t("Betaling versturen…","Sending payment…"))
       try {
         await sendRecoveryPayment(actor,quote)
       } catch (error) {

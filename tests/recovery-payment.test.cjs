@@ -181,9 +181,8 @@ test("two clicks call Identity once; denied and uncertain SDK outcomes survive r
   assert.equal(sends,0)
   assert.equal(blobs.size,0)
   permissions.length=0
-  const pendingAuthorize=await render(true)
-  await pendingAuthorize()
-  assert.deepEqual(permissions,[false,true])
+  assert.equal(await render(true),undefined)
+  assert.deepEqual(permissions,[])
   assert.equal(sends,0)
   assert.equal(blobs.size,0)
   identity.recoveryPermission=async()=>true
@@ -404,7 +403,7 @@ test("DECUS cent trial isolates reservations and receipts on the preview branch"
   assert.equal(quote.trial,true)
   const token=quote.token
   assert.ok((await payment("reserve",token,key)).reserved)
-  assert.equal((await status()).pendingNanos,31250000)
+  assert.equal((await status()).pending,true)
   tx={TransactionType:"BASIC_TRANSFER",TransactionIDBase58Check:"3".repeat(55),BlockHashHex:hash,
     TransactionMetadata:{TransactorPublicKeyBase58Check:key},ExtraData:{VIARecovery:token},
     Outputs:[{PublicKeyBase58Check:recipient,AmountNanos:quote.amountNanos}],
