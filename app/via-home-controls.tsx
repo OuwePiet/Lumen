@@ -512,7 +512,9 @@ export default function ViaHomeControls() {
             <div ref={accountMenuRef} key={key} className="via-home-grid-account-wrap" style={{ position: "relative", width: "100%", order: menuOrder("home") }}>
               <button type="button" onClick={() => { if (!session) { void openDeSoIdentity(); return }; refreshAccounts(); setAccountsOpen((open) => !open) }} disabled={status === "waiting"} aria-label={session ? t.switchAccount : t.login} title={session ? t.switchAccount : t.login} aria-expanded={session ? accountsOpen : undefined} aria-haspopup={session ? "menu" : undefined} style={{ ...buttonStyle, width: "100%", minHeight: "48px", justifyContent: "center", paddingInline: "9px", cursor: "pointer", gap: "7px" }}>
                 {session && avatar ? <img src={avatar} alt="" referrerPolicy="no-referrer" style={{ width: 28, height: 28, borderRadius: "50%", objectFit: "cover", flexShrink: 0 }} /> : session ? <UsersRound aria-hidden="true" size={18} /> : <img src="/via-logo-menu-transparent.png" alt="" aria-hidden="true" style={{ width: 28, height: 28, borderRadius: "50%", objectFit: "contain", flexShrink: 0 }} />}
-                <span>{session ? accountName : t.login}</span>
+                {session ? <span className="via-home-account-name" title={accountName}>
+                  <span>{accountName.slice(0,-5)}</span><span>{accountName.slice(-5)}</span>
+                </span> : <span>{t.login}</span>}
                 {session ? <ViaIdentityStatusMarks verified={Boolean(profile?.isVerified)} inactive={Boolean(profile?.isInactive)} viaRecognized={Boolean(profile?.viaRecognized)} compact language={language} interactive={false} /> : null}
               </button>
               {hasNewIdeas ? <Link prefetch={false} href="/owner#centrale-ideeenbus" aria-label="Nieuw idee: open Ideeënbus" title="Open nieuwe ideeën" style={{ position: "absolute", right: 3, top: "50%", transform: "translateY(-50%)", zIndex: 2, fontSize: 18, textDecoration: "none", lineHeight: 1 }}>💡</Link> : null}
@@ -615,6 +617,19 @@ export default function ViaHomeControls() {
           align-items: center !important;
           overflow-wrap: anywhere;
         }
+        @media (min-width: 1367px) {
+          .via-shell-home .via-home-controls { width: 344px !important; }
+        }
+        .via-shell-home .via-home-account-name {
+          display: inline-flex;
+          min-width: 0;
+          white-space: nowrap;
+          font-variant-numeric: tabular-nums;
+        }
+        .via-home-account-name > span:first-child { overflow: hidden; text-overflow: ellipsis; }
+        .via-home-account-name > span:last-child { flex: none; }
+        .via-shell-home .via-home-grid-account-wrap > button { gap: 4px !important; }
+        .via-shell-home .via-home-grid-account-wrap:has(.via-home-idea-shortcut) > button { padding-right: 25px !important; }
         .via-home-language-control { position: relative; width: 100%; }
          .via-home-grid-account-wrap:has(.via-home-grid-account-menu) { z-index: 200; }
         .via-home-grid-account-menu { position: absolute !important; left: 0; right: auto; top: calc(100% + 6px); width: min(218px, calc(100vw - 28px)) !important; max-height: 60vh; overflow-y: auto; box-sizing: border-box; padding: 5px !important; border-radius: 12px !important; background: rgba(4,15,10,.98) !important; backdrop-filter: blur(8px) !important; border: 1px solid rgba(143,212,169,.48) !important; box-shadow: 0 18px 44px rgba(0,0,0,.42) !important; }
