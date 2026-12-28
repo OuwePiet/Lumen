@@ -51,15 +51,10 @@ export async function issueCreatorQuote(actor: string) {
   if (process.env.VIA_RECOVERY_PAYMENT_ENABLED !== "true" || Date.now() >= RECOVERY_CREATOR_DEADLINE ||
       !/^BC1[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(actor) || actor === RECOVERY_RECIPIENT) throw new Error("Payment unavailable")
   quoteSecret()
-  await checkRecipient()
-  const response = await fetch("https://node.deso.org/api/v0/get-exchange-rate", {
-    cache: "no-store", redirect: "error", signal: AbortSignal.timeout(8000)
-  })
-  if (!response.ok) throw new Error("Exchange rate unavailable")
-  const data = await response.json()
+  const {amountNanos} = await recoveryRate()
   const issuedAt = Date.now()
   if (issuedAt >= RECOVERY_CREATOR_DEADLINE) throw new Error("Recovery is free")
-  const quote = { actor, amountNanos: creatorPaymentAmount(data.USDCentsPerDeSoExchangeRate),
+  const quote = { actor, amountNanos,
     issuedAt, expiresAt: Math.min(issuedAt + 600000, RECOVERY_CREATOR_DEADLINE) }
   return { ...quote, recipient: RECOVERY_RECIPIENT, token: signCreatorQuote(quote) }
 }
@@ -182,4 +177,33 @@ export async function paymentState(actor:string, action:string, token?:string) {
   await checkRecipient()
   const result = await putPrivateJson(prefix+slot+".json",{slot,token})
   return {reserved:result.ok}
+}
+
+// Owner previews never issue signed quotes or write reservations.
+export async function recoveryRate() {
+  await checkRecipient()
+  const response = await fetch("https://node.deso.org/api/v0/get-exchange-rate", {
+    cache: "no-store", redirect: "error", signal: AbortSignal.timeout(8000)
+  })
+  if (!response.ok) throw new Error("Exchange rate unavailable")
+  const data = await response.json()
+  const cents = data.USDCentsPerDeSoExchangeRate
+  return {cents,amountNanos:creatorPaymentAmount(cents),recipient:RECOVERY_RECIPIENT,checkedAt:Date.now()}
+}
+
+export async function recoveryProfile(username:string) {
+  const {Profile} = await nodePost("v0/get-single-profile",{Username:username})
+  if (Profile?.Username?.toLowerCase() !== username.toLowerCase() ||
+      !/^BC1[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(Profile.PublicKeyBase58Check)) throw new Error("Profile unavailable")
+  return {username:Profile.Username as string,key:Profile.PublicKeyBase58Check as string}
+}
+
+export async function inspectRecoveryPayment(key:string) {
+  const records = await listPrivateJson("via-recovery/2027/"+key+"/",100)
+  if (!records.ok) throw new Error("Storage unavailable")
+  const rows = records.items as {token?:string; cancelled?:string; entitlement?:string}[]
+  if (rows.some(row=>row.entitlement && verifyCreatorEntitlement(row.entitlement,key))) return "paid"
+  const attempt = rows.find(row=>row.token && !rows.some(other=>other.cancelled === row.token))
+  if (!attempt?.token) return "missing"
+  return await confirmedId(key,attempt.token) ? "paid" : "pending"
 }

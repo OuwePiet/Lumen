@@ -47,7 +47,11 @@ global.fetch = async (url,options)=>{
   switch(u.pathname.split("/").pop()){
     case "get-user-global-metadata": return json({})
     case "get-single-post": return json({PostFound:{PostHashHex:hash,PosterPublicKeyBase58Check:poster,ImageURLs:[media]}})
-    case "get-single-profile": return json({Profile:{Username:"Arnoud",PublicKeyBase58Check:recipient}})
+    case "get-single-profile": {
+      const Username=JSON.parse(options.body).Username
+      if (Username==="Creator") return json({Profile:{Username,PublicKeyBase58Check:actor}})
+      return json({Profile:{Username:"Arnoud",PublicKeyBase58Check:recipient}})
+    }
     case "get-exchange-rate": return json({USDCentsPerDeSoExchangeRate:32})
     case "transaction-info": return json({Transactions:tx?[JSON.parse(options.body).TransactionIDBase58Check?{...tx,BlockInfo:undefined}:tx]:[]})
     default: throw Error(url)
@@ -170,4 +174,62 @@ test("two clicks call Identity once; denied and uncertain SDK outcomes survive r
     assert.equal(typeof await render(),failure instanceof Error?"undefined":"function")
   }
   assert.equal(global.fetch,network)
+})
+
+test("owner rate and username lookup are read-only and never return credentials",async()=>{
+  blobs.clear()
+  process.env.VIA_RECOVERY_PAYMENT_ENABLED="true"
+  const lookup = {action:"admin-lookup",username:"Creator"}
+  const inspect = async()=> (await call("payment",lookup,owner)).json()
+  for (const body of [lookup,{action:"admin-rate"}]) {
+    for (const key of [actor,other]) assert.equal((await call("payment",body,key)).status,403)
+  }
+  assert.equal((await call("payment",{...lookup,username:"../x"},owner)).status,400)
+  const rate = await payment("admin-rate",undefined,owner)
+  assert.equal(rate.amountNanos,31250000000)
+  assert.equal(rate.token,undefined)
+  assert.equal((await inspect()).status,"missing")
+  assert.equal(blobs.size,0)
+  const {token} = (await payment()).quote
+  await payment("reserve",token)
+  assert.equal((await inspect()).status,"pending")
+  tx = {TransactionType:"BASIC_TRANSFER",TransactionIDBase58Check:"3".repeat(55),BlockHashHex:hash,
+    TransactionMetadata:{TransactorPublicKeyBase58Check:actor},ExtraData:{VIARecovery:token},
+    Outputs:[{PublicKeyBase58Check:recipient,AmountNanos:rate.amountNanos}],BlockInfo:{Height:123,TimestampSecs:Date.now()/1000}}
+  assert.deepEqual(await inspect(),{ok:true,username:"Creator",key:actor,status:"paid"})
+  assert.equal(blobs.size,1)
+  await payment()
+  tx=null
+  assert.deepEqual(await inspect(),{ok:true,username:"Creator",key:actor,status:"paid"})
+  assert.equal((await (await call("payment",{...lookup,username:"Arnoud"},owner)).json()).status,"exempt")
+})
+
+test("owner can switch all three previews with no active payment control",()=>{
+  const source = fs.readFileSync(require.resolve("../app/recovery-payment-admin.tsx"),"utf8")
+  const code = ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText
+  let mode=0,index
+  const hooks={useEffect(){},useState(initial){
+    if(index++===0) return [mode,value=>mode=value]
+    if(index===2) return [{cents:32,amountNanos:31250000000,recipient,checkedAt:Date.now()}]
+    return [initial]
+  }}
+  const exports={}
+  new Function("exports","require",code)(exports,name=>name==="react"?hooks:name==="react/jsx-runtime"?require(name):{})
+  function render(){
+    index=0
+    return exports.default({actor:owner,dutch:true})
+  }
+  function buttons(node){
+    if(Array.isArray(node)) return node.flatMap(buttons)
+    if(!node?.props) return []
+    return node.type==="button"?[node]:buttons(node.props.children)
+  }
+  for(const label of ["Onbetaald","Betaald","Vrijgesteld"]){
+    buttons(render()).find(b=>b.props.children===label).props.onClick()
+    const view=render()
+    assert.ok(buttons(view).find(b=>b.props.children===label).props["aria-pressed"])
+    const controls=buttons(view.props.children[4])
+    assert.equal(controls.length,label==="Onbetaald"?1:3)
+    assert.ok(controls.every(b=>b.props.disabled && !b.props.onClick))
+  }
 })

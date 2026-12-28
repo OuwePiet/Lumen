@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { paymentState, RECOVERY_RECIPIENT, RECOVERY_CREATOR_DEADLINE } from "../../../recovery-creator-payment"
+import { recoveryRate, recoveryProfile, inspectRecoveryPayment, paymentState, RECOVERY_RECIPIENT, RECOVERY_CREATOR_DEADLINE } from "../../../recovery-creator-payment"
 import { recoveryRole, recoveryOrigin } from "../../../recovery-access"
 export const dynamic = "force-dynamic"
 const reply = (data: object, status = 200) => NextResponse.json(data,{status,headers:{"Cache-Control":"no-store"}})
@@ -19,6 +19,16 @@ export async function POST(request: Request) {
       cache:"no-store",redirect:"error",signal:AbortSignal.timeout(8000)
     })
     if (!auth.ok) return reply({ok:false},403)
+    if (body.action === "admin-rate" || body.action === "admin-lookup") {
+      if (recoveryRole(actor) !== "owner") return reply({ok:false},403)
+      if (body.action === "admin-rate") return reply({ok:true,...await recoveryRate()})
+      if (typeof body.username !== "string" || !/^[a-zA-Z0-9_]{1,25}$/.test(body.username)) return reply({ok:false},400)
+      const profile = await recoveryProfile(body.username)
+      const role = recoveryRole(profile.key)
+      const status = role === "public" ? "free" : role || profile.key === RECOVERY_RECIPIENT
+        ? "exempt" : await inspectRecoveryPayment(profile.key)
+      return reply({ok:true,...profile,status})
+    }
     if (Date.now() >= RECOVERY_CREATOR_DEADLINE || recoveryRole(actor)) return reply({ok:true,paymentRequired:false})
     if (actor === RECOVERY_RECIPIENT || !["status","reserve","cancel"].includes(body.action)) return reply({ok:false},400)
     return reply({ok:true,...await paymentState(actor,body.action,body.token)})

@@ -1,0 +1,96 @@
+"use client"
+
+import {useEffect, useState, type ReactNode} from "react"
+import {viaModernIdentity} from "./deso-identity-modern"
+
+type Rate = {cents:number; amountNanos:number; recipient:string; checkedAt:number}
+type Result = {username:string; key:string; status:"paid"|"pending"|"missing"|"free"|"exempt"}
+
+async function readAdmin(actor:string, signal:AbortSignal, username?:string) {
+  const jwt = await viaModernIdentity.jwt()
+  const response = await fetch("/api/via/recovery-payment",{
+    method:"POST", cache:"no-store", signal,
+    headers:{"content-type":"application/json",authorization:"Bearer "+jwt,"x-via-public-key":actor},
+    body:JSON.stringify({action:username ? "admin-lookup":"admin-rate",username})
+  })
+  if (!response.ok || (await viaModernIdentity.currentUser())?.publicKey !== actor) throw new Error("Unavailable")
+  return response.json()
+}
+
+export default function RecoveryPaymentAdmin({actor,dutch,children}:{actor:string;dutch:boolean;children:ReactNode}) {
+  const t = (nl:string,en:string)=>dutch ? nl : en
+  const [mode,setMode] = useState(0)
+  const [rate,setRate] = useState<Rate|null>()
+  const [revision,refresh] = useState(0)
+  const [input,setInput] = useState("")
+  const [query,setQuery] = useState<{name:string}>()
+  const [result,setResult] = useState<Result|null>()
+  useEffect(()=>{
+    const controller = new AbortController()
+    setRate(undefined)
+    readAdmin(actor,controller.signal).then(data=>{
+      if (!controller.signal.aborted) setRate(data)
+    }).catch(()=>{if (!controller.signal.aborted) setRate(null)})
+    return ()=>controller.abort()
+  },[actor,revision])
+  useEffect(()=>{
+    if (!query) return
+    const controller = new AbortController()
+    readAdmin(actor,controller.signal,query.name).then(data=>{
+      if (!controller.signal.aborted) setResult(data)
+    }).catch(()=>{if (!controller.signal.aborted) setResult(null)})
+    return ()=>controller.abort()
+  },[actor,query])
+  const labels = {
+    paid:t("Betaling bevestigd","Payment confirmed"),
+    pending:t("Bevestiging onzeker. Niet opnieuw betalen.","Confirmation pending. Do not send again."),
+    missing:t("Geen bevestigd Recovery-bewijs gevonden.","No confirmed Recovery receipt found."),
+    exempt:t("Vrijgesteld","Exempt"),
+    free:t("Vrije toegang","Free access")
+  }
+  const button = "rounded-lg border border-neutral-600 px-4 py-2 hover:border-green-400 disabled:opacity-60"
+  const locale = dutch ? "nl-NL":"en-US"
+  const amount = rate && (rate.amountNanos/1e9).toLocaleString(locale,{maximumFractionDigits:9})
+  const free = Date.now() >= Date.parse("2027-01-13T00:00:00+01:00")
+  return <section className="mb-5 space-y-4 rounded-xl border border-neutral-600 p-5">
+    <h2 className="text-xl font-semibold">{t("Beheer · Recovery-betalingen","Admin · Recovery payments")}</h2>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <p role="status">{rate ? <>1 DESO = {(rate.cents/100).toLocaleString(locale,{minimumFractionDigits:2,maximumFractionDigits:8})} USD · $10 = <strong>{amount} DESO</strong> · {new Date(rate.checkedAt).toLocaleTimeString(locale)}</> :
+        rate === null ? t("Koers of ontvanger niet verifieerbaar.","Cannot verify rate or recipient.") : t("Koers ophalen…","Loading rate…")}</p>
+      <button type="button" className={button} disabled={rate===undefined} onClick={()=>refresh(n=>n+1)}>{t("Koers vernieuwen","Refresh rate")}</button>
+    </div>
+    <h3 className="font-semibold">{t("Bekijken als creator","Preview as creator")}</h3>
+    <div className="flex flex-wrap gap-2">
+      {[t("Onbetaald","Unpaid"),t("Betaald","Paid"),t("Vrijgesteld","Exempt")].map((label,i)=>
+        <button type="button" key={i} aria-pressed={mode===i} onClick={()=>setMode(i)}
+          className={button+(mode===i?" bg-green-800 text-white":"")}>{label}</button>)}
+    </div>
+    <div className="space-y-3 rounded-lg bg-neutral-900 p-4 text-white">
+      <p className="text-sm text-green-300">{t("Voorbeeld · Geen betaling of wijziging van toegang mogelijk.","Preview · Payments and access changes are disabled.")}</p>
+      {free ? <p>{labels.free}</p> : mode===0 ? <>
+        {children}
+        {rate && <><p className="break-all text-sm">@Arnoud · {rate.recipient}</p>
+          <button type="button" disabled className="rounded-lg bg-green-800 px-5 py-3 opacity-70">{t("Betaal","Send")} {amount} DESO</button></>}
+      </> : <>
+        <p>{mode===1 ? labels.paid : labels.exempt} · {t("Recovery opent zonder betaalstap.","Recovery opens without a payment step.")}</p>
+        <div className="flex flex-wrap gap-2">{[t("Zoeken en veiligstellen","Find and save"),t("Mijn bibliotheek","My library"),t("Herstellen","Restore")].map(label=>
+          <button type="button" key={label} disabled className={button}>{label}</button>)}</div>
+      </>}
+    </div>
+    <form className="space-y-2 border-t border-neutral-700 pt-4" onSubmit={event=>{
+      event.preventDefault()
+      const name=input.trim().replace(/^@/,"")
+      if (!name) return
+      setResult(undefined)
+      setQuery({name})
+    }}>
+      <label htmlFor="recovery-lookup" className="font-semibold">{t("Betalingsstatus op DeSo-gebruikersnaam","Payment status by DeSo username")}</label>
+      <div className="flex flex-wrap gap-2">
+        <input id="recovery-lookup" className="min-w-0 flex-1 rounded-lg border border-neutral-600 bg-transparent p-2" placeholder={t("@naam","@name")} value={input} maxLength={26} required pattern="@?[A-Za-z0-9_]{1,25}" onChange={event=>{setInput(event.target.value);setQuery(undefined);setResult(undefined)}}/>
+        <button type="submit" className={button} disabled={!!query && result===undefined}>{t("Controleren","Check")}</button>
+      </div>
+      <div role="status" className="break-all">{query && (result ? <><strong>@{result.username} · {labels[result.status]}</strong><p className="text-sm">{result.key}</p></> :
+        result===null ? t("Profiel of betaalstatus niet beschikbaar. Probeer opnieuw.","Profile or status unavailable. Try again.") : t("Controleren…","Checking…"))}</div>
+    </form>
+  </section>
+}
