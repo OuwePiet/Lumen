@@ -1,6 +1,6 @@
 "use client"
 
-import { identity, type AccessGroupEntryResponse, type NewMessageEntryResponse } from "deso-protocol"
+import { identity, sendDeso, type AccessGroupEntryResponse, type NewMessageEntryResponse } from "deso-protocol"
 import { SDK_ACTIVE_PUBLIC_KEY, SDK_IDENTITY_USERS, VIA_IDENTITY_EVENT } from "./deso-identity-session"
 
 
@@ -24,6 +24,8 @@ export type ViaModernIdentityAdapter = {
 
   encryptMessage(recipientPublicKey: string, message: string): Promise<string>
   decryptMessage(message: NewMessageEntryResponse, groups?: AccessGroupEntryResponse[]): Promise<string>
+  sendDeso(params: Parameters<typeof sendDeso>[0]): ReturnType<typeof sendDeso>
+  recoveryPermission(actor:string, nanos:number, request:boolean): Promise<boolean>
   jwt(): Promise<string>
 }
 
@@ -105,6 +107,23 @@ export const viaModernIdentity: ViaModernIdentityAdapter = {
   encryptMessage(recipientPublicKey, message) { ensureConfigured(); return identity.encryptMessage(recipientPublicKey, message) },
   async decryptMessage(message, groups = []) {
     ensureConfigured(); return (await identity.decryptMessage(message, groups)).DecryptedMessage
+  },
+  async recoveryPermission(actor,nanos,request) {
+    ensureConfigured()
+    if (!Number.isSafeInteger(nanos) || nanos <= 0 ||
+        (await identity.snapshot()).currentUser?.publicKey !== actor) throw new Error("Invalid payment session")
+    // Allow one transfer with a small fee margin. The SDK still checks the exact transaction.
+    const limits = {GlobalDESOLimit:nanos+5000, TransactionCountLimitMap:{BASIC_TRANSFER:1}}
+    if (await identity.hasPermissions(limits)) return true
+    if (!request) return false
+    await identity.requestPermissions({GlobalDESOLimit:nanos+10000,TransactionCountLimitMap:{BASIC_TRANSFER:1,AUTHORIZE_DERIVED_KEY:1}})
+    return (await identity.snapshot()).currentUser?.publicKey === actor && !!(await identity.hasPermissions(limits))
+  },
+  async sendDeso(params) {
+    ensureConfigured()
+    const { currentUser } = await identity.snapshot()
+    if (!currentUser || currentUser.publicKey !== params.SenderPublicKeyBase58Check) throw new Error("Active DeSo account changed")
+    return sendDeso(params)
   },
   jwt() { ensureConfigured(); return identity.jwt() },
 }

@@ -1,7 +1,19 @@
 import "server-only"
+import {listPrivateJson,putPrivateJson} from "./via-private-blob"
+import type { TransactionResponse } from "deso-protocol"
 import { createHmac, timingSafeEqual } from "node:crypto"
 
-type CreatorQuote = { actor: string; amountNanos: number; issuedAt: number; expiresAt: number }
+// Retain read access to the completed preview test only.
+export function trialAccount(actor:string) {
+  return process.env.VERCEL_ENV === "preview" &&
+    process.env.VERCEL_GIT_COMMIT_REF === "recovery-payment-preparation" &&
+    actor === "BC1YLi3YU1jPgk4k6R5xvCKASZ1Ez27bej5VSDJUaTt1TLxBwTMiUL7"
+}
+function paymentPrefix(actor:string) {
+  return (trialAccount(actor) ? "via-recovery/decus-test/" : "via-recovery/2027/")+actor+"/"
+}
+
+type CreatorQuote = { trial?:boolean; actor: string; amountNanos: number; issuedAt: number; expiresAt: number }
 
 function quoteSecret(): string {
   const secret = process.env.VIA_RECOVERY_PAYMENT_SECRET || ""
@@ -11,7 +23,7 @@ function quoteSecret(): string {
 
 export function signCreatorQuote(quote: CreatorQuote): string {
   const payload = Buffer.from(JSON.stringify(quote)).toString("base64url")
-  return payload + "." + createHmac("sha256", quoteSecret()).update(payload).digest("base64url")
+  return payload + "." + createHmac("sha256", quoteSecret()).update(quote.trial ? "trial:"+payload : payload).digest("base64url")
 }
 
 export function verifyCreatorQuote(token: string, actor: string): CreatorQuote | null {
@@ -20,10 +32,12 @@ export function verifyCreatorQuote(token: string, actor: string): CreatorQuote |
     const parts = token.split(".")
     if (parts.length !== 2) return null
     const [payload, signature] = parts
-    const expected = createHmac("sha256", quoteSecret()).update(payload).digest()
+    const q = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"))
+    if (q.trial && !trialAccount(actor)) return null
+    const expected = createHmac("sha256", quoteSecret()).update(q.trial ? "trial:"+payload : payload).digest()
     const supplied = Buffer.from(signature, "base64url")
     if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) return null
-    const q = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"))
+
     if (q.actor !== actor || !Number.isSafeInteger(q.amountNanos) || q.amountNanos <= 0 ||
         !Number.isSafeInteger(q.issuedAt) || !Number.isSafeInteger(q.expiresAt) ||
         q.issuedAt > Date.now() || q.expiresAt <= q.issuedAt ||
@@ -46,25 +60,20 @@ export function creatorPaymentAmount(centsPerDeso: number): number {
 
 // Quotes use the official DeSo rate; the client cannot supply an amount.
 export async function issueCreatorQuote(actor: string) {
-  if (process.env.VIA_RECOVERY_PAYMENT_ENABLED !== "true" || Date.now() >= RECOVERY_CREATOR_DEADLINE ||
+  if (trialAccount(actor) || process.env.VIA_RECOVERY_PAYMENT_ENABLED !== "true" || Date.now() >= RECOVERY_CREATOR_DEADLINE ||
       !/^BC1[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(actor) || actor === RECOVERY_RECIPIENT) throw new Error("Payment unavailable")
   quoteSecret()
-  const response = await fetch("https://node.deso.org/api/v0/get-exchange-rate", {
-    cache: "no-store", redirect: "error", signal: AbortSignal.timeout(8000)
-  })
-  if (!response.ok) throw new Error("Exchange rate unavailable")
-  const data = await response.json()
+  const {amountNanos} = await recoveryRate()
   const issuedAt = Date.now()
   if (issuedAt >= RECOVERY_CREATOR_DEADLINE) throw new Error("Recovery is free")
-  const quote = { actor, amountNanos: creatorPaymentAmount(data.USDCentsPerDeSoExchangeRate),
-    issuedAt, expiresAt: Math.min(issuedAt + 600000, RECOVERY_CREATOR_DEADLINE) }
+  const quote = { actor, amountNanos, issuedAt, expiresAt: Math.min(issuedAt + 600000, RECOVERY_CREATOR_DEADLINE) }
   return { ...quote, recipient: RECOVERY_RECIPIENT, token: signCreatorQuote(quote) }
 }
 
 // Entitlement is issued only after a confirmed payment and is bound to the payer.
 export function signCreatorEntitlement(actor: string, transactionId: string): string {
   const payload = Buffer.from(JSON.stringify({actor,transactionId,expiresAt:RECOVERY_CREATOR_DEADLINE})).toString("base64url")
-  return payload + "." + createHmac("sha256",quoteSecret()).update("recovery-entitlement:"+payload).digest("base64url")
+  return payload + "." + createHmac("sha256",quoteSecret()).update((trialAccount(actor) ? "trial-entitlement:" : "recovery-entitlement:")+payload).digest("base64url")
 }
 
 export function verifyCreatorEntitlement(token: string, actor: string): boolean {
@@ -73,7 +82,7 @@ export function verifyCreatorEntitlement(token: string, actor: string): boolean 
     const parts = token.split(".")
     if (parts.length !== 2) return false
     const [payload,signature] = parts
-    const expected = createHmac("sha256",quoteSecret()).update("recovery-entitlement:"+payload).digest()
+    const expected = createHmac("sha256",quoteSecret()).update((trialAccount(actor) ? "trial-entitlement:" : "recovery-entitlement:")+payload).digest()
     const supplied = Buffer.from(signature,"base64url")
     if (supplied.length !== expected.length || !timingSafeEqual(supplied,expected)) return false
     const data = JSON.parse(Buffer.from(payload,"base64url").toString("utf8"))
@@ -82,30 +91,154 @@ export function verifyCreatorEntitlement(token: string, actor: string): boolean 
   } catch { return false }
 }
 
-// A signed quote and its confirmed chain transaction form an actor-bound receipt.
-// Reusing the same receipt for the same actor is intentionally idempotent.
-export async function verifyCreatorReceipt(actor: string, token: string, transactionId: string): Promise<boolean> {
-  if (Date.now() >= RECOVERY_CREATOR_DEADLINE) return false
-  const quote = verifyCreatorQuote(token, actor)
-  if (!quote) return false
-  return readConfirmedCreatorPayment(transactionId, actor, quote)
+async function nodePost(path:string, body:object) {
+  const response = await fetch("https://node.deso.org/api/"+path, {
+    method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify(body),
+    cache:"no-store", redirect:"error", signal:AbortSignal.timeout(8000)
+  })
+  if (!response.ok) throw new Error("DeSo unavailable")
+  const data = await response.json()
+  if (data.Error) throw new Error("Invalid DeSo response")
+  return data
 }
 
-// Normalized evidence must originate from a verified confirmed chain transaction.
-export function matchesCreatorPayment(evidence: {sender:string; recipient:string; amountNanos:number; confirmed:boolean; timestampMs:number; transactionId:string}, actor:string, quote:{amountNanos:number; issuedAt:number; expiresAt:number}, now = Date.now()): boolean {
-  return now < RECOVERY_CREATOR_DEADLINE && /^BC1[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(actor) && actor !== RECOVERY_RECIPIENT && evidence.sender === actor && evidence.recipient === RECOVERY_RECIPIENT && evidence.confirmed === true && /^[1-9A-HJ-NP-Za-km-z]{40,70}$/i.test(evidence.transactionId) && Number.isSafeInteger(quote.amountNanos) && quote.amountNanos > 0 && Number.isSafeInteger(evidence.amountNanos) && evidence.amountNanos === quote.amountNanos && Number.isFinite(evidence.timestampMs) && evidence.timestampMs >= quote.issuedAt && evidence.timestampMs <= quote.expiresAt && evidence.timestampMs <= now && evidence.timestampMs < RECOVERY_CREATOR_DEADLINE
+export async function checkRecipient() {
+  const {Profile} = await nodePost("v0/get-single-profile",{Username:"Arnoud"})
+  if (Profile?.Username?.toLowerCase() !== "arnoud" || Profile.PublicKeyBase58Check !== RECOVERY_RECIPIENT)
+    throw new Error("Recipient mismatch")
 }
-export async function readConfirmedCreatorPayment(transactionId: string, actor: string, quote: {amountNanos:number;issuedAt:number;expiresAt:number}): Promise<boolean> {
-  if (!/^[1-9A-HJ-NP-Za-km-z]{40,70}$/.test(transactionId)) return false
-  try {
-    const response = await fetch("https://node.deso.org/api/v1/transaction-info", {method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({TransactionIDBase58Check:transactionId,IsMempool:false}),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(8000)})
-    if (!response.ok) return false
-    const data = await response.json()
-    if (data.Error || !Array.isArray(data.Transactions)) return false
-    const tx = data.Transactions.find((t: any) => t.TransactionIDBase58Check === transactionId)
-    if (!tx || tx.TransactionType !== "BASIC_TRANSFER" || !/^[a-f0-9]{64}$/i.test(tx.BlockHashHex || "") || /^0+$/.test(tx.BlockHashHex) || !Number.isSafeInteger(tx.BlockInfo?.Height) || tx.BlockInfo.Height <= 0 || !Array.isArray(tx.Outputs)) return false
-    const outputs = tx.Outputs.filter((o: any) => o.PublicKeyBase58Check === RECOVERY_RECIPIENT)
-    if (!outputs.length || outputs.some((o: any) => !Number.isSafeInteger(o.AmountNanos) || o.AmountNanos <= 0)) return false
-    return matchesCreatorPayment({sender:tx.TransactionMetadata?.TransactorPublicKeyBase58Check,recipient:RECOVERY_RECIPIENT,amountNanos:outputs.reduce((sum:number,o:any)=>sum+o.AmountNanos,0),confirmed:true,timestampMs:tx.BlockInfo.TimestampSecs*1000,transactionId},actor,quote)
-  } catch { return false }
+
+export function matchesCreatorPayment(tx:TransactionResponse, actor:string, token:string) {
+  const quote = verifyCreatorQuote(token,actor)
+  const block = tx.BlockInfo
+  if (!quote || actor === RECOVERY_RECIPIENT || tx.TransactionType !== "BASIC_TRANSFER" ||
+      tx.TransactionMetadata?.TransactorPublicKeyBase58Check !== actor ||
+      tx.ExtraData?.VIARecovery !== token || !/^[1-9A-HJ-NP-Za-km-z]{40,70}$/.test(tx.TransactionIDBase58Check) ||
+      !/^(?!0{64})[a-f0-9]{64}$/i.test(tx.BlockHashHex) ||
+      !block || !Number.isSafeInteger(block.Height) || block.Height <= 0 ||
+      !Number.isSafeInteger(block.TimestampSecs) || block.TimestampSecs < Math.floor(quote.issuedAt/1000) ||
+      block.TimestampSecs*1000 > Date.now() || !Array.isArray(tx.Outputs)) return false
+  // Expiry gates submission. A late block must still unlock an already paid account.
+  const outputs = tx.Outputs.filter(o => o.PublicKeyBase58Check === RECOVERY_RECIPIENT)
+  return outputs.every(o => Number.isSafeInteger(o.AmountNanos) && o.AmountNanos > 0) &&
+    outputs.reduce((total,o)=>total+o.AmountNanos,0) === quote.amountNanos
+}
+
+// The ID lookup passes a nil block in backend/routes/exchange.go. The public
+// key index supplies BlockInfo and also lets us recover after a lost SDK reply.
+export async function confirmedId(actor:string, token:string) {
+  const quote = verifyCreatorQuote(token,actor)
+  if (!quote) throw new Error("Invalid reservation")
+  let cursor = 0
+  for (;;) {
+    const page = await nodePost("v1/transaction-info",{
+      PublicKeyBase58Check:actor, LastPublicKeyTransactionIndex:cursor, Limit:50
+    })
+    const rows:TransactionResponse[] = page.Transactions
+    if (!Array.isArray(rows)) throw new Error("Missing history")
+    for (const tx of rows) {
+      if (!matchesCreatorPayment(tx,actor,token)) continue
+      const id = tx.TransactionIDBase58Check
+      const detail = await nodePost("v1/transaction-info",{TransactionIDBase58Check:id})
+      const record = detail.Transactions?.[0]
+      if (record?.TransactionIDBase58Check === id && record.BlockHashHex === tx.BlockHashHex &&
+          matchesCreatorPayment({...record,BlockInfo:tx.BlockInfo},actor,token)) return id
+    }
+    const next = page.LastPublicKeyTransactionIndex
+    if (!Number.isSafeInteger(next) || next <= 0 || (cursor && next >= cursor) ||
+        rows.some(tx => tx.BlockInfo && tx.BlockInfo.TimestampSecs < Math.floor(quote.issuedAt/1000))) return null
+    cursor = next
+  }
+}
+
+// Read the active account only. The SDK still calculates and validates the final fee.
+export async function insufficientBalance(actor:string, amountNanos:number) {
+  const data = await nodePost("v0/get-users-stateless",{PublicKeysBase58Check:[actor],SkipForLeaderboard:false})
+  const user = data.UserList?.[0]
+  if (user?.PublicKeyBase58Check !== actor || !Number.isSafeInteger(user.BalanceNanos) || user.BalanceNanos < 0)
+    throw new Error("Cannot verify DeSo balance")
+  return user.BalanceNanos <= amountNanos
+}
+
+// One immutable slot per attempt.
+export async function paymentState(actor:string, action:string, token?:string) {
+  const prefix = paymentPrefix(actor)
+  const records = await listPrivateJson(prefix,100)
+  if (!records.ok) throw new Error("Storage unavailable")
+  const rows = records.items as {slot:number; token?:string; cancelled?:string; entitlement?:string}[]
+  const paid = rows.find(row=>row.entitlement && verifyCreatorEntitlement(row.entitlement,actor))
+  if (paid) return {entitlement:paid.entitlement}
+  let slot = 0
+  for (;;) {
+    const attempt = rows.find(row=>row.slot === slot && row.token)
+    if (!attempt?.token) break
+    if (rows.some(row=>row.slot === slot && row.cancelled === attempt.token)) {
+      slot++
+      continue
+    }
+    const id = await confirmedId(actor,attempt.token)
+    if (id) {
+      const entitlement = signCreatorEntitlement(actor,id)
+      await putPrivateJson(prefix+"paid.json",{entitlement})
+      return {entitlement}
+    }
+    // Check both historical slots for late confirmation without allowing another attempt.
+    if (trialAccount(actor)) {
+      slot++
+      continue
+    }
+    if (action === "cancel" && token === attempt.token) {
+      const result = await putPrivateJson(prefix+slot+"-cancel.json",{slot,cancelled:token})
+      if (!result.ok) throw new Error("Cancellation not recorded")
+      return {cancelled:true}
+    }
+    // A lower balance can also follow a successful transfer. Never unlock a retry on that basis.
+    const previous = verifyCreatorQuote(attempt.token,actor)
+    return {pending:true,insufficient:previous ? await insufficientBalance(actor,previous.amountNanos) : false}
+  }
+  if (trialAccount(actor)) return {trialEnded:true}
+  if (action === "status") {
+    const quote = await issueCreatorQuote(actor)
+    return await insufficientBalance(actor,quote.amountNanos) ? {insufficient:true} : {quote}
+  }
+  const quote = token && verifyCreatorQuote(token,actor)
+  if (action !== "reserve" || !quote || quote.trial || quote.expiresAt <= Date.now() ||
+      rows.some(row=>row.cancelled === token)) return {expired:true}
+  await checkRecipient()
+  if (await insufficientBalance(actor,quote.amountNanos)) return {insufficient:true}
+  const result = await putPrivateJson(prefix+slot+".json",{slot,token})
+  return {reserved:result.ok}
+}
+
+// Owner previews never issue signed quotes or write reservations.
+export async function recoveryRate() {
+  await checkRecipient()
+  const response = await fetch("https://node.deso.org/api/v0/get-exchange-rate", {
+    cache: "no-store", redirect: "error", signal: AbortSignal.timeout(8000)
+  })
+  if (!response.ok) throw new Error("Exchange rate unavailable")
+  const data = await response.json()
+  const cents = data.USDCentsPerDeSoExchangeRate
+  return {cents,amountNanos:creatorPaymentAmount(cents),recipient:RECOVERY_RECIPIENT,checkedAt:Date.now()}
+}
+
+export async function recoveryProfile(username:string) {
+  const {Profile} = await nodePost("v0/get-single-profile",{Username:username})
+  if (Profile?.Username?.toLowerCase() !== username.toLowerCase() ||
+      !/^BC1[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(Profile.PublicKeyBase58Check)) throw new Error("Profile unavailable")
+  return {username:Profile.Username as string,key:Profile.PublicKeyBase58Check as string}
+}
+
+export async function inspectRecoveryPayment(key:string) {
+  const records = await listPrivateJson(paymentPrefix(key),100)
+  if (!records.ok) throw new Error("Storage unavailable")
+  const rows = records.items as {token?:string; cancelled?:string; entitlement?:string}[]
+  if (rows.some(row=>row.entitlement && verifyCreatorEntitlement(row.entitlement,key))) return "paid"
+  let pending = false
+  for (const row of rows) {
+    if (!row.token || rows.some(other=>other.cancelled === row.token)) continue
+    if (await confirmedId(key,row.token)) return "paid"
+    pending = true
+  }
+  return pending ? "pending" : "missing"
 }

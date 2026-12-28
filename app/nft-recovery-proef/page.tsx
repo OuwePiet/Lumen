@@ -1,5 +1,6 @@
 "use client"
 import { viaModernIdentity } from "../deso-identity-modern"
+import RecoveryPaymentAdmin from "../recovery-payment-admin"
 import RecoveryPinataPanel from "../recovery-pinata-panel"
 import { prepareGooglePicker, chooseGoogleFolder, uploadRecoveryZip, renewGoogleToken, chooseRecoveryArchives, readRecoveryArchive, ensureRecoveryFolder, saveRecoveryEntry } from "../recovery-google-drive"
 import { useEffect, useRef, useState } from "react"
@@ -8,7 +9,160 @@ import { getSingleProfile, getProfiles } from "deso-protocol"
 import { readRecoveryCreated } from "../nft-recovery-read"
 import { useNftRecoveryAccount } from "../use-nft-recovery-account"
 
-function CreatorPaymentNotice({preview=false}:{preview?:boolean}) { if (Date.now() >= Date.parse("2027-01-13T00:00:00+01:00")) return null; return (<details className="mt-4 rounded-lg border border-neutral-600 p-4"><summary className="cursor-pointer font-semibold">{preview ? "Betaalmenu bekijken" : "Toegang voor creators"}</summary><p className="mt-3">Om het NFTz-erfgoed veilig te stellen, zijn door Arnoud kosten gemaakt voor Pinata en door VIA voor ontwikkeling, herstel en archivering.</p><p className="mt-3 font-semibold">Eenmalige bijdrage: $10 in DESO, rechtstreeks aan @Arnoud.</p><p>Na bevestigde betaling: toegang tot uw eigen bestanden tot en met 12 januari 2027.</p><p className="mt-3">Betalen is nog niet beschikbaar. Wacht tot de toegangscontrole is geactiveerd.</p></details>) }
+import { paymentFailure, sendRecoveryPayment, type RecoveryQuote } from "../recovery-send-deso"
+
+const receipts = new Map<string,string>()
+
+async function paymentRequest(actor:string, action:string, token?:string, session?:string) {
+  const jwt = session ?? await viaModernIdentity.jwt()
+  const response = await fetch("/api/via/recovery-payment",{
+    method:"POST",cache:"no-store",signal:AbortSignal.timeout(25000),
+    headers:{"content-type":"application/json",authorization:"Bearer "+jwt,"x-via-public-key":actor},
+    body:JSON.stringify({action,token})
+  })
+  if (!response.ok || (!session && (await viaModernIdentity.currentUser())?.publicKey !== actor)) throw new Error("Payment unavailable")
+  return response.json()
+}
+
+function CreatorPaymentNotice({actor,dutch,preview=false}:{actor:string;dutch:boolean;preview?:boolean}) {
+  const [quote,setQuote] = useState<RecoveryQuote>()
+  const [message,setMessage] = useState("")
+  const [failureNotice,setFailureNotice] = useState("")
+  const [revision,recheck] = useState(0)
+  const [showPrice,setShowPrice] = useState<boolean>()
+  const [permissionQuote,setPermissionQuote] = useState<Pick<RecoveryQuote,"amountNanos"|"expiresAt">>()
+  const busy = useRef(false)
+  const t = (nl:string,en:string) => dutch ? nl : en
+  useEffect(()=>{
+    if (preview || Date.now() >= Date.parse("2027-01-13T00:00:00+01:00")) return
+    let stopped = false
+    let timer:ReturnType<typeof setTimeout>
+    async function check() {
+      try {
+        const data = await paymentRequest(actor,"status")
+        if (stopped) return
+        if (data.entitlement || data.paymentRequired === false) {
+          if (data.entitlement) {
+            receipts.set(actor,data.entitlement)
+            try { localStorage.setItem("via-recovery-entitlement:"+actor,data.entitlement) } catch {}
+          }
+          window.dispatchEvent(new Event("via:recovery:entitlement"))
+          return
+        }
+        setShowPrice(!data.trial && !data.trialEnded)
+        if (data.trialEnded) {
+          setMessage(t("Testperiode afgelopen.","Test period ended."))
+          return
+        }
+        if (data.quote) {
+          const ready = await viaModernIdentity.recoveryPermission(actor,data.quote.amountNanos,false)
+          if (stopped) return
+          if (ready) setQuote(data.quote)
+          else setPermissionQuote(data.quote)
+          setMessage("")
+          return
+        }
+        // A submitted transfer consumes its permission before indexing finishes.
+        setPermissionQuote(undefined)
+        setQuote(undefined)
+        if (data.pending) {
+          setMessage(t("VIA controleert de betaling. Betaal niet opnieuw.","VIA is checking the payment. Do not pay again."))
+        } else if (data.insufficient) {
+          setMessage(t("Onvoldoende DESO-saldo voor de bijdrage plus netwerkkosten. Er is geen betaling gestart.","Insufficient DESO balance for the contribution plus network fees. No payment started."))
+        } else {
+          setMessage(t("Eerdere poging nog niet bevestigd. Betaal niet opnieuw.","Previous attempt unconfirmed. Do not pay again."))
+        }
+      } catch {
+        if (stopped) return
+        setMessage(t("Controle mislukt. We proberen het opnieuw.","Check failed. Retrying."))
+      }
+      timer = setTimeout(check,10000)
+    }
+    void check()
+    return ()=>{stopped=true; clearTimeout(timer)}
+  },[actor,preview,revision])
+  async function authorize() {
+    if (!permissionQuote || busy.current) return
+    busy.current = true
+    setFailureNotice("")
+    setMessage(t("Wachten op DeSo Identity…","Waiting for DeSo Identity…"))
+    const timer = setTimeout(()=>setMessage(t("Geen antwoord van DeSo. Controleer of Safari het venster blokkeert. Er is geen betaling gestart.","No DeSo response. Check whether Safari blocked the window. No payment started.")),15000)
+    try {
+      if (Date.now() < permissionQuote.expiresAt)
+        await viaModernIdentity.recoveryPermission(actor,permissionQuote.amountNanos,true)
+    } catch {
+      setFailureNotice(t("Toestemming niet bevestigd. Geen betaling gestart.","Permission unconfirmed. No payment started."))
+    } finally {
+      clearTimeout(timer)
+      busy.current = false
+      setPermissionQuote(undefined)
+      setMessage("")
+      recheck(n=>n+1)
+    }
+  }
+  async function pay() {
+    if (!quote || busy.current) return
+    const amount = (quote.amountNanos / 1e9).toLocaleString(dutch ? "nl-NL" : "en-US", {maximumFractionDigits:9})
+    if (!window.confirm(t(
+      "Nu " + amount + " DESO ($10) aan @Arnoud betalen? DeSo brengt ook netwerkkosten in rekening.",
+      "Send " + amount + " DESO ($10) to @Arnoud now? DeSo network fees also apply."
+    ))) return
+    busy.current = true
+    setFailureNotice("")
+    setQuote(undefined)
+    setMessage(t("Saldo controleren…","Checking balance…"))
+    let timedOut = false
+    const watchdog = setTimeout(()=>{
+      timedOut = true
+      setMessage(t("Status onzeker. Betaal niet opnieuw.","Status uncertain. Do not pay again."))
+      recheck(n=>n+1)
+    },30000)
+    try {
+      const session = await viaModernIdentity.jwt()
+      if ((await viaModernIdentity.currentUser())?.publicKey !== actor) return
+      if (timedOut) return
+      const result = await paymentRequest(actor,"reserve",quote.token,session)
+      if (!result.reserved) return
+      if (timedOut) {
+        await paymentRequest(actor,"cancel",quote.token,session)
+        return
+      }
+      setMessage(t("Betaling versturen…","Sending payment…"))
+      try {
+        await sendRecoveryPayment(actor,quote)
+      } catch (error) {
+        const failure = paymentFailure(error)
+        if (failure !== "unknown") {
+          await paymentRequest(actor,"cancel",quote.token,session)
+          setFailureNotice(failure === "balance" ? t("Onvoldoende saldo.","Insufficient balance.") : t("Betaling afgebroken.","Payment cancelled."))
+        }
+      }
+    } catch {
+      setMessage(t("Status onzeker. Controle loopt.","Status uncertain. Checking."))
+    } finally {
+      clearTimeout(watchdog)
+      busy.current = false
+      recheck(n=>n+1)
+    }
+  }
+  if (Date.now() >= Date.parse("2027-01-13T00:00:00+01:00")) return null
+  return <section className="mt-4 space-y-3 rounded-lg border border-neutral-600 p-4">
+    <h2 className="font-semibold">{t("Eenmalige bijdrage voor Recovery","One-time Recovery contribution")}</h2>
+    <p>{t("Voor herstel en archivering van uw eigen NFTz-bestanden tot en met 12 januari 2027.","For recovery and archiving of your own NFTz files through January 12, 2027.")}</p>
+    {(preview || showPrice) && <p>$10 USD → @Arnoud {t("plus DeSo-netwerkkosten","plus DeSo network fees")}</p>}
+    {!preview && <p role="status">{failureNotice || message || (!quote && !permissionQuote && t("Toegang controleren…","Checking access…"))}</p>}
+    {permissionQuote && <div>
+      <p>{t("DeSo vraagt toestemming voor één overboeking. De limiet inclusief kostenruimte is ","DeSo requests permission for one transfer. The limit including fee allowance is ")}
+        {((permissionQuote.amountNanos+10000)/1e9).toLocaleString(dutch?"nl-NL":"en-US",{maximumFractionDigits:9})} DESO.
+        {t(" Toestemming kan netwerkkosten hebben. U bevestigt de betaling apart."," Authorization may incur network fees. You confirm payment separately.")}</p>
+      <button type="button" className="mt-3 rounded-lg bg-green-700 px-5 py-3" onClick={authorize}>{t("DeSo Identity openen","Open DeSo Identity")}</button>
+    </div>}
+    {quote && <><p className="break-all">@Arnoud · {quote.recipient}</p>
+      <button className="rounded-lg bg-green-700 px-5 py-3 font-semibold text-white" type="button" onClick={pay}>
+        {t("Betaal $10 in DESO","Pay $10 in DESO")}
+      </button></>}
+  </section>
+}
 
 export default function RecoveryTrial() {
   const frame = useRef<HTMLIFrameElement>(null)
@@ -40,24 +194,38 @@ export default function RecoveryTrial() {
     window.addEventListener("via:recovery:admin", openAdmin)
     return () => window.removeEventListener("via:recovery:admin", openAdmin)
   }, [ownerAllowed])
+  const entitlementHeaders = (key: string): Record<string,string> => {
+    const cached = receipts.get(key)
+    if (cached) return {"x-via-recovery-entitlement":cached}
+    try { const token = localStorage.getItem("via-recovery-entitlement:"+key); return token ? {"x-via-recovery-entitlement":token} : {} } catch { return {} }
+  }
+  const [accessRevision, setAccessRevision] = useState(0)
+  useEffect(() => {
+    const refresh = () => setAccessRevision(value => value + 1)
+    window.addEventListener("via:recovery:entitlement", refresh)
+    return () => window.removeEventListener("via:recovery:entitlement", refresh)
+  }, [])
+  const [denied,setDenied] = useState<string|null>(null)
   const [approvedKey, setApprovedKey] = useState<string | null>(null)
   const allowedTargets = useRef<string[] | null>([])
   useEffect(() => {
-    allowedTargets.current = []; setApprovedKey(null); setDriveAllowed(false); setOwnerAllowed(false); setAdminOpen(false)
-    if (!activePublicKey) return
+    setDenied(null); allowedTargets.current = []; setApprovedKey(null); setDriveAllowed(false); setOwnerAllowed(false); setAdminOpen(false)
+    if (!activePublicKey || termsKey !== activePublicKey) return
     const controller = new AbortController()
     const refreshAccess = async () => {
       try {
         const jwt = await viaModernIdentity.jwt()
-        const response = await fetch("/api/via/recovery-access", {method:"POST",headers:{"authorization":"Bearer "+jwt,"x-via-public-key":activePublicKey},cache:"no-store",signal:controller.signal})
+        const response = await fetch("/api/via/recovery-access", {method:"POST",headers:{"authorization":"Bearer "+jwt,"x-via-public-key":activePublicKey,...entitlementHeaders(activePublicKey)},cache:"no-store",signal:controller.signal})
         if (response.ok) {
           const data = await response.json()
           if (!controller.signal.aborted && data.ok && (data.allowedTargets === null || Array.isArray(data.allowedTargets))) {
-            allowedTargets.current = data.allowedTargets; setDriveAllowed(data.role === "owner" || data.role === "member" || data.role === "public"); setOwnerAllowed(data.role === "owner")
+            allowedTargets.current = data.allowedTargets; setDriveAllowed(data.role === "owner" || data.role === "member" || data.role === "public" || data.role === "creator"); setOwnerAllowed(data.role === "owner")
             setApprovedKey(activePublicKey); return true
           }
         }
-      } catch { /* fail closed */ } return false
+      } catch { /* fail closed */ }
+      if (!controller.signal.aborted) setDenied(activePublicKey)
+      return false
     }
     if (Date.now() < Date.parse("2027-01-13T00:00:00+01:00")) void refreshAccess()
     const deadline = Date.parse("2027-01-13T00:00:00+01:00")
@@ -74,7 +242,7 @@ export default function RecoveryTrial() {
     window.addEventListener("focus", checkDeadline)
     document.addEventListener("visibilitychange", checkDeadline)
     return () => { controller.abort(); if (timer !== undefined) clearTimeout(timer); window.removeEventListener("focus", checkDeadline); document.removeEventListener("visibilitychange", checkDeadline) }
-  }, [activePublicKey])
+  }, [activePublicKey, accessRevision, termsKey])
   useEffect(() => {
     const target = window as Window & { viaRecovery?: unknown }
     if (!activePublicKey || approvedKey !== activePublicKey) { setReady(false); delete target.viaRecovery; return }
@@ -112,7 +280,7 @@ export default function RecoveryTrial() {
       async head(url: string, signal: AbortSignal, postHash?: string) {
         const jwt = await viaModernIdentity.jwt()
         signal.throwIfAborted()
-        const response = await fetch("/api/via/recovery-head", {method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+jwt,"x-via-public-key":activePublicKey},body:JSON.stringify({url,postHash}),signal,cache:"no-store"})
+        const response = await fetch("/api/via/recovery-head", {method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+jwt,"x-via-public-key":activePublicKey,...entitlementHeaders(activePublicKey)},body:JSON.stringify({url,postHash}),signal,cache:"no-store"})
         const data = await response.json()
         const headers = new Headers(); const retry = response.headers.get("retry-after"); if(retry) headers.set("retry-after",retry)
         if(data.bytes!==null && Number.isSafeInteger(data.bytes)) headers.set("content-length",String(data.bytes))
@@ -122,13 +290,13 @@ export default function RecoveryTrial() {
       async authorizeDownload(url: string, signal: AbortSignal, postHash?: string) {
         const jwt = await viaModernIdentity.jwt()
         signal.throwIfAborted()
-        const response = await fetch("/api/via/recovery-access", {method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+jwt,"x-via-public-key":activePublicKey},body:JSON.stringify({url,postHash}),signal,cache:"no-store"})
+        const response = await fetch("/api/via/recovery-access", {method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+jwt,"x-via-public-key":activePublicKey,...entitlementHeaders(activePublicKey)},body:JSON.stringify({url,postHash}),signal,cache:"no-store"})
         if (!response.ok) throw new Error("RECOVERY_ACCESS_DENIED")
       },
       async media(url: string, signal: AbortSignal, postHash?: string) {
         const jwt = await viaModernIdentity.jwt()
         signal.throwIfAborted()
-        return fetch("/api/via/recovery-media",{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+jwt,"x-via-public-key":activePublicKey},body:JSON.stringify({url,postHash}),signal,cache:"no-store"})
+        return fetch("/api/via/recovery-media",{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+jwt,"x-via-public-key":activePublicKey,...entitlementHeaders(activePublicKey)},body:JSON.stringify({url,postHash}),signal,cache:"no-store"})
       },
       async search(prefix: string) {
         const requested = prefix.trim().replace(/^@/, '').slice(0,64)
@@ -206,7 +374,6 @@ export default function RecoveryTrial() {
     return () => { window.removeEventListener(VIA_SETTINGS_EVENT, syncRecoveryLanguage); window.removeEventListener("languagechange", syncRecoveryLanguage) }
   }, [])
   if (!activePublicKey) return <p className="p-6">Log in via de centrale VIA-inlog om VIA Recovery te gebruiken.</p>
-  if (approvedKey !== activePublicKey) return <main className="mx-auto max-w-[950px] p-6"><p>VIA Recovery: toegang nog niet bevestigd.</p><CreatorPaymentNotice /></main>
   const termsAccepted = termsKey === activePublicKey
   const terms = <section role="region" aria-label={termsDutch ? "Voorwaarden en aansprakelijkheid" : "Terms and liability"} className="mx-auto max-w-[950px] space-y-4 p-5">
     <h1 className="text-xl font-semibold">{termsDutch ? "Voorwaarden en aansprakelijkheid – VIA Recovery" : "Terms and liability – VIA Recovery"}</h1>
@@ -221,7 +388,8 @@ export default function RecoveryTrial() {
     <button type="button" className="rounded-lg bg-green-700 px-5 py-3 font-semibold text-white" onClick={() => { if (!termsAccepted) { try { localStorage.setItem("via-recovery-terms-20261227:"+activePublicKey,"accepted") } catch {} setTermsKey(activePublicKey) } setTermsOpen(false) }}>{termsAccepted ? (termsDutch ? "Sluiten" : "Close") : (termsDutch ? "Ik ga akkoord" : "I agree")}</button>
   </section>
   if (!termsAccepted) return <main>{terms}</main>
+  if (approvedKey !== activePublicKey) return <main className="mx-auto max-w-[950px] p-6"><p>VIA Recovery: toegang nog niet bevestigd.</p>{denied === activePublicKey && <CreatorPaymentNotice key={activePublicKey} actor={activePublicKey} dutch={termsDutch} />}</main>
   return ready ? <main className="mx-auto w-full max-w-none min-w-0">{termsOpen && terms}<iframe key={activePublicKey} ref={frame}
     onLoad={() => { syncRecoveryLanguage(); window.dispatchEvent(new Event("via:recovery:access-sync")) }} src="/revolver-sdk-proef.html?v=55" title="VIA Recovery proef" allow="microphone"
-    style={{width:0,minWidth:"100%",maxWidth:"100%",height:"calc(100dvh - 100px)",border:0,display:adminOpen && ownerAllowed ? "none" : "block"}} />{ownerAllowed && <section id="via-recovery-admin" hidden={!adminOpen} className="mx-auto my-2 max-w-[950px] p-3"><div className="flex justify-end"><button type="button" aria-label="Beheer sluiten" title="Beheer sluiten" className="rounded border border-neutral-600 px-3 py-1 text-xl" onClick={() => setAdminOpen(false)}>×</button></div><style>{`#via-recovery-admin[data-dyslexic=true] :where(p,span,button,input,label,summary,select,textarea,h1,h2,h3,td,th){font-family:OpenDyslexic,Lexend,Verdana,Arial,sans-serif!important;letter-spacing:.06em;word-spacing:.16em;line-height:1.65}`}</style><CreatorPaymentNotice preview /><RecoveryPinataPanel key={activePublicKey} publicKey={activePublicKey}/></section>}</main> : <p>Recovery SDK laden...</p>
+    style={{width:0,minWidth:"100%",maxWidth:"100%",height:"calc(100dvh - 100px)",border:0,display:adminOpen && ownerAllowed ? "none" : "block"}} />{ownerAllowed && <section id="via-recovery-admin" hidden={!adminOpen} className="mx-auto my-2 max-w-[950px] p-3"><div className="flex justify-end"><button type="button" aria-label="Beheer sluiten" title="Beheer sluiten" className="rounded border border-neutral-600 px-3 py-1 text-xl" onClick={() => setAdminOpen(false)}>×</button></div><style>{`#via-recovery-admin[data-dyslexic=true] :where(p,span,button,input,label,summary,select,textarea,h1,h2,h3,td,th){font-family:OpenDyslexic,Lexend,Verdana,Arial,sans-serif!important;letter-spacing:.06em;word-spacing:.16em;line-height:1.65}`}</style>{adminOpen && approvedKey === activePublicKey && <RecoveryPaymentAdmin key={activePublicKey} actor={activePublicKey} dutch={termsDutch}><CreatorPaymentNotice preview actor={activePublicKey} dutch={termsDutch} /></RecoveryPaymentAdmin>}<RecoveryPinataPanel key={activePublicKey} publicKey={activePublicKey}/></section>}</main> : <p>Recovery SDK laden...</p>
 }

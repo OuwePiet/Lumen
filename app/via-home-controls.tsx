@@ -377,41 +377,57 @@ export default function ViaHomeControls() {
       setProfile(null)
       return
     }
+    const key = session.publicKey
     const controller = new AbortController()
-    void fetch(`/api/via/profile?identity=${encodeURIComponent(session.publicKey)}`, {
-      cache: "no-store",
-      signal: controller.signal,
-      headers: { Accept: "application/json" },
-    })
-      .then(async (response) => response.ok ? (await response.json()) as ProfileResponse : null)
-      .then((data) => { if (!controller.signal.aborted) setProfile(data?.ok && data.profile ? { ...data.profile, publicKey: session.publicKey } : null) })
-      .catch(() => { if (!controller.signal.aborted) setProfile(null) })
+    const cacheKey = "via:home:display:"+key
+    try {
+      const cached = JSON.parse(sessionStorage.getItem(cacheKey) || "null")
+      if (cached?.publicKey === key && cached.until > Date.now() && typeof cached.username === "string") {
+        setProfile(current => current?.publicKey === key ? current : {
+          publicKey:key, username:cached.username, profilePic:safeProfileImage(cached.profilePic)
+        })
+      }
+    } catch { /* private browsing can restrict storage */ }
+    let complete = false
+    async function load(compact:boolean) {
+      try {
+        const response = await fetch("/api/via/profile?identity="+encodeURIComponent(key)+(compact?"&compact=1":""), {
+          signal:controller.signal, headers:{Accept:"application/json"}, priority:compact?"high":"low"
+        })
+        if (!response.ok) return
+        const data:ProfileResponse = await response.json()
+        if (controller.signal.aborted || complete || !data.ok || data.profile?.publicKey !== key) return
+        const next = data.profile
+        complete = !compact
+        setProfile(next)
+        // Store only public display fields, never session credentials or verification badges.
+        sessionStorage.setItem(cacheKey,JSON.stringify({publicKey:key,username:next.username,
+          profilePic:safeProfileImage(next.profilePic),until:Date.now()+300000}))
+      } catch { /* preserve the fast result if the detailed request fails */ }
+    }
+    void load(true)
+    void load(false)
     return () => controller.abort()
   }, [session?.publicKey])
 
   useEffect(() => {
-    if (!knownAccounts.length) {
-      setProfiles({})
-      return
-    }
+    if (!knownAccounts.length) setProfiles({})
+    if (!accountsOpen) return
     const controller = new AbortController()
-    void Promise.all(knownAccounts.map(async (account) => {
-      try {
-        const response = await fetch(`/api/via/profile?identity=${encodeURIComponent(account.publicKey)}`, {
-          cache: "no-store",
-          signal: controller.signal,
-          headers: { Accept: "application/json" },
-        })
-        const data = response.ok ? (await response.json()) as ProfileResponse : null
-        return [account.publicKey, data?.ok && data.profile ? { ...data.profile, publicKey: account.publicKey } : {}] as const
-      } catch {
-        return [account.publicKey, {}] as const
-      }
-    })).then((entries) => {
-      if (!controller.signal.aborted) setProfiles(Object.fromEntries(entries))
-    })
+    for (const {publicKey} of knownAccounts) {
+      if (publicKey === session?.publicKey) continue
+      void fetch("/api/via/profile?identity="+encodeURIComponent(publicKey), {
+        signal:controller.signal, headers:{Accept:"application/json"}
+      }).then(async response=>{
+        if (!response.ok) return
+        const data:ProfileResponse = await response.json()
+        const item = data.profile
+        if (!controller.signal.aborted && data.ok && item?.publicKey === publicKey)
+          setProfiles(current=>({...current,[publicKey]:item}))
+      }).catch(()=>{})
+    }
     return () => controller.abort()
-  }, [knownAccounts])
+  }, [knownAccounts,accountsOpen,session?.publicKey])
 
   function changeLanguage(next: ViaLanguage) {
     saveViaLocalSettings({ interfaceLanguage: next }, true)
@@ -460,7 +476,7 @@ export default function ViaHomeControls() {
   Object.assign(menuNames, { sponsor: language === "Dutch" ? "Sponsoring Platform" : "Sponsor Platform", language: language === "Dutch" ? "Taal" : "Language", handbook: "Handboek VIA", calendar: t.calendar, wereldspiegel: "WereldSpiegel", viaAuto: "VIA Auto" })
   const sortedMenuKeys = [...standardNav.map(([key]) => key), ...viaExtraNav.map(([key]) => key), "sponsor", "language", "handbook", "calendar", "wereldspiegel", "viaAuto"].filter((key) => key !== "home").sort((a, b) => menuNames[a].localeCompare(menuNames[b], language === "Dutch" ? "nl" : "en", { sensitivity: "base" }))
   const menuOrder = (key: string) => key === "home" ? 0 : sortedMenuKeys.indexOf(key) + 1
-  const avatar = safeProfileImage(profile?.profilePic)
+  const avatar = safeProfileImage(profile?.profilePic) ?? (session?.publicKey && !profile ? "https://node.deso.org/api/v0/get-single-profile-picture/"+encodeURIComponent(session.publicKey) : undefined)
   const accountName = profile?.username ? `@${profile.username}` : session ? shortPublicKey(session.publicKey) : "DeSo"
   const otherAccounts = knownAccounts.filter((account) => account.publicKey !== session?.publicKey)
 
@@ -512,7 +528,9 @@ export default function ViaHomeControls() {
             <div ref={accountMenuRef} key={key} className="via-home-grid-account-wrap" style={{ position: "relative", width: "100%", order: menuOrder("home") }}>
               <button type="button" onClick={() => { if (!session) { void openDeSoIdentity(); return }; refreshAccounts(); setAccountsOpen((open) => !open) }} disabled={status === "waiting"} aria-label={session ? t.switchAccount : t.login} title={session ? t.switchAccount : t.login} aria-expanded={session ? accountsOpen : undefined} aria-haspopup={session ? "menu" : undefined} style={{ ...buttonStyle, width: "100%", minHeight: "48px", justifyContent: "center", paddingInline: "9px", cursor: "pointer", gap: "7px" }}>
                 {session && avatar ? <img src={avatar} alt="" referrerPolicy="no-referrer" style={{ width: 28, height: 28, borderRadius: "50%", objectFit: "cover", flexShrink: 0 }} /> : session ? <UsersRound aria-hidden="true" size={18} /> : <img src="/via-logo-menu-transparent.png" alt="" aria-hidden="true" style={{ width: 28, height: 28, borderRadius: "50%", objectFit: "contain", flexShrink: 0 }} />}
-                <span>{session ? accountName : t.login}</span>
+                {session ? <span className="via-home-account-name" title={accountName}>
+                  <span>{accountName.slice(0,-5)}</span><span>{accountName.slice(-5)}</span>
+                </span> : <span>{t.login}</span>}
                 {session ? <ViaIdentityStatusMarks verified={Boolean(profile?.isVerified)} inactive={Boolean(profile?.isInactive)} viaRecognized={Boolean(profile?.viaRecognized)} compact language={language} interactive={false} /> : null}
               </button>
               {hasNewIdeas ? <Link prefetch={false} href="/owner#centrale-ideeenbus" aria-label="Nieuw idee: open Ideeënbus" title="Open nieuwe ideeën" style={{ position: "absolute", right: 3, top: "50%", transform: "translateY(-50%)", zIndex: 2, fontSize: 18, textDecoration: "none", lineHeight: 1 }}>💡</Link> : null}
@@ -615,6 +633,19 @@ export default function ViaHomeControls() {
           align-items: center !important;
           overflow-wrap: anywhere;
         }
+        @media (min-width: 1367px) {
+          .via-shell-home .via-home-controls { width: 344px !important; }
+        }
+        .via-shell-home .via-home-account-name {
+          display: inline-flex;
+          min-width: 0;
+          white-space: nowrap;
+          font-variant-numeric: tabular-nums;
+        }
+        .via-home-account-name > span:first-child { overflow: hidden; text-overflow: ellipsis; }
+        .via-home-account-name > span:last-child { flex: none; }
+        .via-shell-home .via-home-grid-account-wrap > button { gap: 4px !important; }
+        .via-shell-home .via-home-grid-account-wrap:has(.via-home-idea-shortcut) > button { padding-right: 25px !important; }
         .via-home-language-control { position: relative; width: 100%; }
          .via-home-grid-account-wrap:has(.via-home-grid-account-menu) { z-index: 200; }
         .via-home-grid-account-menu { position: absolute !important; left: 0; right: auto; top: calc(100% + 6px); width: min(218px, calc(100vw - 28px)) !important; max-height: 60vh; overflow-y: auto; box-sizing: border-box; padding: 5px !important; border-radius: 12px !important; background: rgba(4,15,10,.98) !important; backdrop-filter: blur(8px) !important; border: 1px solid rgba(143,212,169,.48) !important; box-shadow: 0 18px 44px rgba(0,0,0,.42) !important; }

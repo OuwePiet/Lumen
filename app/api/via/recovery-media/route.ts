@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { recoveryRole, recoveryRequestAllowed } from "../../../recovery-access"
+import { authorizeRecovery } from "../../../recovery-access"
 import { recoveryPublicationAllows } from "../../../recovery-publication"
 export const dynamic = "force-dynamic"
 let active=0, blockedUntil=0
@@ -7,7 +7,6 @@ const MAX=10*1024*1024
 const fail=(status:number)=>NextResponse.json({status},{status,headers:{"Cache-Control":"no-store"}})
 export async function POST(request:Request){
  const key=request.headers.get("x-via-public-key")||""
- if(!recoveryRequestAllowed(request,key))return fail(403)
  const jwt=request.headers.get("authorization")?.match(/^Bearer (.+)$/)?.[1]||""
  const host=request.headers.get("host")
  if(!host||request.headers.get("origin")!==new URL(request.url).protocol+"//"+host||!/^BC1[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(key)||!jwt||jwt.length>8192)return fail(403)
@@ -21,7 +20,7 @@ export async function POST(request:Request){
  const auth=await fetch("https://node.deso.org/api/v0/get-user-global-metadata",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({UserPublicKeyBase58Check:key,JWT:jwt}),cache:"no-store",redirect:"error",signal})
  if(auth.status===429){blockedUntil=Date.now()+60000;return fail(429)}
  if(!auth.ok)return fail(403)
- if(process.env.VERCEL_ENV==="production" && !await recoveryPublicationAllows(key,postHash,url,request))return fail(403)
+ if(!await authorizeRecovery(request,key) || !await recoveryPublicationAllows(key,postHash,url,request))return fail(403)
  const r=await fetch(url,{redirect:"error",cache:"no-store",signal})
  if(r.status===429){blockedUntil=Date.now()+60000;return fail(429)}
  if(!r.ok||!r.body)return fail(r.ok?502:r.status)
