@@ -69,7 +69,7 @@ export const metadata: Metadata = {
     },
   },
   icons: {
-    icon: '/icon.svg',
+    icon: { url: '/via-icon-192.png', sizes: '192x192', type: 'image/png' },
     apple: '/apple-icon',
   },
 }
