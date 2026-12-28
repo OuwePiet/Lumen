@@ -137,7 +137,7 @@ test("two clicks call Identity once; denied and uncertain SDK outcomes survive r
     compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}
   }).outputText
   const network = global.fetch
-  let active=actor, sends=0, issue
+  let active=actor, sends=0, issue, consent=false
   identity.currentUser=async()=>({publicKey:active})
   identity.jwt=async()=>"test"
   identity.sendDeso=async()=>{sends++;throw issue}
@@ -153,7 +153,9 @@ test("two clicks call Identity once; denied and uncertain SDK outcomes survive r
       name==="../deso-identity-modern"?{viaModernIdentity:identity}:
       name==="../recovery-send-deso"?require("../app/recovery-send-deso.ts"):{}
     const fetch=(url,options)=>call("payment",JSON.parse(options.body),options.headers["x-via-public-key"])
-    new Function("exports","require","fetch","setTimeout","clearTimeout",code)(exports,load,fetch,()=>0,()=>{})
+    new Function("exports","require","fetch","setTimeout","clearTimeout","window",code)(exports,load,fetch,()=>0,()=>{},{
+      confirm(message){assert.match(message,/31,25 DESO.*@Arnoud/);return consent}
+    })
     const run=()=>{i=0;return exports.CreatorPaymentNotice({actor,dutch:true})}
     run()
     effect()
@@ -167,6 +169,11 @@ test("two clicks call Identity once; denied and uncertain SDK outcomes survive r
     issue=failure
     const click=await render()
     assert.equal(typeof click,"function")
+    consent=false
+    await click()
+    assert.equal(sends,0)
+    assert.equal(blobs.size,0)
+    consent=true
     active=other
     await click()
     assert.equal(sends,0)

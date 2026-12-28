@@ -64,6 +64,11 @@ function CreatorPaymentNotice({actor,dutch,preview=false}:{actor:string;dutch:bo
   },[actor,preview,revision])
   async function pay() {
     if (!quote || busy.current) return
+    const amount = (quote.amountNanos / 1e9).toLocaleString(dutch ? "nl-NL" : "en-US", {maximumFractionDigits:9})
+    if (!window.confirm(t(
+      "Nu " + amount + " DESO ($10) aan @Arnoud betalen? DeSo brengt ook netwerkkosten in rekening.",
+      "Send " + amount + " DESO ($10) to @Arnoud now? DeSo network fees also apply."
+    ))) return
     busy.current = true
     setFailureNotice("")
     setQuote(undefined)
@@ -97,7 +102,7 @@ function CreatorPaymentNotice({actor,dutch,preview=false}:{actor:string;dutch:bo
     {!preview && <p role="status">{failureNotice || message || (!quote && t("Toegang controleren…","Checking access…"))}</p>}
     {quote && <><p className="break-all">@Arnoud · {quote.recipient}</p>
       <button className="rounded-lg bg-green-700 px-5 py-3 font-semibold text-white" type="button" onClick={pay}>
-        {t("Betaal","Send")} {(quote.amountNanos/1e9).toFixed(9)} DESO
+        {t("Betaal $10 in DESO","Pay $10 in DESO")}
       </button></>}
   </section>
 }

@@ -50,12 +50,11 @@ export default function RecoveryPaymentAdmin({actor,dutch,children}:{actor:strin
   }
   const button = "rounded-lg border border-neutral-600 px-4 py-2 hover:border-green-400 disabled:opacity-60"
   const locale = dutch ? "nl-NL":"en-US"
-  const amount = rate && (rate.amountNanos/1e9).toLocaleString(locale,{maximumFractionDigits:9})
   const free = Date.now() >= Date.parse("2027-01-13T00:00:00+01:00")
   return <section className="mb-5 space-y-4 rounded-xl border border-neutral-600 p-5">
     <h2 className="text-xl font-semibold">{t("Beheer · Recovery-betalingen","Admin · Recovery payments")}</h2>
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <p role="status">{rate ? <>1 DESO = {(rate.cents/100).toLocaleString(locale,{minimumFractionDigits:2,maximumFractionDigits:8})} USD · $10 = <strong>{amount} DESO</strong> · {new Date(rate.checkedAt).toLocaleTimeString(locale)}</> :
+      <p role="status">{rate ? <>1 DESO = {(rate.cents/100).toLocaleString(locale,{minimumFractionDigits:2,maximumFractionDigits:8})} USD · {new Date(rate.checkedAt).toLocaleTimeString(locale)}</> :
         rate === null ? t("Koers of ontvanger niet verifieerbaar.","Cannot verify rate or recipient.") : t("Koers ophalen…","Loading rate…")}</p>
       <button type="button" className={button} disabled={rate===undefined} onClick={()=>refresh(n=>n+1)}>{t("Koers vernieuwen","Refresh rate")}</button>
     </div>
@@ -70,7 +69,7 @@ export default function RecoveryPaymentAdmin({actor,dutch,children}:{actor:strin
       {free ? <p>{labels.free}</p> : mode===0 ? <>
         {children}
         {rate && <><p className="break-all text-sm">@Arnoud · {rate.recipient}</p>
-          <button type="button" disabled className="rounded-lg bg-green-800 px-5 py-3 opacity-70">{t("Betaal","Send")} {amount} DESO</button></>}
+          <button type="button" disabled className="rounded-lg bg-green-800 px-5 py-3 opacity-70">{t("Betaal $10 in DESO","Pay $10 in DESO")}</button></>}
       </> : <>
         <p>{mode===1 ? labels.paid : labels.exempt} · {t("Recovery opent zonder betaalstap.","Recovery opens without a payment step.")}</p>
         <div className="flex flex-wrap gap-2">{[t("Zoeken en veiligstellen","Find and save"),t("Mijn bibliotheek","My library"),t("Herstellen","Restore")].map(label=>
