@@ -320,21 +320,41 @@ test("owner can waive pending creator access without clearing or duplicating the
   const source=fs.readFileSync(require.resolve("../app/recovery-payment-admin.tsx"),"utf8")
   const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText
   const exports={}
-  let index=0, question=""
-  const hooks={useEffect(){},useState(initial){return [index++===7?pending:initial]}}
-  new Function("exports","require","window",code)(exports,name=>name==="react"?hooks:name==="react/jsx-runtime"?require(name):{},
-    {confirm(text){question=text;return false}})
-  const view=exports.default({actor:owner,dutch:true})
-  const button=view.props.children.at(-1)
-  assert.equal(button.type,"button")
-  await button.props.onClick()
+  let index=0, question="", writes=0
+  const values={6:{name:"Creator"},7:pending}
+  const hooks={useEffect(){},useState(initial){
+    const i=index++
+    if (!(i in values)) values[i]=initial
+    return [values[i],value=>values[i]=value]
+  }}
+  const mockFetch=async(url,options)=>{
+    writes++
+    return call("payment",JSON.parse(options.body),owner)
+  }
+  const sdk={viaModernIdentity:{jwt:async()=>"test",currentUser:async()=>({publicKey:owner})}}
+  new Function("exports","require","window","fetch",code)(exports,name=>name==="react"?hooks:name==="react/jsx-runtime"?require(name):sdk,
+    {confirm(text){question=text;return true}},mockFetch)
+  const control=()=>{
+    index=0
+    return exports.default({actor:owner,dutch:true}).props.children.at(-1)
+  }
+  await control().props.onClick()
   assert.match(question,/annuleert geen transactie/)
-  const change={action:"admin-exemption",username:"Creator",key:actor,active:true,version:pending.version}
-  assert.equal((await call("payment",change,owner)).status,200)
   assert.equal((await inspect()).status,"waived")
   assert.equal((await call("access")).status,200)
   assert.equal((await payment("reserve",quote.token)).paymentRequired,false)
-  assert.equal((await call("payment",{...change,active:false,version:1},owner)).status,200)
+  question=""
+  await control().props.onClick()
+  assert.equal(control().props.role,"group")
+  control().props.children.at(-1).props.children[0].props.onClick()
+  assert.equal(writes,1)
+  assert.equal(control().type,"button")
+  await control().props.onClick()
+  await control().props.children.at(-1).props.children[1].props.onClick()
+  assert.equal(question,"")
+  assert.equal(writes,2)
+  assert.equal(values[7].status,"removed")
+  assert.equal((await call("access")).status,403)
   assert.equal((await inspect()).status,"pending")
   assert.equal((await payment("reserve",quote.token)).pending,true)
   assert.deepEqual(blobs.get(path),record)

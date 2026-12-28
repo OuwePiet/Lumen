@@ -22,5 +22,7 @@ export async function changeExemption(key:string, version:number, active:boolean
   if (current.version!==version || current.active===active || version>=99) return false
   const next=version+1
   const written=await putPrivateJson(prefix(key)+next+".json",{key,owner,active,version:next,time:Date.now()})
-  return written.ok
+  if (!written.ok) return false
+  const saved = await exemption(key)
+  return saved.version === next && saved.active === active
 }
