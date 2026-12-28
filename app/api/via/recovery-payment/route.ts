@@ -1,3 +1,4 @@
+import {getVercelOidcTokenSync} from "@vercel/oidc"
 import { NextResponse } from "next/server"
 import { recoveryRate, recoveryProfile, inspectRecoveryPayment, paymentState, RECOVERY_RECIPIENT, RECOVERY_CREATOR_DEADLINE } from "../../../recovery-creator-payment"
 import { recoveryRole, recoveryOrigin } from "../../../recovery-access"
@@ -39,7 +40,8 @@ export async function POST(request: Request) {
 export async function GET() {
   if(process.env.VERCEL_ENV!=="preview") return reply({},404)
   const id=process.env.BLOB_STORE_ID?.replace(/^store_/,"")
-  const token=process.env.VERCEL_OIDC_TOKEN
+  let token:string|undefined
+  try {token=getVercelOidcTokenSync()} catch {return reply({oidc:false})}
   if(!id||!token) return reply({store:!!id,oidc:!!token})
   const checks=await Promise.all(["12","13"].map(async version=>{
     const res=await fetch("https://vercel.com/api/blob/?prefix=via-recovery%2Fhealth%2F&limit=1",{cache:"no-store",headers:{authorization:"Bearer "+token,"x-vercel-blob-store-id":id,"x-api-version":version,"x-api-blob-request-id":id+":"+Date.now()+":"+Math.random(),"x-api-blob-request-attempt":"0"}})
