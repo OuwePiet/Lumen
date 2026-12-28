@@ -416,7 +416,7 @@ export default function ViaHomeControls() {
     const controller = new AbortController()
     for (const {publicKey} of knownAccounts) {
       if (publicKey === session?.publicKey) continue
-      void fetch("/api/via/profile?identity="+encodeURIComponent(publicKey)+"&compact=1", {
+      void fetch("/api/via/profile?identity="+encodeURIComponent(publicKey), {
         signal:controller.signal, headers:{Accept:"application/json"}
       }).then(async response=>{
         if (!response.ok) return
