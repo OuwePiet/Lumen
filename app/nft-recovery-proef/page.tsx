@@ -30,7 +30,7 @@ function CreatorPaymentNotice({actor,dutch,preview=false}:{actor:string;dutch:bo
   const [failureNotice,setFailureNotice] = useState("")
   const [revision,recheck] = useState(0)
   const [trial,setTrial] = useState<boolean>()
-  const [permissionQuote,setPermissionQuote] = useState<RecoveryQuote>()
+  const [permissionQuote,setPermissionQuote] = useState<Pick<RecoveryQuote,"amountNanos"|"expiresAt">>()
   const busy = useRef(false)
   const t = (nl:string,en:string) => dutch ? nl : en
   useEffect(()=>{
@@ -62,9 +62,15 @@ function CreatorPaymentNotice({actor,dutch,preview=false}:{actor:string;dutch:bo
           setMessage("")
           return
         }
-        if (data.pendingNanos && !await viaModernIdentity.recoveryPermission(actor,data.pendingNanos,false)) {
+        if (data.pendingNanos && data.permissionUntil > Date.now()) {
+          const ready = await viaModernIdentity.recoveryPermission(actor,data.pendingNanos,false)
           if (stopped) return
-          setMessage(t("Geen bevestigde betaling gevonden. De huidige DeSo-sessie heeft onvoldoende toestemming. Betaal niet opnieuw.","No confirmed payment found. The current DeSo session lacks permission. Do not pay again."))
+          if (!busy.current) {
+            setPermissionQuote(ready ? undefined : {amountNanos:data.pendingNanos,expiresAt:data.permissionUntil})
+            setMessage(ready
+              ? t("Toestemming aanwezig. De eerdere betaling is nog niet bevestigd. Betaal niet opnieuw.","Permission available. Previous payment unconfirmed. Do not pay again.")
+              : t("Geen bevestigde betaling gevonden. U kunt alleen de toestemming bijwerken. De eerdere poging blijft geblokkeerd.","No confirmed payment found. You can update permission only. The previous attempt remains locked."))
+          }
         } else if (data.insufficient) {
           setMessage(data.pending
             ? t("Onvoldoende saldo voor een nieuwe betaling. De eerdere poging is nog niet bevestigd. Betaal niet opnieuw.","Insufficient balance for a new payment. Previous attempt unconfirmed. Do not pay again.")

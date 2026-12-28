@@ -144,7 +144,7 @@ test("two clicks call Identity once; denied and uncertain SDK outcomes survive r
   identity.jwt=async()=>"test"
   identity.recoveryPermission=async()=>true
   identity.sendDeso=async()=>{sends++;throw issue}
-  async function render(){
+  async function render(pending=false){
     let i=0, effect
     const values=[]
     const hooks={
@@ -155,7 +155,11 @@ test("two clicks call Identity once; denied and uncertain SDK outcomes survive r
     const load=name=>name==="react"?hooks:name==="react/jsx-runtime"?require(name):
       name==="../deso-identity-modern"?{viaModernIdentity:identity}:
       name==="../recovery-send-deso"?require("../app/recovery-send-deso.ts"):{}
-    const fetch=(url,options)=>call("payment",JSON.parse(options.body),options.headers["x-via-public-key"])
+    const fetch=(url,options)=>{
+      if (!pending) return call("payment",JSON.parse(options.body),options.headers["x-via-public-key"])
+      assert.equal(JSON.parse(options.body).action,"status")
+      return Response.json({pending:true,trial:true,pendingNanos:31250000,permissionUntil:Date.now()+60000})
+    }
     new Function("exports","require","fetch","setTimeout","clearTimeout","window",code)(exports,load,fetch,()=>0,()=>{},{
       confirm(message){assert.match(message,/31,25 DESO.*@Arnoud/);return consent}
     })
@@ -176,7 +180,14 @@ test("two clicks call Identity once; denied and uncertain SDK outcomes survive r
   assert.deepEqual(permissions,[false,true])
   assert.equal(sends,0)
   assert.equal(blobs.size,0)
+  permissions.length=0
+  const pendingAuthorize=await render(true)
+  await pendingAuthorize()
+  assert.deepEqual(permissions,[false,true])
+  assert.equal(sends,0)
+  assert.equal(blobs.size,0)
   identity.recoveryPermission=async()=>true
+  assert.equal(await render(true),undefined)
   for(const failure of [{type:"IDENTITY_WINDOW_CLOSED"},{status:400,message:"not sufficient to cover the spend amount"},Error("timeout")]){
     blobs.clear()
     sends=0

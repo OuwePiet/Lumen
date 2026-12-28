@@ -195,7 +195,7 @@ export async function paymentState(actor:string, action:string, token?:string) {
     }
     // A lower balance can also follow a successful transfer. Never unlock a retry on that basis.
     const previous = verifyCreatorQuote(attempt.token,actor)
-    return {pending:true,...(previous?.trial ? {pendingNanos:previous.amountNanos} : {}),insufficient:previous ? await insufficientBalance(actor,previous.amountNanos) : false}
+    return {pending:true,...(previous?.trial && Date.now() < trialEnd ? {pendingNanos:previous.amountNanos,permissionUntil:trialEnd} : {}),insufficient:previous ? await insufficientBalance(actor,previous.amountNanos) : false}
   }
   if (trialAccount(actor)) {
     if (Date.now() >= trialEnd) return {trialEnded:true}
