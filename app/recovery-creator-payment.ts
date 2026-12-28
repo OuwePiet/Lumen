@@ -165,8 +165,27 @@ export async function insufficientBalance(actor:string, amountNanos:number) {
   return user.BalanceNanos <= amountNanos
 }
 
-// One immutable slot per attempt. Only an explicit pre-broadcast failure
-// advances the slot. An incomplete list can never overwrite an occupied slot.
+// Only the documented DECUS preview stall can advance to slot 1. Keep slot 0
+// intact and check it again on every status and reserve, including late receipts.
+async function stalledTrial(actor:string,slot:number,token:string) {
+  if (slot !== 0 || !trialAccount(actor)) return false
+  const q = verifyCreatorQuote(token,actor)
+  if (!q?.trial || q.amountNanos !== 31250000 || q.expiresAt >= Date.now() ||
+      q.issuedAt < Date.parse("2026-12-28T10:41:00Z") ||
+      q.issuedAt >= Date.parse("2026-12-28T10:43:00Z")) return false
+  const page = await nodePost("v1/transaction-info",{
+    PublicKeyBase58Check:actor, LastPublicKeyTransactionIndex:0, Limit:50
+  })
+  const history:TransactionResponse[] = page.Transactions
+  const start = Math.floor(q.issuedAt/1000)
+  return Array.isArray(history) &&
+    history.some(t=>t.BlockInfo && t.BlockInfo.TimestampSecs < start) &&
+    history.some(t=>t.BlockInfo?.Height === 43095723 && t.TransactionType === "AUTHORIZE_DERIVED_KEY") &&
+    history.every(t=>t.ExtraData?.VIARecovery !== token && t.BlockInfo &&
+      (t.BlockInfo.TimestampSecs < start || t.TransactionType === "AUTHORIZE_DERIVED_KEY"))
+}
+
+// One immutable slot per attempt.
 export async function paymentState(actor:string, action:string, token?:string) {
   const prefix = paymentPrefix(actor)
   const records = await listPrivateJson(prefix,100)
@@ -187,6 +206,11 @@ export async function paymentState(actor:string, action:string, token?:string) {
       const entitlement = signCreatorEntitlement(actor,id)
       await putPrivateJson(prefix+"paid.json",{entitlement})
       return {entitlement}
+    }
+    if (slot === 0 && trialAccount(actor) &&
+        (rows.some(row=>row.slot === 1 && row.token && !rows.some(other=>other.cancelled === row.token)) || await stalledTrial(actor,slot,attempt.token))) {
+      slot++
+      continue
     }
     if (action === "cancel" && token === attempt.token) {
       const result = await putPrivateJson(prefix+slot+"-cancel.json",{slot,cancelled:token})
@@ -247,7 +271,11 @@ export async function inspectRecoveryPayment(key:string) {
   if (!records.ok) throw new Error("Storage unavailable")
   const rows = records.items as {token?:string; cancelled?:string; entitlement?:string}[]
   if (rows.some(row=>row.entitlement && verifyCreatorEntitlement(row.entitlement,key))) return "paid"
-  const attempt = rows.find(row=>row.token && !rows.some(other=>other.cancelled === row.token))
-  if (!attempt?.token) return "missing"
-  return await confirmedId(key,attempt.token) ? "paid" : "pending"
+  let pending = false
+  for (const row of rows) {
+    if (!row.token || rows.some(other=>other.cancelled === row.token)) continue
+    if (await confirmedId(key,row.token)) return "paid"
+    pending = true
+  }
+  return pending ? "pending" : "missing"
 }
