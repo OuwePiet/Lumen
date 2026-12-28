@@ -140,6 +140,15 @@ export async function confirmedId(actor:string, token:string) {
   }
 }
 
+// Read the active account only. The SDK still calculates and validates the final fee.
+export async function insufficientBalance(actor:string, amountNanos:number) {
+  const data = await nodePost("v0/get-users-stateless",{PublicKeysBase58Check:[actor],SkipForLeaderboard:true})
+  const user = data.UserList?.[0]
+  if (user?.PublicKeyBase58Check !== actor || !Number.isSafeInteger(user.BalanceNanos) || user.BalanceNanos < 0)
+    throw new Error("Cannot verify DeSo balance")
+  return user.BalanceNanos <= amountNanos
+}
+
 // One immutable slot per attempt. Only an explicit pre-broadcast failure
 // advances the slot. An incomplete list can never overwrite an occupied slot.
 export async function paymentState(actor:string, action:string, token?:string) {
@@ -168,13 +177,19 @@ export async function paymentState(actor:string, action:string, token?:string) {
       if (!result.ok) throw new Error("Cancellation not recorded")
       return {cancelled:true}
     }
-    return {pending:true}
+    // A lower balance can also follow a successful transfer. Never unlock a retry on that basis.
+    const previous = verifyCreatorQuote(attempt.token,actor)
+    return {pending:true,insufficient:previous ? await insufficientBalance(actor,previous.amountNanos) : false}
   }
-  if (action === "status") return {quote:await issueCreatorQuote(actor)}
+  if (action === "status") {
+    const quote = await issueCreatorQuote(actor)
+    return await insufficientBalance(actor,quote.amountNanos) ? {insufficient:true} : {quote}
+  }
   const quote = token && verifyCreatorQuote(token,actor)
   if (action !== "reserve" || !quote || quote.expiresAt <= Date.now() ||
       rows.some(row=>row.cancelled === token)) return {expired:true}
   await checkRecipient()
+  if (await insufficientBalance(actor,quote.amountNanos)) return {insufficient:true}
   const result = await putPrivateJson(prefix+slot+".json",{slot,token})
   return {reserved:result.ok}
 }

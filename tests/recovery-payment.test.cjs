@@ -30,6 +30,7 @@ Object.assign(process.env,{
   VIA_RECOVERY_PAYMENT_ENABLED:"true",VIA_RECOVERY_PAYMENT_SECRET:"x".repeat(40),
   VERCEL_ENV:"preview",BLOB_STORE_ID:"test",VERCEL_OIDC_TOKEN:"test"
 })
+let balance=100000000000
 global.fetch = async (url,options)=>{
   const u = new URL(url)
   const json = Response.json
@@ -46,6 +47,7 @@ global.fetch = async (url,options)=>{
   if (u.hostname === "private.test") return json(blobs.get(u.pathname.slice(1)))
   if (url === media) return new Response(new Uint8Array([1]),{headers:{"Content-Length":"1","Content-Type":"image/jpeg"}})
   switch(u.pathname.split("/").pop()){
+    case "get-users-stateless": return json({UserList:[{PublicKeyBase58Check:actor,BalanceNanos:balance}]})
     case "get-user-global-metadata": return json({})
     case "get-single-post": return json({PostFound:{PostHashHex:hash,PosterPublicKeyBase58Check:poster,ImageURLs:[media]}})
     case "get-single-profile": {
@@ -285,4 +287,21 @@ test("owner grants and revokes an account-only exemption without recording a pay
   assert.equal((await inspect()).status,"missing")
   assert.equal((await call("access")).status,403)
   assert.ok([...blobs.keys()].every(k=>k.startsWith("via-recovery/exemptions/preview/")))
+})
+
+test("insufficient funds stop quotes and reservations without releasing earlier attempts",async()=>{
+  blobs.clear()
+  tx=null
+  const {quote}=await payment()
+  balance=1
+  assert.deepEqual(await payment(),{ok:true,insufficient:true})
+  assert.deepEqual(await payment("reserve",quote.token),{ok:true,insufficient:true})
+  assert.equal(blobs.size,0)
+  balance=100000000000
+  assert.equal((await payment("reserve",quote.token)).reserved,true)
+  balance=0
+  assert.deepEqual(await payment(),{ok:true,pending:true,insufficient:true})
+  balance=100000000000
+  assert.equal((await payment()).pending,true)
+  assert.equal(blobs.size,1)
 })

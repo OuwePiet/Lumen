@@ -16,7 +16,7 @@ const receipts = new Map<string,string>()
 async function paymentRequest(actor:string, action:string, token?:string, session?:string) {
   const jwt = session ?? await viaModernIdentity.jwt()
   const response = await fetch("/api/via/recovery-payment",{
-    method:"POST",cache:"no-store",
+    method:"POST",cache:"no-store",signal:AbortSignal.timeout(25000),
     headers:{"content-type":"application/json",authorization:"Bearer "+jwt,"x-via-public-key":actor},
     body:JSON.stringify({action,token})
   })
@@ -52,7 +52,13 @@ function CreatorPaymentNotice({actor,dutch,preview=false}:{actor:string;dutch:bo
           setMessage("")
           return
         }
-        setMessage(t("Wachten op bevestiging door DeSo. Niet opnieuw betalen.","Waiting for DeSo confirmation. Do not send again."))
+        if (data.insufficient) {
+          setMessage(data.pending
+            ? t("Onvoldoende saldo voor een nieuwe betaling. De eerdere poging is nog niet bevestigd. Betaal niet opnieuw.","Insufficient balance for a new payment. Previous attempt unconfirmed. Do not pay again.")
+            : t("Onvoldoende DESO-saldo voor $10 plus netwerkkosten. Er is geen betaling gestart.","Insufficient DESO balance for $10 plus network fees. No payment started."))
+        } else {
+          setMessage(t("Eerdere poging nog niet bevestigd. Betaal niet opnieuw.","Previous attempt unconfirmed. Do not pay again."))
+        }
       } catch {
         if (stopped) return
         setMessage(t("Controle mislukt. We proberen het opnieuw.","Check failed. Retrying."))
@@ -72,12 +78,24 @@ function CreatorPaymentNotice({actor,dutch,preview=false}:{actor:string;dutch:bo
     busy.current = true
     setFailureNotice("")
     setQuote(undefined)
-    setMessage(t("Betaling controleren…","Checking payment…"))
+    setMessage(t("Saldo controleren…","Checking balance…"))
+    let timedOut = false
+    const watchdog = setTimeout(()=>{
+      timedOut = true
+      setMessage(t("Status onzeker. Betaal niet opnieuw.","Status uncertain. Do not pay again."))
+      recheck(n=>n+1)
+    },30000)
     try {
       const session = await viaModernIdentity.jwt()
       if ((await viaModernIdentity.currentUser())?.publicKey !== actor) return
+      if (timedOut) return
       const result = await paymentRequest(actor,"reserve",quote.token,session)
       if (!result.reserved) return
+      if (timedOut) {
+        await paymentRequest(actor,"cancel",quote.token,session)
+        return
+      }
+      setMessage(t("Wachten op DeSo Identity…","Waiting for DeSo Identity…"))
       try {
         await sendRecoveryPayment(actor,quote)
       } catch (error) {
@@ -90,6 +108,7 @@ function CreatorPaymentNotice({actor,dutch,preview=false}:{actor:string;dutch:bo
     } catch {
       setMessage(t("Status onzeker. Controle loopt.","Status uncertain. Checking."))
     } finally {
+      clearTimeout(watchdog)
       busy.current = false
       recheck(n=>n+1)
     }
