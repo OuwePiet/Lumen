@@ -1,7 +1,9 @@
 import "server-only"
-import { verifyCreatorEntitlement } from "./recovery-creator-payment"
+import { RECOVERY_RECIPIENT, verifyCreatorEntitlement } from "./recovery-creator-payment"
 
-// Paid access is request-scoped and never grants administrative privileges.
+// Exemptions follow verified public keys even if a profile is renamed.
+const ARNOUD_VANDER_PLAS = "BC1YLgo93UkfMCf6o5Z7H3Ckgvcg7BbSsHa6UCaTXsczqnEuGW9qWwY"
+
 export function recoveryOrigin(origin:string) {
   return ["https://viadeso.online","https://www.viadeso.online"].includes(origin) ||
     (process.env.VERCEL_ENV === "preview" && [process.env.VERCEL_URL,process.env.VERCEL_BRANCH_URL].some(host=>host && origin === "https://"+host))
@@ -42,6 +44,7 @@ export function recoveryRole(key: string): "owner" | "member" | "public" | null 
   if (!validKey(key)) return null
   if (validKey(owner) && key === owner) return "owner"
   if (recoveryIsFree()) return "public"
+  if (key === ARNOUD_VANDER_PLAS || key === RECOVERY_RECIPIENT) return "member"
   if (!validKey(owner) || !validKey(member) || owner === member) return null
   if (key === member) return "member"
   return null
@@ -56,7 +59,8 @@ export function recoveryTargets(key: string): string[] | null | undefined {
   const owner = process.env.VIA_RECOVERY_OWNER_PUBLIC_KEY?.trim() || ""
   const member = process.env.VIA_RECOVERY_MEMBER_PUBLIC_KEY?.trim() || ""
   const legacy = process.env.VIA_RECOVERY_MEMBER_LEGACY_PUBLIC_KEY?.trim() || ""
-  if (!validKey(legacy) || legacy === owner || legacy === member) return undefined
+  // Only the configured primary member retains access to the linked archive.
+  if (key !== member || !validKey(legacy) || legacy === owner || legacy === member) return [key]
   return [member, legacy]
 }
 

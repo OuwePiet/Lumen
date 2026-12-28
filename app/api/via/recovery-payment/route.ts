@@ -25,7 +25,7 @@ export async function POST(request: Request) {
       if (typeof body.username !== "string" || !/^[a-zA-Z0-9_]{1,25}$/.test(body.username)) return reply({ok:false},400)
       const profile = await recoveryProfile(body.username)
       const role = recoveryRole(profile.key)
-      const status = role === "public" ? "free" : role || profile.key === RECOVERY_RECIPIENT
+      const status = role === "public" ? "free" : role
         ? "exempt" : await inspectRecoveryPayment(profile.key)
       return reply({ok:true,...profile,status})
     }

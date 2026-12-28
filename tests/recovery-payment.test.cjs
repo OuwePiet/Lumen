@@ -19,6 +19,7 @@ const route = name => require("../app/api/via/recovery-"+name+"/route.ts").POST
 const actor = "BC1"+"A".repeat(52)
 const other = "BC1"+"B".repeat(52)
 const owner = "BC1"+"C".repeat(52)
+const legacyKey = "BC1YLgo93UkfMCf6o5Z7H3Ckgvcg7BbSsHa6UCaTXsczqnEuGW9qWwY"
 const blobs = new Map()
 const hash = "b".repeat(64)
 const media = "https://images.deso.org/"+hash+".jpg"
@@ -49,6 +50,7 @@ global.fetch = async (url,options)=>{
     case "get-single-post": return json({PostFound:{PostHashHex:hash,PosterPublicKeyBase58Check:poster,ImageURLs:[media]}})
     case "get-single-profile": {
       const Username=JSON.parse(options.body).Username
+      if (Username==="ArnoudvanderPlas") return json({Profile:{Username,PublicKeyBase58Check:legacyKey}})
       if (Username==="Creator") return json({Profile:{Username,PublicKeyBase58Check:actor}})
       return json({Profile:{Username:"Arnoud",PublicKeyBase58Check:recipient}})
     }
@@ -232,4 +234,23 @@ test("owner can switch all three previews with no active payment control",()=>{
     assert.equal(controls.length,label==="Onbetaald"?1:3)
     assert.ok(controls.every(b=>b.props.disabled && !b.props.onClick))
   }
+})
+
+test("both Arnoud accounts are exempt at login, in payment requests and in owner lookup",async()=>{
+  blobs.clear()
+  process.env.VIA_RECOVERY_PAYMENT_ENABLED="true"
+  process.env.VIA_RECOVERY_MEMBER_PUBLIC_KEY=pay.RECOVERY_RECIPIENT
+  for(const [username,key] of [["Arnoud",pay.RECOVERY_RECIPIENT],["ArnoudvanderPlas",legacyKey]]){
+    const lookup={action:"admin-lookup",username}
+    assert.deepEqual(await (await call("payment",lookup,owner)).json(),{ok:true,username,key,status:"exempt"})
+    assert.equal((await call("payment",lookup,key)).status,403)
+    for(const action of ["status","reserve"]) assert.deepEqual(await payment(action,undefined,key),{ok:true,paymentRequired:false})
+    assert.deepEqual(await (await call("access",undefined,key)).json(),{ok:true,role:"member",allowedTargets:[key]})
+  }
+  assert.equal(blobs.size,0)
+  assert.equal(access.recoveryRole(actor),null)
+  process.env.VERCEL_ENV="production"
+  process.env.VIA_RECOVERY_MEMBER_LEGACY_PUBLIC_KEY=legacyKey
+  assert.deepEqual(access.recoveryTargets(legacyKey),[legacyKey])
+  assert.deepEqual(access.recoveryTargets(pay.RECOVERY_RECIPIENT),[pay.RECOVERY_RECIPIENT,legacyKey])
 })
