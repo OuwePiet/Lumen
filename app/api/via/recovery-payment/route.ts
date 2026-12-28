@@ -34,3 +34,17 @@ export async function POST(request: Request) {
     return reply({ok:true,...await paymentState(actor,body.action,body.token)})
   } catch { return reply({ok:false},503) }
 }
+
+// Temporary preview diagnostic: fixed empty prefix, no user data or server secrets returned.
+export async function GET() {
+  if(process.env.VERCEL_ENV!=="preview") return reply({},404)
+  const id=process.env.BLOB_STORE_ID?.replace(/^store_/,"")
+  const token=process.env.VERCEL_OIDC_TOKEN
+  if(!id||!token) return reply({store:!!id,oidc:!!token})
+  const checks=await Promise.all(["12","13"].map(async version=>{
+    const res=await fetch("https://vercel.com/api/blob/?prefix=via-recovery%2Fhealth%2F&limit=1",{cache:"no-store",headers:{authorization:"Bearer "+token,"x-vercel-blob-store-id":id,"x-api-version":version,"x-api-blob-request-id":id+":"+Date.now()+":"+Math.random(),"x-api-blob-request-attempt":"0"}})
+    const data=await res.json().catch(()=>({}))
+    return {version,status:res.status,list:Array.isArray(data.blobs),environmentDenied:String(data.error?.message).includes("environment"),code:["forbidden","store_not_found","unauthorized","bad_request"].find(c=>c===data.error?.code)}
+  }))
+  return reply({checks})
+}
