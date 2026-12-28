@@ -205,11 +205,11 @@ test("owner rate and username lookup are read-only and never return credentials"
   tx = {TransactionType:"BASIC_TRANSFER",TransactionIDBase58Check:"3".repeat(55),BlockHashHex:hash,
     TransactionMetadata:{TransactorPublicKeyBase58Check:actor},ExtraData:{VIARecovery:token},
     Outputs:[{PublicKeyBase58Check:recipient,AmountNanos:rate.amountNanos}],BlockInfo:{Height:123,TimestampSecs:Date.now()/1000}}
-  assert.deepEqual(await inspect(),{ok:true,username:"Creator",key:actor,status:"paid"})
+  assert.deepEqual(await inspect(),{ok:true,username:"Creator",key:actor,version:0,status:"paid"})
   assert.equal(blobs.size,1)
   await payment()
   tx=null
-  assert.deepEqual(await inspect(),{ok:true,username:"Creator",key:actor,status:"paid"})
+  assert.deepEqual(await inspect(),{ok:true,username:"Creator",key:actor,version:0,status:"paid"})
   assert.equal((await (await call("payment",{...lookup,username:"Arnoud"},owner)).json()).status,"exempt")
 })
 
@@ -260,4 +260,29 @@ test("both Arnoud accounts are exempt at login, in payment requests and in owner
   process.env.VIA_RECOVERY_MEMBER_LEGACY_PUBLIC_KEY=legacyKey
   assert.deepEqual(access.recoveryTargets(legacyKey),[legacyKey])
   assert.deepEqual(access.recoveryTargets(pay.RECOVERY_RECIPIENT),[pay.RECOVERY_RECIPIENT,legacyKey])
+})
+
+test("owner grants and revokes an account-only exemption without recording a payment",async()=>{
+  blobs.clear()
+  process.env.VERCEL_ENV="preview"
+  const lookup={action:"admin-lookup",username:"Creator"}
+  const grant={...lookup,action:"admin-exemption",key:actor,version:0,active:true}
+  const inspect=async()=> (await call("payment",lookup,owner)).json()
+  assert.equal((await inspect()).status,"missing")
+  assert.equal((await call("payment",grant,actor)).status,403)
+  assert.equal((await call("payment",{...grant,key:other},owner)).status,400)
+  assert.equal(blobs.size,0)
+  assert.equal((await call("payment",grant,owner)).status,200)
+  assert.equal((await call("payment",grant,owner)).status,409)
+  assert.equal((await inspect()).status,"waived")
+  assert.equal((await payment("reserve","invalid")).paymentRequired,false)
+  assert.deepEqual(await (await call("access")).json(),{ok:true,role:"creator",allowedTargets:[actor]})
+  poster=actor
+  assert.equal((await call("media",{url:media,postHash:hash})).status,200)
+  poster=other
+  assert.equal((await call("media",{url:media,postHash:hash})).status,403)
+  assert.equal((await call("payment",{...grant,version:1,active:false},owner)).status,200)
+  assert.equal((await inspect()).status,"missing")
+  assert.equal((await call("access")).status,403)
+  assert.ok([...blobs.keys()].every(k=>k.startsWith("via-recovery/exemptions/preview/")))
 })

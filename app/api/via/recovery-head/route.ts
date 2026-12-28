@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { recoveryRole, recoveryRequestAllowed } from "../../../recovery-access"
+import { authorizeRecovery } from "../../../recovery-access"
 import { recoveryPublicationAllows } from "../../../recovery-publication"
 export const dynamic = "force-dynamic"
 const headers = {"Cache-Control":"no-store"}
@@ -8,7 +8,6 @@ const sessions=new Map<string,number>()
 const reply=(status:number,bytes:number|null=null,mime:string|null=null,retry?:string)=>NextResponse.json({status,bytes,mime},{status:status>=200&&status<300?200:status,headers:{...headers,...(retry?{"Retry-After":retry}:{})}})
 export async function POST(request:Request){
  const key=request.headers.get("x-via-public-key")||""
- if(!recoveryRequestAllowed(request,key))return reply(403)
  const jwt=request.headers.get("authorization")?.match(/^Bearer (.+)$/)?.[1]||""
  if(!/^BC1[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(key)||!jwt||jwt.length>8192)return reply(403)
  const origin=request.headers.get("origin"); const host=request.headers.get("host"); if(!origin||!host||origin!==new URL(request.url).protocol+"//"+host)return reply(403)
@@ -26,7 +25,7 @@ export async function POST(request:Request){
  if(sessions.size>=100)sessions.clear()
  sessions.set(cacheKey,Date.now()+60000)
  }
- if(!await recoveryPublicationAllows(key,postHash,url,request))return reply(403)
+ if(!await authorizeRecovery(request,key) || !await recoveryPublicationAllows(key,postHash,url,request))return reply(403)
  const r=await fetch(url,{method:"HEAD",redirect:"error",credentials:"omit",cache:"no-store",signal:AbortSignal.any([request.signal,AbortSignal.timeout(8000)])})
  if(r.status===429){const retry=r.headers.get("retry-after")||"60";const seconds=/^\d+$/.test(retry)?Number(retry):Math.ceil((Date.parse(retry)-Date.now())/1000);blockedUntil=Date.now()+1000*Math.max(1,Number.isFinite(seconds)?seconds:60);return reply(429,null,null,retry)}
  if(!r.ok)return reply(r.status>=400&&r.status<=599?r.status:502)

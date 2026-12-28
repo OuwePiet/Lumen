@@ -1,4 +1,19 @@
 import "server-only"
+import { exemption } from "./recovery-exemptions"
+
+const waived = new WeakMap<Request,string>()
+
+// Called only after DeSo validates the JWT. A waiver applies to this request and this creator only.
+export async function authorizeRecovery(request:Request,key:string) {
+  if (recoveryRequestAllowed(request,key)) return true
+  const url = new URL(request.url)
+  if (!validKey(key) || recoveryRole(key) || !recoveryOrigin(url.origin) ||
+      request.headers.get("host")!==url.host || request.headers.get("origin")!==url.origin) return false
+  if (!(await exemption(key)).active) return false
+  waived.set(request,key)
+  return true
+}
+
 import { RECOVERY_RECIPIENT, verifyCreatorEntitlement } from "./recovery-creator-payment"
 
 // Exemptions follow verified public keys even if a profile is renamed.
@@ -21,7 +36,7 @@ export function recoveryPaidRequest(request: Request, key: string): boolean {
 export function recoveryRequestTargets(request: Request, key: string): string[] | null | undefined {
   const existing = recoveryTargets(key)
   if (existing !== undefined) return existing
-  return recoveryPaidRequest(request,key) ? [key] : undefined
+  return (waived.get(request) === key || recoveryPaidRequest(request,key)) ? [key] : undefined
 }
 
 

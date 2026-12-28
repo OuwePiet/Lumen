@@ -1,3 +1,4 @@
+import { getVercelOidcTokenSync } from "@vercel/oidc"
 const BLOB_API = "https://vercel.com/api/blob"
 const BLOB_API_VERSION = "12"
 
@@ -24,7 +25,7 @@ function normalizeStoreId(value: string) {
   return value.startsWith("store_") ? value.slice(6) : value
 }
 
-function resolveBlobAuth(): BlobAuth | null {
+function resolveBlobAuth(recovery = false): BlobAuth | null {
   const readWrite = readEnv("BLOB_READ_WRITE_TOKEN")
   if (readWrite) {
     const parts = readWrite.split("_")
@@ -32,7 +33,8 @@ function resolveBlobAuth(): BlobAuth | null {
     if (storeId) return { token: readWrite, storeId }
   }
 
-  const oidc = readEnv("VERCEL_OIDC_TOKEN")
+  let oidc = readEnv("VERCEL_OIDC_TOKEN")
+  if (recovery) { try { oidc = getVercelOidcTokenSync() } catch { return null } }
   const store = readEnv("BLOB_STORE_ID")
   if (oidc && store) return { token: oidc, storeId: normalizeStoreId(store) }
 
@@ -55,7 +57,7 @@ function apiHeaders(auth: BlobAuth, extra?: Record<string, string>) {
 }
 
 export async function putPrivateJson(pathname: string, value: unknown) {
-  const auth = resolveBlobAuth()
+  const auth = resolveBlobAuth(pathname.startsWith("via-recovery/"))
   if (!auth) return { ok: false as const, reason: "STORAGE_NOT_CONFIGURED" as const }
 
   const response = await fetch(`${BLOB_API}/?pathname=${encodeURIComponent(pathname)}`, {
@@ -79,7 +81,8 @@ export async function putPrivateJson(pathname: string, value: unknown) {
 }
 
 export async function listPrivateJson(prefix: string, limit = 100) {
-  const auth = resolveBlobAuth()
+  const strict = prefix.startsWith("via-recovery/")
+  const auth = resolveBlobAuth(strict)
   if (!auth) return { ok: false as const, reason: "STORAGE_NOT_CONFIGURED" as const, items: [] as unknown[] }
 
   const params = new URLSearchParams({ prefix, limit: String(limit) })
@@ -91,10 +94,12 @@ export async function listPrivateJson(prefix: string, limit = 100) {
   if (!response.ok) return { ok: false as const, reason: "STORAGE_LIST_FAILED" as const, items: [] as unknown[] }
 
   const data = await response.json() as BlobListResponse
+  if (strict && (data.hasMore || !Array.isArray(data.blobs))) throw new Error("Incomplete Recovery records")
   const blobs = Array.isArray(data.blobs) ? data.blobs : []
   const items: unknown[] = []
 
   for (const blob of blobs) {
+    if (strict && !blob.url) throw new Error("Missing record")
     if (!blob.url) continue
     try {
       const itemResponse = await fetch(blob.url, {
@@ -104,9 +109,11 @@ export async function listPrivateJson(prefix: string, limit = 100) {
         },
         cache: "no-store",
       })
+      if (strict && !itemResponse.ok) throw new Error("Unreadable record")
       if (!itemResponse.ok) continue
       items.push(await itemResponse.json())
     } catch {
+      if (strict) throw new Error("Incomplete Recovery records")
       // Skip a malformed or temporarily unreadable item rather than failing the inbox.
     }
   }

@@ -4,14 +4,14 @@ import {useEffect, useState, type ReactNode} from "react"
 import {viaModernIdentity} from "./deso-identity-modern"
 
 type Rate = {cents:number; amountNanos:number; recipient:string; checkedAt:number}
-type Result = {username:string; key:string; status:"paid"|"pending"|"missing"|"free"|"exempt"}
+type Result = {username:string; key:string; version?:number; status:"waived"|"removed"|"unknown"|"paid"|"pending"|"missing"|"free"|"exempt"}
 
-async function readAdmin(actor:string, signal:AbortSignal, username?:string) {
+async function readAdmin(actor:string, signal:AbortSignal, username?:string, change?:{key:string;version:number;active:boolean}) {
   const jwt = await viaModernIdentity.jwt()
   const response = await fetch("/api/via/recovery-payment",{
     method:"POST", cache:"no-store", signal,
     headers:{"content-type":"application/json",authorization:"Bearer "+jwt,"x-via-public-key":actor},
-    body:JSON.stringify({action:username ? "admin-lookup":"admin-rate",username})
+    body:JSON.stringify({action:change ? "admin-exemption" : username ? "admin-lookup":"admin-rate",username,...change})
   })
   if (!response.ok || (await viaModernIdentity.currentUser())?.publicKey !== actor) throw new Error("Unavailable")
   return response.json()
@@ -23,6 +23,8 @@ export default function RecoveryPaymentAdmin({actor,dutch,children}:{actor:strin
   const [rate,setRate] = useState<Rate|null>()
   const [revision,refresh] = useState(0)
   const [input,setInput] = useState("")
+  const [saving,setSaving] = useState(false)
+  const [failed,setFailed] = useState(false)
   const [query,setQuery] = useState<{name:string}>()
   const [result,setResult] = useState<Result|null>()
   useEffect(()=>{
@@ -41,10 +43,29 @@ export default function RecoveryPaymentAdmin({actor,dutch,children}:{actor:strin
     }).catch(()=>{if (!controller.signal.aborted) setResult(null)})
     return ()=>controller.abort()
   },[actor,query])
+  async function toggle() {
+    if (!result || result.version===undefined || saving) return
+    const active=result.status!=="waived"
+    const question=active ? t("Vrijstelling geven aan","Grant exemption to") : t("Vrijstelling intrekken voor","Revoke exemption for")
+    if (!window.confirm(question+" @"+result.username+"?\n"+result.key)) return
+    setSaving(true)
+    setFailed(false)
+    try {
+      const updated=await readAdmin(actor,new AbortController().signal,result.username,{key:result.key,version:result.version,active})
+      setResult(updated)
+    } catch {
+      setFailed(true)
+      setResult(undefined)
+      setQuery(undefined)
+    } finally {setSaving(false)}
+  }
   const labels = {
+    waived:t("Vrijgesteld door beheerder","Exempted by administrator"),
+    removed:t("Vrijstelling ingetrokken. Controleer opnieuw voor de betaalstatus.","Exemption revoked. Check again for payment status."),
+    unknown:t("Betaalstatus onbekend. Niet opnieuw betalen.","Status unavailable. Do not send again."),
     paid:t("Betaling bevestigd","Payment confirmed"),
     pending:t("Bevestiging onzeker. Niet opnieuw betalen.","Confirmation pending. Do not send again."),
-    missing:t("Geen bevestigd Recovery-bewijs gevonden.","No confirmed Recovery receipt found."),
+    missing:t("Geen vrijstelling. Geen bevestigd Recovery-betaalbewijs gevonden.","No exemption or confirmed Recovery receipt found."),
     exempt:t("Vrijgesteld","Exempt"),
     free:t("Vrije toegang","Free access")
   }
@@ -81,15 +102,21 @@ export default function RecoveryPaymentAdmin({actor,dutch,children}:{actor:strin
       const name=input.trim().replace(/^@/,"")
       if (!name) return
       setResult(undefined)
+      setFailed(false)
       setQuery({name})
     }}>
       <label htmlFor="recovery-lookup" className="font-semibold">{t("Betalingsstatus op DeSo-gebruikersnaam","Payment status by DeSo username")}</label>
       <div className="flex flex-wrap gap-2">
-        <input id="recovery-lookup" className="min-w-0 flex-1 rounded-lg border border-neutral-600 bg-transparent p-2" placeholder={t("@naam","@name")} value={input} maxLength={26} required pattern="@?[A-Za-z0-9_]{1,25}" onChange={event=>{setInput(event.target.value);setQuery(undefined);setResult(undefined)}}/>
-        <button type="submit" className={button} disabled={!!query && result===undefined}>{t("Controleren","Check")}</button>
+        <input id="recovery-lookup" className="min-w-0 flex-1 rounded-lg border border-neutral-600 bg-transparent p-2" placeholder={t("@naam","@name")} disabled={saving} value={input} maxLength={26} required pattern="@?[A-Za-z0-9_]{1,25}" onChange={event=>{setInput(event.target.value);setQuery(undefined);setResult(undefined)}}/>
+        <button type="submit" className={button} disabled={saving || !!query && result===undefined}>{t("Controleren","Check")}</button>
       </div>
       <div role="status" className="break-all">{query && (result ? <><strong>@{result.username} · {labels[result.status]}</strong><p className="text-sm">{result.key}</p></> :
         result===null ? t("Profiel of betaalstatus niet beschikbaar. Probeer opnieuw.","Profile or status unavailable. Try again.") : t("Controleren…","Checking…"))}</div>
     </form>
+    {failed && <p role="alert">{t("Wijziging niet bevestigd. Controleer de status opnieuw.","Change not confirmed. Check the status again.")}</p>}
+    {result && result.version!==undefined && ["missing","waived","removed"].includes(result.status) &&
+      <button type="button" className={button} disabled={saving} onClick={toggle}>
+        {saving ? t("Opslaan…","Saving…") : result.status==="waived" ? t("Vrijstelling intrekken","Revoke exemption") : t("Vrijstelling geven","Grant exemption")} @{result.username}
+      </button>}
   </section>
 }
