@@ -377,41 +377,57 @@ export default function ViaHomeControls() {
       setProfile(null)
       return
     }
+    const key = session.publicKey
     const controller = new AbortController()
-    void fetch(`/api/via/profile?identity=${encodeURIComponent(session.publicKey)}`, {
-      cache: "no-store",
-      signal: controller.signal,
-      headers: { Accept: "application/json" },
-    })
-      .then(async (response) => response.ok ? (await response.json()) as ProfileResponse : null)
-      .then((data) => { if (!controller.signal.aborted) setProfile(data?.ok && data.profile ? { ...data.profile, publicKey: session.publicKey } : null) })
-      .catch(() => { if (!controller.signal.aborted) setProfile(null) })
+    const cacheKey = "via:home:display:"+key
+    try {
+      const cached = JSON.parse(sessionStorage.getItem(cacheKey) || "null")
+      if (cached?.publicKey === key && cached.until > Date.now() && typeof cached.username === "string") {
+        setProfile(current => current?.publicKey === key ? current : {
+          publicKey:key, username:cached.username, profilePic:safeProfileImage(cached.profilePic)
+        })
+      }
+    } catch { /* private browsing can restrict storage */ }
+    let complete = false
+    async function load(compact:boolean) {
+      try {
+        const response = await fetch("/api/via/profile?identity="+encodeURIComponent(key)+(compact?"&compact=1":""), {
+          signal:controller.signal, headers:{Accept:"application/json"}, priority:compact?"high":"low"
+        })
+        if (!response.ok) return
+        const data:ProfileResponse = await response.json()
+        if (controller.signal.aborted || complete || !data.ok || data.profile?.publicKey !== key) return
+        const next = data.profile
+        complete = !compact
+        setProfile(next)
+        // Store only public display fields, never session credentials or verification badges.
+        sessionStorage.setItem(cacheKey,JSON.stringify({publicKey:key,username:next.username,
+          profilePic:safeProfileImage(next.profilePic),until:Date.now()+300000}))
+      } catch { /* preserve the fast result if the detailed request fails */ }
+    }
+    void load(true)
+    void load(false)
     return () => controller.abort()
   }, [session?.publicKey])
 
   useEffect(() => {
-    if (!knownAccounts.length) {
-      setProfiles({})
-      return
-    }
+    if (!knownAccounts.length) setProfiles({})
+    if (!accountsOpen) return
     const controller = new AbortController()
-    void Promise.all(knownAccounts.map(async (account) => {
-      try {
-        const response = await fetch(`/api/via/profile?identity=${encodeURIComponent(account.publicKey)}`, {
-          cache: "no-store",
-          signal: controller.signal,
-          headers: { Accept: "application/json" },
-        })
-        const data = response.ok ? (await response.json()) as ProfileResponse : null
-        return [account.publicKey, data?.ok && data.profile ? { ...data.profile, publicKey: account.publicKey } : {}] as const
-      } catch {
-        return [account.publicKey, {}] as const
-      }
-    })).then((entries) => {
-      if (!controller.signal.aborted) setProfiles(Object.fromEntries(entries))
-    })
+    for (const {publicKey} of knownAccounts) {
+      if (publicKey === session?.publicKey) continue
+      void fetch("/api/via/profile?identity="+encodeURIComponent(publicKey)+"&compact=1", {
+        signal:controller.signal, headers:{Accept:"application/json"}
+      }).then(async response=>{
+        if (!response.ok) return
+        const data:ProfileResponse = await response.json()
+        const item = data.profile
+        if (!controller.signal.aborted && data.ok && item?.publicKey === publicKey)
+          setProfiles(current=>({...current,[publicKey]:item}))
+      }).catch(()=>{})
+    }
     return () => controller.abort()
-  }, [knownAccounts])
+  }, [knownAccounts,accountsOpen,session?.publicKey])
 
   function changeLanguage(next: ViaLanguage) {
     saveViaLocalSettings({ interfaceLanguage: next }, true)
@@ -460,7 +476,7 @@ export default function ViaHomeControls() {
   Object.assign(menuNames, { sponsor: language === "Dutch" ? "Sponsoring Platform" : "Sponsor Platform", language: language === "Dutch" ? "Taal" : "Language", handbook: "Handboek VIA", calendar: t.calendar, wereldspiegel: "WereldSpiegel", viaAuto: "VIA Auto" })
   const sortedMenuKeys = [...standardNav.map(([key]) => key), ...viaExtraNav.map(([key]) => key), "sponsor", "language", "handbook", "calendar", "wereldspiegel", "viaAuto"].filter((key) => key !== "home").sort((a, b) => menuNames[a].localeCompare(menuNames[b], language === "Dutch" ? "nl" : "en", { sensitivity: "base" }))
   const menuOrder = (key: string) => key === "home" ? 0 : sortedMenuKeys.indexOf(key) + 1
-  const avatar = safeProfileImage(profile?.profilePic)
+  const avatar = safeProfileImage(profile?.profilePic) ?? (session?.publicKey && !profile ? "https://node.deso.org/api/v0/get-single-profile-picture/"+encodeURIComponent(session.publicKey) : undefined)
   const accountName = profile?.username ? `@${profile.username}` : session ? shortPublicKey(session.publicKey) : "DeSo"
   const otherAccounts = knownAccounts.filter((account) => account.publicKey !== session?.publicKey)
 
