@@ -3,7 +3,7 @@ import {listPrivateJson,putPrivateJson} from "./via-private-blob"
 import type { TransactionResponse } from "deso-protocol"
 import { createHmac, timingSafeEqual } from "node:crypto"
 
-const trialEnd = Date.parse("2027-01-01T00:00:00+01:00")
+// Retain read access to the completed preview test only.
 export function trialAccount(actor:string) {
   return process.env.VERCEL_ENV === "preview" &&
     process.env.VERCEL_GIT_COMMIT_REF === "recovery-payment-preparation" &&
@@ -51,26 +51,22 @@ export const RECOVERY_RECIPIENT = "BC1YLgBND6GqfWYb8HyY3hAm2UpT8aeFv2fX41sMPAu7u
 export const RECOVERY_PRICE_USD_CENTS = 1000
 export const RECOVERY_CREATOR_DEADLINE = Date.parse("2027-01-13T00:00:00+01:00")
 
-export function creatorPaymentAmount(centsPerDeso: number, price = RECOVERY_PRICE_USD_CENTS): number {
+export function creatorPaymentAmount(centsPerDeso: number): number {
   if (!Number.isFinite(centsPerDeso) || centsPerDeso <= 0) throw new Error("Invalid DeSo exchange rate")
-  const nanos = Math.ceil(price * 1_000_000_000 / centsPerDeso)
+  const nanos = Math.ceil(RECOVERY_PRICE_USD_CENTS * 1_000_000_000 / centsPerDeso)
   if (!Number.isSafeInteger(nanos) || nanos <= 0) throw new Error("Invalid payment amount")
   return nanos
 }
 
 // Quotes use the official DeSo rate; the client cannot supply an amount.
 export async function issueCreatorQuote(actor: string) {
-  if (process.env.VIA_RECOVERY_PAYMENT_ENABLED !== "true" || Date.now() >= RECOVERY_CREATOR_DEADLINE ||
+  if (trialAccount(actor) || process.env.VIA_RECOVERY_PAYMENT_ENABLED !== "true" || Date.now() >= RECOVERY_CREATOR_DEADLINE ||
       !/^BC1[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(actor) || actor === RECOVERY_RECIPIENT) throw new Error("Payment unavailable")
   quoteSecret()
-  const trial = trialAccount(actor)
-  const {cents} = await recoveryRate()
-  const amountNanos = creatorPaymentAmount(cents,trial ? 1 : RECOVERY_PRICE_USD_CENTS)
+  const {amountNanos} = await recoveryRate()
   const issuedAt = Date.now()
   if (issuedAt >= RECOVERY_CREATOR_DEADLINE) throw new Error("Recovery is free")
-  if (trial && issuedAt >= trialEnd) throw new Error("Trial ended")
-  const quote = { actor, amountNanos, ...(trial ? {trial:true} : {}),
-    issuedAt, expiresAt: Math.min(issuedAt + 600000, trial ? trialEnd : RECOVERY_CREATOR_DEADLINE) }
+  const quote = { actor, amountNanos, issuedAt, expiresAt: Math.min(issuedAt + 600000, RECOVERY_CREATOR_DEADLINE) }
   return { ...quote, recipient: RECOVERY_RECIPIENT, token: signCreatorQuote(quote) }
 }
 
@@ -130,7 +126,7 @@ export function matchesCreatorPayment(tx:TransactionResponse, actor:string, toke
 
 // The ID lookup passes a nil block in backend/routes/exchange.go. The public
 // key index supplies BlockInfo and also lets us recover after a lost SDK reply.
-export async function confirmedId(actor:string, token:string, blockUnconfirmed=false) {
+export async function confirmedId(actor:string, token:string) {
   const quote = verifyCreatorQuote(token,actor)
   if (!quote) throw new Error("Invalid reservation")
   let cursor = 0
@@ -141,7 +137,6 @@ export async function confirmedId(actor:string, token:string, blockUnconfirmed=f
     const rows:TransactionResponse[] = page.Transactions
     if (!Array.isArray(rows)) throw new Error("Missing history")
     for (const tx of rows) {
-      if (blockUnconfirmed && tx.ExtraData?.VIARecovery === token) throw new Error("Previous payment found")
       if (!matchesCreatorPayment(tx,actor,token)) continue
       const id = tx.TransactionIDBase58Check
       const detail = await nodePost("v1/transaction-info",{TransactionIDBase58Check:id})
@@ -163,26 +158,6 @@ export async function insufficientBalance(actor:string, amountNanos:number) {
   if (user?.PublicKeyBase58Check !== actor || !Number.isSafeInteger(user.BalanceNanos) || user.BalanceNanos < 0)
     throw new Error("Cannot verify DeSo balance")
   return user.BalanceNanos <= amountNanos
-}
-
-// Only the documented DECUS preview stall can advance to slot 1. Keep slot 0
-// intact and check it again on every status and reserve, including late receipts.
-async function stalledTrial(actor:string,slot:number,token:string) {
-  if (slot !== 0 || !trialAccount(actor)) return false
-  const q = verifyCreatorQuote(token,actor)
-  if (!q?.trial || q.amountNanos !== 31250000 || q.expiresAt >= Date.now() ||
-      q.issuedAt < Date.parse("2026-12-28T10:41:00Z") ||
-      q.issuedAt >= Date.parse("2026-12-28T10:43:00Z")) return false
-  const page = await nodePost("v1/transaction-info",{
-    PublicKeyBase58Check:actor, LastPublicKeyTransactionIndex:0, Limit:50
-  })
-  const history:TransactionResponse[] = page.Transactions
-  const start = Math.floor(q.issuedAt/1000)
-  return Array.isArray(history) &&
-    history.some(t=>t.BlockInfo && t.BlockInfo.TimestampSecs < start) &&
-    history.some(t=>t.BlockInfo?.Height === 43095723 && t.TransactionType === "AUTHORIZE_DERIVED_KEY") &&
-    history.every(t=>t.ExtraData?.VIARecovery !== token && t.BlockInfo &&
-      (t.BlockInfo.TimestampSecs < start || t.TransactionType === "AUTHORIZE_DERIVED_KEY"))
 }
 
 // One immutable slot per attempt.
@@ -207,8 +182,8 @@ export async function paymentState(actor:string, action:string, token?:string) {
       await putPrivateJson(prefix+"paid.json",{entitlement})
       return {entitlement}
     }
-    if (slot === 0 && trialAccount(actor) &&
-        (rows.some(row=>row.slot === 1 && row.token && !rows.some(other=>other.cancelled === row.token)) || await stalledTrial(actor,slot,attempt.token))) {
+    // Check both historical slots for late confirmation without allowing another attempt.
+    if (trialAccount(actor)) {
       slot++
       continue
     }
@@ -221,25 +196,13 @@ export async function paymentState(actor:string, action:string, token?:string) {
     const previous = verifyCreatorQuote(attempt.token,actor)
     return {pending:true,insufficient:previous ? await insufficientBalance(actor,previous.amountNanos) : false}
   }
-  if (trialAccount(actor)) {
-    if (Date.now() >= trialEnd) return {trialEnded:true}
-    // Never cancel or replace the original reservation for the full contribution.
-    const original = await listPrivateJson("via-recovery/2027/"+actor+"/",100)
-    if (!original.ok) throw new Error("Storage unavailable")
-    const prior = original.items as {token?:string; cancelled?:string; entitlement?:string}[]
-    for (const row of prior) {
-      if (row.entitlement) return {pending:true}
-      if (!row.token || prior.some(r=>r.cancelled === row.token)) continue
-      const old = verifyCreatorQuote(row.token,actor)
-      if (!old || old.expiresAt >= Date.now() || await confirmedId(actor,row.token,true)) return {pending:true}
-    }
-  }
+  if (trialAccount(actor)) return {trialEnded:true}
   if (action === "status") {
     const quote = await issueCreatorQuote(actor)
     return await insufficientBalance(actor,quote.amountNanos) ? {insufficient:true} : {quote}
   }
   const quote = token && verifyCreatorQuote(token,actor)
-  if (action !== "reserve" || !quote || !!quote.trial !== trialAccount(actor) || quote.expiresAt <= Date.now() ||
+  if (action !== "reserve" || !quote || quote.trial || quote.expiresAt <= Date.now() ||
       rows.some(row=>row.cancelled === token)) return {expired:true}
   await checkRecipient()
   if (await insufficientBalance(actor,quote.amountNanos)) return {insufficient:true}

@@ -23,7 +23,7 @@ const legacyKey = "BC1YLgo93UkfMCf6o5Z7H3Ckgvcg7BbSsHa6UCaTXsczqnEuGW9qWwY"
 const blobs = new Map()
 const hash = "b".repeat(64)
 const media = "https://images.deso.org/"+hash+".jpg"
-let historyRows, tx, recipient = pay.RECOVERY_RECIPIENT, poster = actor
+let tx, recipient = pay.RECOVERY_RECIPIENT, poster = actor
 Date.now = ()=>Date.parse("2026-12-28T15:00:00Z")
 Object.assign(process.env,{
   VIA_RECOVERY_OWNER_PUBLIC_KEY:owner,VIA_RECOVERY_MEMBER_PUBLIC_KEY:other,
@@ -57,7 +57,7 @@ global.fetch = async (url,options)=>{
       return json({Profile:{Username:"Arnoud",PublicKeyBase58Check:recipient}})
     }
     case "get-exchange-rate": return json({USDCentsPerDeSoExchangeRate:32})
-    case "transaction-info": return json({Transactions:historyRows ?? (tx?[JSON.parse(options.body).TransactionIDBase58Check?{...tx,BlockInfo:undefined}:tx]:[])})
+    case "transaction-info": return json({Transactions:(tx?[JSON.parse(options.body).TransactionIDBase58Check?{...tx,BlockInfo:undefined}:tx]:[])})
     default: throw Error(url)
   }
 }
@@ -382,61 +382,34 @@ test("owner can waive pending creator access without clearing or duplicating the
   assert.deepEqual(blobs.get(path),record)
 })
 
-test("DECUS cent trial isolates reservations and receipts on the preview branch",async()=>{
+
+test("closed DECUS test preserves both slots and preview access without further quotes or retries",async()=>{
   blobs.clear()
   tx=null
-  balance=100000000000
   const key="BC1YLi3YU1jPgk4k6R5xvCKASZ1Ez27bej5VSDJUaTt1TLxBwTMiUL7"
-  process.env.VERCEL_GIT_COMMIT_REF="other"
-  const old=(await payment("status",undefined,key)).quote
-  assert.equal(old.amountNanos,31250000000)
-  assert.ok((await payment("reserve",old.token,key)).reserved)
+  process.env.VERCEL_ENV="preview"
   process.env.VERCEL_GIT_COMMIT_REF="recovery-payment-preparation"
-  assert.equal((await payment()).quote.amountNanos,31250000000)
   const status=()=>payment("status",undefined,key)
-  assert.ok((await status()).pending)
-  const start=Date.now()
-  Date.now=()=>start+700000
-  balance=215074763
-  const {quote}=await status()
-  assert.equal(quote.amountNanos,31250000)
-  assert.equal(quote.trial,true)
-  const token=quote.token
-  assert.ok((await payment("reserve",token,key)).reserved)
-  assert.equal((await status()).pending,true)
+  assert.ok((await status()).trialEnded)
+  await assert.rejects(pay.issueCreatorQuote(key))
+  const prefix="via-recovery/decus-test/"+key+"/"
+  for (const slot of [0,1]) {
+    const issuedAt=Date.now()-2000000+slot*1000000
+    const token=pay.signCreatorQuote({actor:key,trial:true,issuedAt,expiresAt:issuedAt+600000,amountNanos:31250000})
+    blobs.set(prefix+slot+".json",{slot,token})
+  }
+  const {token}=blobs.get(prefix+"1.json")
+  assert.ok((await payment("reserve",token,key)).trialEnded)
+  assert.equal(blobs.size,2)
   tx={TransactionType:"BASIC_TRANSFER",TransactionIDBase58Check:"3".repeat(55),BlockHashHex:hash,
     TransactionMetadata:{TransactorPublicKeyBase58Check:key},ExtraData:{VIARecovery:token},
-    Outputs:[{PublicKeyBase58Check:recipient,AmountNanos:quote.amountNanos}],
+    Outputs:[{PublicKeyBase58Check:recipient,AmountNanos:31250000}],
     BlockInfo:{Height:123,TimestampSecs:Date.now()/1000}}
   const {entitlement}=await status()
   assert.ok(pay.verifyCreatorEntitlement(entitlement,key))
-  process.env.VERCEL_ENV="production"
-  assert.equal(pay.verifyCreatorQuote(token,key),null)
-  assert.equal(pay.verifyCreatorEntitlement(entitlement,key),false)
-  assert.ok((await pay.paymentState(key,"status")).pending)
-})
-
-test("only expired DECUS stall gets a guarded retry with complete history",async()=>{
-  blobs.clear()
   tx=null
-  process.env.VERCEL_ENV="preview"
-  const key="BC1YLi3YU1jPgk4k6R5xvCKASZ1Ez27bej5VSDJUaTt1TLxBwTMiUL7"
-  const start=Date.parse("2026-12-28T10:42:15Z")
-  Date.now=()=>start
-  const status=()=>payment("status",undefined,key)
-  const reserve=q=>payment("reserve",q.token,key)
-  const first=(await status()).quote
-  assert.ok((await reserve(first)).reserved)
-  Date.now=()=>start+900000
-  assert.ok((await status()).pending)
-  historyRows=[{TransactionType:"AUTHORIZE_DERIVED_KEY",BlockInfo:{Height:43095723,TimestampSecs:1798455268}},
-    {TransactionType:"AUTHORIZE_DERIVED_KEY",BlockInfo:{Height:43095530,TimestampSecs:1798454519}}]
-  const retry=(await status()).quote
-  historyRows.unshift({TransactionType:"BASIC_TRANSFER",ExtraData:{VIARecovery:first.token}})
-  assert.ok((await reserve(retry)).pending)
-  historyRows.shift()
-  assert.ok((await reserve(retry)).reserved)
-  assert.ok((await status()).pending)
-  assert.equal(blobs.size,2)
-  historyRows=undefined
+  assert.equal((await status()).entitlement,entitlement)
+  process.env.VERCEL_ENV="production"
+  assert.equal(pay.verifyCreatorEntitlement(entitlement,key),false)
+  assert.equal((await pay.issueCreatorQuote(key)).amountNanos,31250000000)
 })

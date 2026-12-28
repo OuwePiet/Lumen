@@ -29,7 +29,7 @@ function CreatorPaymentNotice({actor,dutch,preview=false}:{actor:string;dutch:bo
   const [message,setMessage] = useState("")
   const [failureNotice,setFailureNotice] = useState("")
   const [revision,recheck] = useState(0)
-  const [trial,setTrial] = useState<boolean>()
+  const [showPrice,setShowPrice] = useState<boolean>()
   const [permissionQuote,setPermissionQuote] = useState<Pick<RecoveryQuote,"amountNanos"|"expiresAt">>()
   const busy = useRef(false)
   const t = (nl:string,en:string) => dutch ? nl : en
@@ -49,7 +49,7 @@ function CreatorPaymentNotice({actor,dutch,preview=false}:{actor:string;dutch:bo
           window.dispatchEvent(new Event("via:recovery:entitlement"))
           return
         }
-        setTrial(!!data.trial)
+        setShowPrice(!data.trial && !data.trialEnded)
         if (data.trialEnded) {
           setMessage(t("Testperiode afgelopen.","Test period ended."))
           return
@@ -104,8 +104,8 @@ function CreatorPaymentNotice({actor,dutch,preview=false}:{actor:string;dutch:bo
     if (!quote || busy.current) return
     const amount = (quote.amountNanos / 1e9).toLocaleString(dutch ? "nl-NL" : "en-US", {maximumFractionDigits:9})
     if (!window.confirm(t(
-      "Nu " + amount + " DESO (" + (quote.trial ? "test US$ 0,01" : "$10") + ") aan @Arnoud betalen? DeSo brengt ook netwerkkosten in rekening.",
-      "Send " + amount + " DESO (" + (quote.trial ? "test US$ 0.01" : "$10") + ") to @Arnoud now? DeSo network fees also apply."
+      "Nu " + amount + " DESO ($10) aan @Arnoud betalen? DeSo brengt ook netwerkkosten in rekening.",
+      "Send " + amount + " DESO ($10) to @Arnoud now? DeSo network fees also apply."
     ))) return
     busy.current = true
     setFailureNotice("")
@@ -149,7 +149,7 @@ function CreatorPaymentNotice({actor,dutch,preview=false}:{actor:string;dutch:bo
   return <section className="mt-4 space-y-3 rounded-lg border border-neutral-600 p-4">
     <h2 className="font-semibold">{t("Eenmalige bijdrage voor Recovery","One-time Recovery contribution")}</h2>
     <p>{t("Voor herstel en archivering van uw eigen NFTz-bestanden tot en met 12 januari 2027.","For recovery and archiving of your own NFTz files through January 12, 2027.")}</p>
-    {(preview || trial !== undefined) && <p>{trial ? t("Echte testbetaling @DECUS · US$ 0,01","Real test payment @DECUS · US$ 0.01") : "$10 USD"} → @Arnoud {t("plus DeSo-netwerkkosten","plus DeSo network fees")}</p>}
+    {(preview || showPrice) && <p>$10 USD → @Arnoud {t("plus DeSo-netwerkkosten","plus DeSo network fees")}</p>}
     {!preview && <p role="status">{failureNotice || message || (!quote && !permissionQuote && t("Toegang controleren…","Checking access…"))}</p>}
     {permissionQuote && <div>
       <p>{t("DeSo vraagt toestemming voor één overboeking. De limiet inclusief kostenruimte is ","DeSo requests permission for one transfer. The limit including fee allowance is ")}
@@ -159,7 +159,7 @@ function CreatorPaymentNotice({actor,dutch,preview=false}:{actor:string;dutch:bo
     </div>}
     {quote && <><p className="break-all">@Arnoud · {quote.recipient}</p>
       <button className="rounded-lg bg-green-700 px-5 py-3 font-semibold text-white" type="button" onClick={pay}>
-        {quote.trial ? t("Betaal US$ 0,01 in DESO","Pay US$ 0.01 in DESO") : t("Betaal $10 in DESO","Pay $10 in DESO")}
+        {t("Betaal $10 in DESO","Pay $10 in DESO")}
       </button></>}
   </section>
 }
