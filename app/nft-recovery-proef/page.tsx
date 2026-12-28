@@ -30,6 +30,7 @@ function CreatorPaymentNotice({actor,dutch,preview=false}:{actor:string;dutch:bo
   const [failureNotice,setFailureNotice] = useState("")
   const [revision,recheck] = useState(0)
   const [trial,setTrial] = useState<boolean>()
+  const [permissionQuote,setPermissionQuote] = useState<RecoveryQuote>()
   const busy = useRef(false)
   const t = (nl:string,en:string) => dutch ? nl : en
   useEffect(()=>{
@@ -54,11 +55,17 @@ function CreatorPaymentNotice({actor,dutch,preview=false}:{actor:string;dutch:bo
           return
         }
         if (data.quote) {
-          setQuote(data.quote)
+          const ready = await viaModernIdentity.recoveryPermission(actor,data.quote.amountNanos,false)
+          if (stopped) return
+          if (ready) setQuote(data.quote)
+          else setPermissionQuote(data.quote)
           setMessage("")
           return
         }
-        if (data.insufficient) {
+        if (data.pendingNanos && !await viaModernIdentity.recoveryPermission(actor,data.pendingNanos,false)) {
+          if (stopped) return
+          setMessage(t("Geen bevestigde betaling gevonden. De huidige DeSo-sessie heeft onvoldoende toestemming. Betaal niet opnieuw.","No confirmed payment found. The current DeSo session lacks permission. Do not pay again."))
+        } else if (data.insufficient) {
           setMessage(data.pending
             ? t("Onvoldoende saldo voor een nieuwe betaling. De eerdere poging is nog niet bevestigd. Betaal niet opnieuw.","Insufficient balance for a new payment. Previous attempt unconfirmed. Do not pay again.")
             : t("Onvoldoende DESO-saldo voor de bijdrage plus netwerkkosten. Er is geen betaling gestart.","Insufficient DESO balance for the contribution plus network fees. No payment started."))
@@ -74,6 +81,25 @@ function CreatorPaymentNotice({actor,dutch,preview=false}:{actor:string;dutch:bo
     void check()
     return ()=>{stopped=true; clearTimeout(timer)}
   },[actor,preview,revision])
+  async function authorize() {
+    if (!permissionQuote || busy.current) return
+    busy.current = true
+    setFailureNotice("")
+    setMessage(t("Wachten op DeSo Identity…","Waiting for DeSo Identity…"))
+    const timer = setTimeout(()=>setMessage(t("Geen antwoord van DeSo. Controleer of Safari het venster blokkeert. Er is geen betaling gestart.","No DeSo response. Check whether Safari blocked the window. No payment started.")),15000)
+    try {
+      if (Date.now() < permissionQuote.expiresAt)
+        await viaModernIdentity.recoveryPermission(actor,permissionQuote.amountNanos,true)
+    } catch {
+      setFailureNotice(t("Toestemming niet bevestigd. Geen betaling gestart.","Permission unconfirmed. No payment started."))
+    } finally {
+      clearTimeout(timer)
+      busy.current = false
+      setPermissionQuote(undefined)
+      setMessage("")
+      recheck(n=>n+1)
+    }
+  }
   async function pay() {
     if (!quote || busy.current) return
     const amount = (quote.amountNanos / 1e9).toLocaleString(dutch ? "nl-NL" : "en-US", {maximumFractionDigits:9})
@@ -124,7 +150,13 @@ function CreatorPaymentNotice({actor,dutch,preview=false}:{actor:string;dutch:bo
     <h2 className="font-semibold">{t("Eenmalige bijdrage voor Recovery","One-time Recovery contribution")}</h2>
     <p>{t("Voor herstel en archivering van uw eigen NFTz-bestanden tot en met 12 januari 2027.","For recovery and archiving of your own NFTz files through January 12, 2027.")}</p>
     {(preview || trial !== undefined) && <p>{trial ? t("Echte testbetaling @DECUS · US$ 0,01","Real test payment @DECUS · US$ 0.01") : "$10 USD"} → @Arnoud {t("plus DeSo-netwerkkosten","plus DeSo network fees")}</p>}
-    {!preview && <p role="status">{failureNotice || message || (!quote && t("Toegang controleren…","Checking access…"))}</p>}
+    {!preview && <p role="status">{failureNotice || message || (!quote && !permissionQuote && t("Toegang controleren…","Checking access…"))}</p>}
+    {permissionQuote && <div>
+      <p>{t("DeSo vraagt toestemming voor één overboeking. De limiet inclusief kostenruimte is ","DeSo requests permission for one transfer. The limit including fee allowance is ")}
+        {((permissionQuote.amountNanos+10000)/1e9).toLocaleString(dutch?"nl-NL":"en-US",{maximumFractionDigits:9})} DESO.
+        {t(" Toestemming kan netwerkkosten hebben. U bevestigt de betaling apart."," Authorization may incur network fees. You confirm payment separately.")}</p>
+      <button type="button" className="mt-3 rounded-lg bg-green-700 px-5 py-3" onClick={authorize}>{t("DeSo Identity openen","Open DeSo Identity")}</button>
+    </div>}
     {quote && <><p className="break-all">@Arnoud · {quote.recipient}</p>
       <button className="rounded-lg bg-green-700 px-5 py-3 font-semibold text-white" type="button" onClick={pay}>
         {quote.trial ? t("Betaal US$ 0,01 in DESO","Pay US$ 0.01 in DESO") : t("Betaal $10 in DESO","Pay $10 in DESO")}

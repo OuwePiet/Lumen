@@ -142,6 +142,7 @@ test("two clicks call Identity once; denied and uncertain SDK outcomes survive r
   let active=actor, sends=0, issue, consent=false
   identity.currentUser=async()=>({publicKey:active})
   identity.jwt=async()=>"test"
+  identity.recoveryPermission=async()=>true
   identity.sendDeso=async()=>{sends++;throw issue}
   async function render(){
     let i=0, effect
@@ -163,8 +164,19 @@ test("two clicks call Identity once; denied and uncertain SDK outcomes survive r
     effect()
     await new Promise(resolve=>setImmediate(resolve))
     const node=run()
-    return node.props.children.at(-1)?.props.children[1].props.onClick
+    return node.props.children.at(-1)?.props.children[1].props.onClick ??
+      node.props.children.at(-2)?.props?.children[1].props.onClick
   }
+  blobs.clear()
+  const permissions=[]
+  identity.recoveryPermission=async(key,nanos,request)=>{permissions.push(request);return request}
+  const authorize=await render()
+  assert.deepEqual(permissions,[false])
+  await authorize()
+  assert.deepEqual(permissions,[false,true])
+  assert.equal(sends,0)
+  assert.equal(blobs.size,0)
+  identity.recoveryPermission=async()=>true
   for(const failure of [{type:"IDENTITY_WINDOW_CLOSED"},{status:400,message:"not sufficient to cover the spend amount"},Error("timeout")]){
     blobs.clear()
     sends=0
@@ -381,7 +393,7 @@ test("DECUS cent trial isolates reservations and receipts on the preview branch"
   assert.equal(quote.trial,true)
   const token=quote.token
   assert.ok((await payment("reserve",token,key)).reserved)
-  assert.ok((await status()).pending)
+  assert.equal((await status()).pendingNanos,31250000)
   tx={TransactionType:"BASIC_TRANSFER",TransactionIDBase58Check:"3".repeat(55),BlockHashHex:hash,
     TransactionMetadata:{TransactorPublicKeyBase58Check:key},ExtraData:{VIARecovery:token},
     Outputs:[{PublicKeyBase58Check:recipient,AmountNanos:quote.amountNanos}],
