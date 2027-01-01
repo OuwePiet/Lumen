@@ -58,8 +58,8 @@ export default function CollectionHub({ children }: { children: ReactNode }) {
   const categories = language === "Dutch" ? ["Fotografie","Kunst","Muziek","Film & Video","Boeken","3D & VR","AI-creaties","Certificaten","Toegangsbewijzen","Collecties","Cadeaus","Erfgoed"] : ["Photography","Art","Music","Film & Video","Books","3D & VR","AI creations","Certificates","Access passes","Collections","Gifts","Heritage"]
 
   return (
-    <section className="via-modern-panel" style={{ maxWidth: 1480, margin: "0 auto", padding: "10px clamp(10px, 2vw, 20px) 0" }} aria-label={t.navLabel}>
-      <div data-via-localized style={{ border: "1px solid var(--via-border)", borderRadius: "var(--via-radius-card)", background: "var(--via-bg)", backdropFilter: "blur(5px)", padding: 10 }}>
+    <section className="via-modern-panel via-collection-modern" style={{ maxWidth: 1480, margin: "0 auto", padding: "10px clamp(10px, 2vw, 20px) 0" }} aria-label={t.navLabel}>
+      <div className="via-collection-hero" data-via-localized style={{ border: "1px solid var(--via-border)", borderRadius: "var(--via-radius-card)", background: "var(--via-bg)", backdropFilter: "blur(5px)", padding: 10 }}>
         <h1 style={{ display: "flex", alignItems: "center", gap: 8, margin: "0 0 4px", color: "#f1f6f3", fontSize: "clamp(20px,3vw,26px)", lineHeight: 1.08 }}><img src="/via-logo-original.jpg?v=2" alt="VIA" style={{width:100,height:52,objectFit:"contain"}} />VIAnft</h1>
         <p style={{ margin: "0 0 8px", color: "#b3beb8", fontSize: 14, lineHeight: 1.55 }}>{t.intro}</p>
         {tab === "mint" && <div className="via-super-nft-categories" aria-label={language === "Dutch" ? "NFT-categorieen" : "NFT categories"}>
@@ -67,8 +67,8 @@ export default function CollectionHub({ children }: { children: ReactNode }) {
         </div>}
         <p style={{color:"#b3beb8",fontSize:13,margin:"10px 0"}}>{language === "Dutch" ? "Keuze / Voorwaarden / Kosten" : "Choice / Terms / Costs"} — DeSo SDK 3.4.1</p>
         <nav className="via-collection-hub-nav" style={{ display: "flex", flexWrap: "wrap", gap: 6 }} aria-label={t.navLabel}>
-          <button type="button" style={hubLink} onClick={() => setTab("browse")}>{language === "Dutch" ? "Ontdekken" : "Discover"}</button>
-          <button type="button" style={{...hubLink, minWidth: 104}} onClick={() => setTab("mint")}>{t.mint}</button>
+          <button type="button" style={hubLink} aria-pressed={tab === "browse"} onClick={() => setTab("browse")}>{language === "Dutch" ? "NFT's" : "NFTs"}</button>
+          <button type="button" style={{...hubLink, minWidth: 104}} aria-pressed={tab === "mint"} onClick={() => setTab("mint")}>{t.mint}</button>
           <a href="#collection-controls" onClick={() => setTab("browse")} style={hubLink}>{t.myNfts}</a>
           <Link href="/market" style={hubLink}>{t.creatorsMarket}</Link>
         </nav>

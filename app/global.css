@@ -694,3 +694,14 @@ summary:focus-visible {
   .via-creator-nft-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }
   .via-creator-nft-grid > * { min-width: 0; overflow-wrap: anywhere; }
 }
+/* Collection: approved green VIA visual treatment, scoped to this route. */
+[data-via-collection-page] { background:radial-gradient(ellipse at 50% 0,rgba(16,185,129,.14),transparent 50%),#050f0b!important; min-width:0; }
+[data-via-collection-page] .via-collection-modern { width:100%; max-width:1120px!important; padding:22px clamp(12px,2vw,24px)!important; }
+[data-via-collection-page] .via-collection-hero { background:rgba(16,38,29,.72)!important; border:1px solid rgba(52,211,153,.22)!important; border-radius:20px!important; padding:18px!important; }
+[data-via-collection-page] .via-collection-hub-nav { gap:8px!important; }
+[data-via-collection-page] .via-collection-hub-nav > :is(a,button) { min-height:44px!important; border-radius:14px!important; }
+[data-via-collection-page] .via-collection-hub-nav > button[aria-pressed="true"] { background:linear-gradient(135deg,#34d399,#10b981)!important; color:#04120c!important; }
+[data-via-collection-page] .via-creator-nft-grid { grid-template-columns:repeat(2,minmax(0,1fr))!important; }
+@media(min-width:700px){ [data-via-collection-page] .via-creator-nft-grid { grid-template-columns:repeat(3,minmax(0,1fr))!important; } }
+@media(min-width:960px){ [data-via-collection-page] .via-creator-nft-grid { grid-template-columns:repeat(4,minmax(0,1fr))!important; } }
+@media(min-width:1600px){ [data-via-collection-page] .via-collection-modern { max-width:1480px!important; } [data-via-collection-page] .via-creator-nft-grid { grid-template-columns:repeat(5,minmax(0,1fr))!important; } }
