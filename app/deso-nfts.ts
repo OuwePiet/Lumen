@@ -1,3 +1,4 @@
+import {readNFTMedia} from "./nft-media-sources"
 import { getNFTsForUser as sdkGetNFTsForUser } from "deso-protocol"
 
 export type DeSoNFTPost = {
@@ -48,8 +49,8 @@ function normalizeCollection(value: unknown): DeSoNFTCollection | null {
   }
 
   if (typeof post.Body === "string") normalizedPost.Body = post.Body.slice(0, 100_000)
-  normalizedPost.ImageURLs = safeUrlArray(post.ImageURLs)
-  normalizedPost.VideoURLs = safeUrlArray(post.VideoURLs)
+  normalizedPost.ImageURLs = readNFTMedia(post).images
+  normalizedPost.VideoURLs = readNFTMedia(post).videos
   if (isFiniteNonNegativeNumber(post.NumNFTCopies)) {
     normalizedPost.NumNFTCopies = post.NumNFTCopies
   }

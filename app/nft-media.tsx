@@ -4,6 +4,8 @@ import Image from "next/image"
 import { useEffect, useState, type CSSProperties } from "react"
 
 type NFTMediaProps = {
+  imageUrls?: string[]
+  videoUrls?: string[]
   imageUrl?: string
   videoUrl?: string
   alt: string
@@ -83,7 +85,7 @@ function safeIpfsPath(value: string) {
   const segments = pathOnly.split("/")
   if (segments.some((segment) => segment === ".." || segment === ".")) return null
 
-  return clean
+  return pathOnly || null
 }
 
 function mediaCandidates(url?: string) {
@@ -91,18 +93,22 @@ function mediaCandidates(url?: string) {
 
   const trimmed = url.trim()
   const lower = trimmed.toLowerCase()
+  if(lower.startsWith("ar://")){
+    const id=trimmed.slice(5)
+    return /^[A-Za-z0-9_-]{43}$/.test(id)?["https://arweave.net/"+id]:[]
+  }
   const ipfsPrefix = "ipfs://"
   const ipfsMarker = "/ipfs/"
   const markerIndex = lower.indexOf(ipfsMarker)
   const rawIpfsPath = lower.startsWith(ipfsPrefix)
-    ? trimmed.slice(ipfsPrefix.length)
+    ? trimmed.slice(ipfsPrefix.length).replace(/^ipfs\//i,"")
     : markerIndex >= 0
       ? trimmed.slice(markerIndex + ipfsMarker.length)
       : null
 
   if (rawIpfsPath) {
     const cleanPath = safeIpfsPath(rawIpfsPath)
-    if (!cleanPath) return []
+    if (!cleanPath) return safeHttpsUrl(trimmed)?[safeHttpsUrl(trimmed)!]:[]
 
     return [
       ...(safeHttpsUrl(trimmed) ? [safeHttpsUrl(trimmed)!] : []),
@@ -115,7 +121,7 @@ function mediaCandidates(url?: string) {
   return safeUrl ? [safeUrl] : []
 }
 
-function buildCandidates(imageUrl?: string, videoUrl?: string): MediaCandidate[] {
+function buildCandidates(imageUrl?: string, videoUrl?: string,imageUrls:string[]=[],videoUrls:string[]=[]): MediaCandidate[] {
   const candidates: MediaCandidate[] = []
   const seen = new Set<string>()
 
@@ -131,7 +137,9 @@ function buildCandidates(imageUrl?: string, videoUrl?: string): MediaCandidate[]
   }
 
   append(videoUrl, true)
+  videoUrls.forEach(v=>append(v,true))
   append(imageUrl, false)
+  imageUrls.forEach(v=>append(v,false))
   return candidates
 }
 
@@ -140,6 +148,8 @@ function passthroughLoader({ src }: { src: string }) {
 }
 
 export default function NFTMedia({
+  imageUrls,
+  videoUrls,
   imageUrl,
   videoUrl,
   alt,
@@ -147,8 +157,8 @@ export default function NFTMedia({
   placeholderStyle,
   sensitive = false,
 }: NFTMediaProps) {
-  const sourceKey = `${videoUrl ?? ""}|${imageUrl ?? ""}`
-  const candidates = buildCandidates(imageUrl, videoUrl)
+  const sourceKey = JSON.stringify([videoUrl,imageUrl,videoUrls,imageUrls])
+  const candidates = buildCandidates(imageUrl, videoUrl,imageUrls,videoUrls)
   const [candidateIndex, setCandidateIndex] = useState(0)
   const [revealed, setRevealed] = useState(false)
 

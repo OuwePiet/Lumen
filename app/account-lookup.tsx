@@ -22,8 +22,8 @@ type ViaProfileResponse = {
 const MAX_USERNAME_LENGTH = 64
 const MAX_PUBLIC_KEY_LENGTH = 128
 
-function safeProfileImage(url?: string) {
-  if (!url) return undefined
+function safeProfileImage(url?: string,key?:string) {
+  if (key && /^[1-9A-HJ-NP-Za-km-z]{40,128}$/.test(key)) return "https://node.deso.org/api/v0/get-single-profile-picture/"+encodeURIComponent(key); if (!url) return undefined
   try {
     const parsed = new URL(url)
     return parsed.protocol === "https:" ? parsed.toString() : undefined
@@ -193,7 +193,7 @@ export default function AccountLookup({ onAccountSelected }: { onAccountSelected
     event.preventDefault()
     void lookupAccount(username)
   }
-  const profileImage = safeProfileImage(profile?.ProfilePic)
+  const profileImage = safeProfileImage(profile?.ProfilePic,profile?.PublicKeyBase58Check)
 
   return (
     <section style={styles.section} aria-labelledby="account-lookup-heading" aria-busy={loading}>
@@ -217,7 +217,7 @@ export default function AccountLookup({ onAccountSelected }: { onAccountSelected
         {matches.length > 0 ? (
           <ul style={styles.choices} aria-label="Matching DeSo accounts">
             {matches.map((candidate) => {
-              const candidateImage = safeProfileImage(candidate.ProfilePic)
+              const candidateImage = safeProfileImage(candidate.ProfilePic,candidate.PublicKeyBase58Check)
               return <li key={candidate.PublicKeyBase58Check}><button type="button" style={styles.choiceButton} onClick={() => void lookupAccount(candidate.Username ?? "", candidate.PublicKeyBase58Check)}>{candidateImage ? <img src={candidateImage} alt="" width={36} height={36} style={styles.avatar} referrerPolicy="no-referrer" /> : <span style={styles.avatarFallback} aria-hidden="true">{(candidate.Username ?? "?").slice(0, 1).toUpperCase()}</span>}<span style={styles.username}>@{candidate.Username}</span></button></li>
             })}
           </ul>

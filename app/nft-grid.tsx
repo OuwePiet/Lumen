@@ -4,6 +4,7 @@ import CollectionLocalizedText from "./collection-localized-text"
 import { getSingleProfile, getPostsForUser, getSinglePost, getNFTEntriesForPost } from "deso-protocol"
 import MediaFilter, { type MediaFilterType } from "./media-filter"
 import NFTMedia from "./nft-media"
+import {readNFTMedia} from "./nft-media-sources"
 import ViaWatermark from "./via-watermark"
 import { isViaSensitiveContent } from "../lib/via/sensitive-content"
 
@@ -32,8 +33,8 @@ const AUDIO_EXTENSIONS = [".mp3", ".wav", ".m4a", ".aac", ".flac", ".oga"]
 
 
 function mediaFilterType(post: DeSoPost): MediaFilterType {
-  const videoUrl = post.VideoURLs?.[0]
-  const mediaUrl = videoUrl ?? post.ImageURLs?.[0]
+  const videoUrl = readNFTMedia(post).videos[0]
+  const mediaUrl = videoUrl ?? readNFTMedia(post).images[0]
   if (!mediaUrl) return "unavailable"
   const path = mediaUrl.split(/[?#]/, 1)[0].toLowerCase()
   if (AUDIO_EXTENSIONS.some((extension) => path.endsWith(extension))) return "audio"
@@ -139,7 +140,7 @@ export default async function NFTGrid({ initialAccount }: { initialAccount?: str
     return (
       <a key={postHash} href={`/nft/${postHash}`} aria-label={`Open NFT: ${cardTitle(post.Body)} by ${creator}`} style={styles.card}>
         <div style={styles.mediaFrame}>
-          <NFTMedia imageUrl={post.ImageURLs?.[0]} videoUrl={post.VideoURLs?.[0]} alt={cardTitle(post.Body)} imageStyle={styles.image} placeholderStyle={styles.placeholder} sensitive={isViaSensitiveContent(post.PostExtraData ?? post.ExtraData)} />
+          <NFTMedia imageUrls={readNFTMedia(post).images} videoUrls={readNFTMedia(post).videos} alt={cardTitle(post.Body)} imageStyle={styles.image} placeholderStyle={styles.placeholder} sensitive={isViaSensitiveContent(post.PostExtraData ?? post.ExtraData)} />
           <ViaWatermark />
         </div>
         <div style={styles.content}>
