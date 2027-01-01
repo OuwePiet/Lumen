@@ -14,10 +14,11 @@ const choices: Array<{id:StorageMode; title:string; text:string}> = [
   { id:"advanced", title:"Advanced", text:"Use a supported external/IPFS provider, your own server, or an existing durable media URL." },
 ]
 
-export default function MintMediaStep({ category = "", onPostHash }: { category?: string; onPostHash?: (postHash: string) => void }) {
+export default function MintMediaStep({ category = "", onPostHash, onOriginal }: { category?: string; onPostHash?: (postHash: string) => void; onOriginal?: (hash:string, key:string, file:File|null) => void }) {
   const [mode,setMode]=useState<StorageMode>("deso")
   const [fileName,setFileName]=useState("")
   const [file,setFile]=useState<File | null>(null)
+  const [uploadedOriginal,setUploadedOriginal]=useState<File|null>(null)
   const [session,setSession]=useState<ViaModernIdentityUser | null>(null)
   const [uploading,setUploading]=useState(false)
   const [imageUrl,setImageUrl]=useState("")
@@ -65,6 +66,7 @@ export default function MintMediaStep({ category = "", onPostHash }: { category?
       const submitResult=await publishNativePost(session.publicKey,description,isVideo?[]:[sourceUrl],isVideo?[sourceUrl]:[],"",[],sensitiveContent)
       if(!submitResult.postHashHex)throw new Error("POST_HASH_MISSING")
       if(!/^[0-9a-fA-F]{64}$/.test(submitResult.postHashHex)) throw new Error("INVALID_POST_HASH")
+      onOriginal?.(submitResult.postHashHex,session.publicKey,mode==='deso'?uploadedOriginal:null)
       onPostHash?.(submitResult.postHashHex)
       setSourcePostReady(true)
       setMessage("Source post confirmed. Its DeSo PostHash is ready for the NFT mint terms below.")
@@ -79,7 +81,7 @@ export default function MintMediaStep({ category = "", onPostHash }: { category?
     setUploading(true); setMessage("Authorizing DeSo media upload…")
     try {
       const data=await uploadNativeImage(session.publicKey,file)
-      setImageUrl(data.imageUrl); setVideoUrl(""); setSourcePostReady(false); setMessage("Image uploaded to DeSo. Next: add the description and create the source post. NFT minting has not started.")
+      setUploadedOriginal(file); setImageUrl(data.imageUrl); setVideoUrl(""); setSourcePostReady(false); setMessage("Image uploaded to DeSo. Next: add the description and create the source post. NFT minting has not started.")
       onPostHash?.("")
     } catch { setMessage("Image upload failed. Nothing was posted or minted.") }
     finally { setUploading(false) }
@@ -95,7 +97,7 @@ export default function MintMediaStep({ category = "", onPostHash }: { category?
         <input type="file" onChange={(e)=>{const next=e.target.files?.[0] ?? null; setFile(next); setFileName(next?.name ?? ""); setImageUrl(""); setVideoUrl(""); setDescription(""); setSensitiveContent(false); setSourcePostReady(false); setMessage(""); onPostHash?.("")}} className="block w-full rounded-[11px] border border-zinc-700/80 bg-[#050807] px-3 py-3 text-sm text-zinc-300 file:mr-3 file:rounded-lg file:border-0 file:bg-zinc-800 file:px-3 file:py-2 file:font-semibold file:text-zinc-100"/>
         {fileName ? <span className="text-xs text-zinc-500">Selected locally: {fileName} · {imageUrl || videoUrl ? "ready on DeSo" : "not uploaded yet"}</span> : null}
       </label>
-      {mode==="deso" ? <VideoUploadControl onReady={(url) => { setVideoUrl(url); setImageUrl(""); setSourcePostReady(false); onPostHash?.(""); setMessage("Video is ready on DeSo. Next: add the description and create the source post. NFT minting has not started.") }} /> : null}
+      {mode==="deso" ? <VideoUploadControl onReady={(url, original) => { setUploadedOriginal(original??null); setVideoUrl(url); setImageUrl(""); setSourcePostReady(false); onPostHash?.(""); setMessage("Video is ready on DeSo. Next: add the description and create the source post. NFT minting has not started.") }} /> : null}
 
       {mode==="deso" && file ? <button type="button" onClick={uploadStandardImage} disabled={uploading} className="mt-3 rounded-[11px] border border-[#8fd4a9]/50 px-4 py-2 text-sm font-semibold text-[#9adbb2] disabled:opacity-40">{uploading ? "Uploading…" : "Upload image to DeSo"}</button> : null}
       {(imageUrl || videoUrl || (mode==="advanced" && externalMediaUrl.trim())) ? <><label className="mt-4 grid gap-2"><span className="text-sm font-semibold text-zinc-200">Description <span className="font-normal text-zinc-500">({description.length})</span></span><textarea value={description} onChange={(e)=>{setDescription(e.target.value); setSourcePostReady(false); onPostHash?.("")}} rows={3} placeholder="Describe this NFT…" className="w-full rounded-[11px] border border-zinc-700/80 bg-[#050807] px-3 py-3 text-sm text-zinc-100 outline-none focus:border-[#8fd4a9]/55"/></label><label className="mt-3 flex items-start gap-2 text-sm text-zinc-300"><input type="checkbox" checked={sensitiveContent} onChange={(e)=>{setSensitiveContent(e.target.checked); setSourcePostReady(false); onPostHash?.("")}} className="mt-1"/><span><strong className="font-semibold text-zinc-200">Sensitive / explicit content</strong><span className="block text-xs leading-5 text-zinc-500">Mark the DeSo source post before minting when the media or description requires it.</span></span></label><button type="button" onClick={createSourcePost} disabled={postBusy || !session || (!imageUrl && !videoUrl && !(mode==="advanced" && externalMediaUrl.trim()))} className="mt-3 rounded-[11px] border border-zinc-700 px-4 py-2 text-sm font-semibold text-zinc-200 disabled:opacity-40">{postBusy ? "Preparing…" : "Create DeSo source post"}</button></> : null}

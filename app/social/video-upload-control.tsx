@@ -6,11 +6,12 @@ import { uploadVideo, pollForVideoReady } from "deso-protocol"
 
 
 type VideoUploadControlProps = {
-  onReady?: (videoUrl: string) => void
+  onReady?: (videoUrl: string, original?: File) => void
   onBusyChange?: (busy: boolean) => void
 }
 
 type PendingVideo = {
+  original: File
   mediaId: string
   videoUrl: string
 }
@@ -47,10 +48,10 @@ export default function VideoUploadControl({ onReady, onBusyChange }: VideoUploa
     onReady?.("")
   }
 
-  function markReady(nextVideoUrl: string) {
+  function markReady(nextVideoUrl: string, original: File) {
     setPendingVideo(null)
     setVideoUrl(nextVideoUrl)
-    onReady?.(nextVideoUrl)
+    onReady?.(nextVideoUrl, original)
     setStatus("ready")
     setMessage(onReady
       ? "Video is ready and attached to this post draft. Uploading alone did not publish anything."
@@ -65,7 +66,7 @@ export default function VideoUploadControl({ onReady, onBusyChange }: VideoUploa
     try {
       const ready = await pollForVideoReady(pendingVideo.mediaId).then(() => true)
       if (ready) {
-        markReady(pendingVideo.videoUrl)
+        markReady(pendingVideo.videoUrl, pendingVideo.original)
         return
       }
 
@@ -101,7 +102,7 @@ export default function VideoUploadControl({ onReady, onBusyChange }: VideoUploa
       setStatus("uploading")
       setMessage("Uploading directly to the DeSo video service…")
       const uploaded = await uploadVideo({ UserPublicKeyBase58Check: session.publicKey, file })
-      const result = { mediaId: uploaded.asset.id, videoUrl: uploaded.url }
+      const result = { original: file, mediaId: uploaded.asset.id, videoUrl: uploaded.url }
       setProgress(100)
 
       setPendingVideo(result)
@@ -114,7 +115,7 @@ export default function VideoUploadControl({ onReady, onBusyChange }: VideoUploa
         return
       }
 
-      markReady(result.videoUrl)
+      markReady(result.videoUrl, result.original)
     } catch {
       setPendingVideo(null)
       setStatus("error")

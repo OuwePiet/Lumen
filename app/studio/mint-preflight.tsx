@@ -1,4 +1,5 @@
 "use client"
+import MintBackup, { type MintReceipt } from "./mint-backup"
 import { mintCost } from "./mint-cost"
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react"
@@ -44,7 +45,7 @@ function sumKnownNanos(...values: Array<number | null | undefined>) {
   return values.every((value) => typeof value === "number" && Number.isFinite(value)) ? values.reduce<number>((sum, value) => sum + Number(value), 0) : null
 }
 
-export default function MintPreflight({ initialPostHash = "" }: { initialPostHash?: string }) {
+export default function MintPreflight({ initialPostHash = "", original }: { initialPostHash?: string; original?: {hash:string;key:string;file:File|null}|null }) {
   const [session, setSession] = useState<ViaModernIdentityUser | null>(null)
   const [mintAccounts, setMintAccounts] = useState<ViaModernIdentityUser[]>([])
   const [accountSwitchBusy, setAccountSwitchBusy] = useState(false)
@@ -66,6 +67,7 @@ export default function MintPreflight({ initialPostHash = "" }: { initialPostHas
   const [preflightFailed, setPreflightFailed] = useState(false)
   const [mintStatus, setMintStatus] = useState<"idle"|"preparing"|"approval"|"submitting"|"done"|"error">("idle")
   const [mintMessage, setMintMessage] = useState("")
+  const [receipt,setReceipt]=useState<MintReceipt|null>(null)
 
   useEffect(() => {
     if (initialPostHash && /^[0-9a-fA-F]{64}$/.test(initialPostHash)) setPostHash(initialPostHash)
@@ -156,12 +158,15 @@ const visibleCostBoundaryNanos = result?.resolved ? sumKnownNanos(result.quote?.
     if(!session||!valid||mintLock.current||accountSwitchBusy)return
     const key=session.publicKey,params=mintParams(session.publicKey)
 
-    mintLock.current=true;setMintStatus("preparing")
+    mintLock.current=true;setReceipt(null);setMintStatus("preparing")
     let submitting=false
     try{
       await assertMintAccount(key)
       submitting=true;setMintStatus("submitting")
-      await createNFT(params,{localConstruction:false})
+      const response=await createNFT(params,{localConstruction:false})
+      const hash=response.submittedTransactionResponse?.TxnHashHex
+      if(!hash||!/^[a-f0-9]{64}$/i.test(hash))throw Error("Missing transaction hash")
+      setReceipt({hash,postHash:params.NFTPostHashHex,key,original:original?.hash===params.NFTPostHashHex&&original.key===key?original.file:null})
       setMintStatus("done");setMintMessage("NFT mint submitted to DeSo. Refresh to verify.")
     }catch{setMintStatus("error");setMintMessage(submitting?"Submission uncertain. Verify on DeSo before retrying.":"Mint not submitted. Check the active DeSo account.")}
     finally{mintLock.current=false;setResult(null)}
@@ -219,7 +224,7 @@ const visibleCostBoundaryNanos = result?.resolved ? sumKnownNanos(result.quote?.
         {quoteSessionMismatch ? <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[11px] border border-red-900/50 bg-red-950/15 px-4 py-3 text-sm leading-6 text-red-100/80"><span>The active DeSo Identity changed after this quote was created. This estimate no longer matches the active account.</span><button type="button" disabled={!valid || loading} onClick={() => void requestPreflight()} className="rounded-[9px] border border-red-800/60 px-3 py-1.5 text-xs font-semibold text-red-100 disabled:opacity-40">{loading ? "Refreshing…" : "Quote active account"}</button></div> : null}
 
       <div className="mt-4 rounded-[11px] border border-amber-900/50 bg-amber-950/15 px-4 py-3 text-sm leading-6 text-amber-100/80">Any changed mint term invalidates the displayed quote. The cost estimate is optional. DeSo constructs the final mint transaction and controls permissions and signing. Payment/provider checkout remain separate from this native mint flow; NFT transfer is handled by the released owner controls on NFT detail.</div>
-      <div className="mt-4 flex flex-wrap gap-3">{result?.resolved ? <button type="button" onClick={resetPreflight} className="min-h-11 rounded-[11px] border border-zinc-700 px-4 py-2 text-sm text-zinc-300">Clear quote</button> : null}<button type="button" disabled={!valid || accountSwitchBusy || mintStatus === "preparing" || mintStatus === "approval" || mintStatus === "submitting"} onClick={() => void prepareMint()} className="min-h-11 rounded-[11px] border border-[#8fd4a9]/45 bg-transparent px-4 py-2 text-sm font-semibold text-[#9adbb2] disabled:border-zinc-800 disabled:text-zinc-600">{mintStatus === "preparing" ? "Preparing mint…" : mintStatus === "approval" ? "Review in DeSo…" : mintStatus === "submitting" ? "Submitting…" : "Review & mint in DeSo"}</button></div>{mintMessage ? <p className={`mt-3 text-sm ${mintStatus === "done" ? "text-[#9adbb2]" : mintStatus === "error" ? "text-amber-300" : "text-zinc-400"}`} role="status">{mintMessage}</p> : null}
+      <div className="mt-4 flex flex-wrap gap-3">{result?.resolved ? <button type="button" onClick={resetPreflight} className="min-h-11 rounded-[11px] border border-zinc-700 px-4 py-2 text-sm text-zinc-300">Clear quote</button> : null}<button type="button" disabled={!valid || accountSwitchBusy || mintStatus === "preparing" || mintStatus === "approval" || mintStatus === "submitting"} onClick={() => void prepareMint()} className="min-h-11 rounded-[11px] border border-[#8fd4a9]/45 bg-transparent px-4 py-2 text-sm font-semibold text-[#9adbb2] disabled:border-zinc-800 disabled:text-zinc-600">{mintStatus === "preparing" ? "Preparing mint…" : mintStatus === "approval" ? "Review in DeSo…" : mintStatus === "submitting" ? "Submitting…" : "Review & mint in DeSo"}</button></div>{receipt && receipt.key===session?.publicKey && receipt.postHash===postHash.trim() ? <MintBackup key={receipt.hash} receipt={receipt}/> : null}{mintMessage ? <p className={`mt-3 text-sm ${mintStatus === "done" ? "text-[#9adbb2]" : mintStatus === "error" ? "text-amber-300" : "text-zinc-400"}`} role="status">{mintMessage}</p> : null}
     </section>
   )
 }
