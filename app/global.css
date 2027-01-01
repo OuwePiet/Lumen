@@ -689,3 +689,8 @@ summary:focus-visible {
 .via-social-desktop-actions { display:contents; }
 .via-social-menu-mobile-actions { display:none; }
 @media(max-width:767px){ .via-social-desktop-actions { display:none; } .via-social-menu-mobile-actions { display:flex; flex-wrap:wrap; gap:8px; padding:8px; } }
+/* Creator galleries: retain the existing adaptive grid on larger screens. */
+@media (max-width: 699px) {
+  .via-creator-nft-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }
+  .via-creator-nft-grid > * { min-width: 0; overflow-wrap: anywhere; }
+}
