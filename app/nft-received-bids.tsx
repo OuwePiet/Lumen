@@ -74,7 +74,7 @@ export default function NFTReceivedBids({ postHash, bids, editions, hasUnlockabl
   return (
     <section className="mt-5 rounded-xl border border-zinc-800 bg-black/25 p-4" aria-labelledby="via-received-bids-heading">
       <p className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">Marketplace</p>
-      <h2 id="via-received-bids-heading" className="mt-2 text-lg font-semibold">Received bids</h2>
+      <h2 id="via-received-bids-heading" className="mt-2 text-lg font-semibold">Open Bids to Be Accepted</h2>
       <p className="mt-2 text-sm leading-6 text-zinc-400">Only bids on editions owned by the active DeSo account are shown here.</p>
 
       {hasUnlockable ? (
@@ -98,7 +98,7 @@ export default function NFTReceivedBids({ postHash, bids, editions, hasUnlockabl
                     disabled={status === "preparing" || status === "approval" || status === "submitting"}
                     className="rounded-lg border border-[#285f40] px-3 py-2 text-xs font-semibold text-[#9adbb2] disabled:text-zinc-600"
                   >
-                    Accept bid {formatDeso(bid.bidAmountNanos)} DESO
+                    Accept Bid
                   </button>
                 ) : null}
               </div>

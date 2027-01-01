@@ -77,10 +77,10 @@ export default function NotificationsPage() {
   const title = <span className="inline-flex min-w-0 items-center gap-2">{copy.title}{unreadCount !== null ? <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-950/60 px-2 py-0.5 text-sm font-semibold text-emerald-300" aria-label={String(unreadCount) + " ongelezen meldingen"}><span aria-hidden="true" className="h-2 w-2 rounded-full bg-emerald-400" />{unreadCount}</span> : null}</span>
 
   return (
-    <main  className={`${styles.page} min-h-screen bg-black px-0 pb-8 pt-0 text-white sm:px-8 sm:py-2 lg:px-12`}>
+    <main  className={`${styles.page} via-modern-panel min-h-screen bg-[var(--via-bg)] px-0 pb-8 pt-0 text-white sm:px-8 sm:py-2 lg:px-12`}>
       <div className="mx-auto grid max-w-7xl gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0">
-        <header className="sticky top-0 z-30 mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-black px-4 py-1 sm:px-0">
+        <header className="sticky top-0 z-30 mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--via-border)] bg-[var(--via-bg)] px-4 py-1 sm:px-0">
           <div className="block">
             <h1 className="text-base font-semibold tracking-tight sm:text-2xl">{title}</h1>
           </div>

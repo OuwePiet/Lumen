@@ -34,7 +34,7 @@ function formatCurrency(value: number, currency: "USD" | "EUR") {
 
 function CoinList({ title, holdings, emptyText, coinLabel }: { title: string; holdings: CreatorCoinHolding[]; emptyText: string; coinLabel: string }) {
   return (
-    <section className="rounded-[16px] border border-zinc-800/80 bg-zinc-950/45 p-6">
+    <section className="rounded-[16px] border border-[var(--via-border)] bg-[var(--via-surface)] p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-medium text-zinc-100">{title}</h2>
         <span className="rounded-full border border-zinc-800 px-2.5 py-1 text-xs text-zinc-500">{holdings.length}</span>
@@ -223,7 +223,7 @@ export default function WalletPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#050807] px-5 py-8 text-zinc-100 sm:px-8 lg:px-12">
+    <main className="via-modern-panel min-h-screen bg-[var(--via-bg)] px-5 py-8 text-zinc-100 sm:px-8 lg:px-12">
       <div className="mx-auto max-w-4xl">
         <header className="mb-8 flex flex-wrap items-start justify-between gap-5">
           <div>
@@ -260,12 +260,12 @@ export default function WalletPage() {
           {cursor!==null && <button type="button" className={quietAction} disabled={historyBusy} onClick={()=>void loadHistory(true)}>{t("Meer laden","Load more")}</button>}
         </section> : null}
         {!session ? (
-          <section className="rounded-[16px] border border-zinc-800/80 bg-zinc-950/50 p-6">
+          <section className="rounded-[16px] border border-[var(--via-border)] bg-[var(--via-surface)] p-6">
             <h2 className="text-xl font-medium">{copy.noAccount}</h2>
             <p className="mt-2 text-sm leading-6 text-zinc-400">{copy.noAccountText}</p>
           </section>
         ) : loading ? (
-          <section className="rounded-[16px] border border-zinc-800/80 bg-zinc-950/50 p-6 text-sm text-zinc-400">{copy.loading}</section>
+          <section className="rounded-[16px] border border-[var(--via-border)] bg-[var(--via-surface)] p-6 text-sm text-zinc-400">{copy.loading}</section>
         ) : error && !wallet ? (
           <section className="rounded-[16px] border border-amber-900/40 bg-amber-950/10 p-6 text-sm text-amber-200">{error}</section>
         ) : wallet ? (
@@ -297,7 +297,7 @@ export default function WalletPage() {
               <CoinList title={copy.receivedTitle} holdings={received} emptyText={copy.emptyCoins} coinLabel={copy.coins} />
             </div>
 
-            <section className="rounded-[16px] border border-zinc-800/80 bg-zinc-950/45 p-6">
+            <section className="rounded-[16px] border border-[var(--via-border)] bg-[var(--via-surface)] p-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-lg font-medium text-zinc-100">{copy.publicKey}</h2>
                 <button type="button" onClick={() => void copyPublicKey()} className={quietAction}>{copied ? copy.copied : copy.copyKey}</button>

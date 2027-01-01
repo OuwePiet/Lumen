@@ -59,9 +59,9 @@ export default function ViaNewYear() {
         </>
       )}
       <style jsx>{`
-        .via-new-year { position: fixed; z-index: 65; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); pointer-events: none; color: #f4f4e9; text-align: center; }
-        .via-new-year-message { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; padding: 9px 14px; border: 1px solid rgba(245,219,137,.5); border-radius: 18px; background: rgba(0,0,0,.82); font-size: clamp(12px, 2.5vw, 15px); }
-        .via-new-year-message strong { font-variant-numeric: tabular-nums; color: #f5dc95; letter-spacing: .06em; }
+        .via-new-year { position: relative; z-index: 2; margin: 12px auto; width: min(100%, 560px); max-width: 100%; pointer-events: none; color: #f4f4e9; text-align: center; }
+        .via-new-year-message { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; padding: 20px 14px; border: 1px solid rgba(52,211,153,.5); border-radius: var(--via-radius-card, 18px); background: var(--via-bg, #06110d); font-size: clamp(12px, 2.5vw, 15px); }
+        .via-new-year-message strong { display: block; flex-basis: 100%; font-size: clamp(36px, 9vw, 72px); font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; color: var(--via-green-light, #34d399); letter-spacing: .06em; }
         .via-new-year-fireworks { position: absolute; inset: -8px; overflow: visible; }
         .via-new-year-fireworks span { position: absolute; left: 50%; top: 50%; color: #f5d88c; font-size: 16px; animation: via-new-year-spark 2.6s ease-out infinite; animation-delay: calc(var(--spark) * -0.18s); }
         @keyframes via-new-year-spark { 0% { opacity: 0; transform: rotate(calc(var(--spark) * 30deg)) translateX(0) scale(.3); } 25% { opacity: 1; } 100% { opacity: 0; transform: rotate(calc(var(--spark) * 30deg)) translateX(95px) scale(.7); } }

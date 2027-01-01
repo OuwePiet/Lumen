@@ -1,4 +1,5 @@
 import Link from "next/link"
+import NFTMyBids from "../../nft-my-bids"
 import { getNFTBidsForUser } from "deso-protocol"
 import MyBidsIdentityRedirect from "./my-bids-identity-redirect"
 
@@ -53,8 +54,8 @@ export default async function MarketMyBidsPage({ searchParams }: { searchParams:
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#8fd4a9]">VIA Marketplace</p>
-          <h1 className="mt-1 text-2xl font-semibold">My bids</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-400">One quiet overview of active NFT bids from a DeSo account. Open an NFT to change or withdraw its bid.</p>
+          <h1 className="mt-1 text-2xl font-semibold">My Bids</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-400">One quiet overview of active NFT bids from a DeSo account. Cancel My Bid is available for the active account. Open an NFT to change its bid.</p>
         </div>
         <Link href={marketHref} className="text-sm text-[#8fd4a9] hover:text-[#9adbb2]">Back to Market</Link>
       </div>
@@ -69,7 +70,7 @@ export default async function MarketMyBidsPage({ searchParams }: { searchParams:
             const hash = bid.PostHashHex ?? ""
             const post = posts[hash]
             return (
-              <Link key={hash+":"+bid.SerialNumber+":"+index} href={"/nft/"+hash+(publicKey?"?returnTo=my-bids&publicKey="+encodeURIComponent(publicKey):"")} className="rounded-xl border border-zinc-800 bg-black/20 p-3 transition hover:border-zinc-700">
+              <div key={hash+":"+bid.SerialNumber+":"+index}><Link href={"/nft/"+hash+(publicKey?"?returnTo=my-bids&publicKey="+encodeURIComponent(publicKey):"")} className="rounded-xl border border-zinc-800 bg-black/20 p-3 transition hover:border-zinc-700">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <p className="text-sm font-semibold">{title(post?.Body)}</p>
@@ -78,6 +79,8 @@ export default async function MarketMyBidsPage({ searchParams }: { searchParams:
                   <p className="text-sm font-semibold text-[#9adbb2]">{formatDeso(bid.BidAmountNanos)} DESO</p>
                 </div>
               </Link>
+              {publicKey && typeof bid.SerialNumber === "number" && typeof bid.BidAmountNanos === "number" ? <NFTMyBids postHash={hash} bids={[{serialNumber:bid.SerialNumber,bidderPublicKey:publicKey,bidAmountNanos:bid.BidAmountNanos}]} /> : null}
+              </div>
             )
           })}
         </div>
