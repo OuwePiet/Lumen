@@ -2,6 +2,8 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import ViaHomeControls from "./via-home-controls"
+import ViaHeaderMicrophone from "./via-header-microphone"
+import { readViaLocalSettings, saveViaLocalSettings, VIA_SETTINGS_EVENT } from "./via-local-settings"
 import { useViaIdentitySession } from "./use-via-identity-session"
 import { useEffect, useState, type ReactNode } from "react"
 
@@ -15,6 +17,10 @@ export default function ViaPersistentNavigation({ children }: { children: ReactN
   const newspaper = /^\/wereldspiegel(?:-proef)?(\/|$)/.test(path)
   const shared = community.test(path) || newspaper
   const [open, setOpen] = useState(false)
+  const [hand,setHand]=useState<"left"|"right"|"both">("both")
+  const [dockQuery,setDockQuery]=useState("")
+  useEffect(()=>{const sync=()=>setHand(readViaLocalSettings().handPreference ?? "both");sync();window.addEventListener(VIA_SETTINGS_EVENT,sync);return ()=>window.removeEventListener(VIA_SETTINGS_EVENT,sync)},[])
+  useEffect(()=>setDockQuery(""),[path])
   useEffect(() => { setOpen(false) }, [path])
   useEffect(() => { const close = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false) }; window.addEventListener("keydown", close); return () => window.removeEventListener("keydown", close) }, [])
   return <div className={home ? "via-shell-home" : shared ? (newspaper ? "via-shell-newspaper" : "via-shell-community") : "via-shell-public"}>
@@ -22,7 +28,19 @@ export default function ViaPersistentNavigation({ children }: { children: ReactN
     {!home && shared && open && <button type="button" className="via-shell-backdrop" aria-label="Close menu" onClick={() => setOpen(false)} />}
     <div id="via-shared-menu" className="via-shell-navigation" hidden={!home && (!shared || !open)} onClick={(e) => { if (!home && (e.target as HTMLElement).closest("a[href]")) setOpen(false) }}>{!home && <button type="button" className="via-shell-close" aria-label="Close menu" onClick={() => setOpen(false)}>×</button>}{!home && <Link href="/" className="via-shell-home-link">⌂ Homepage</Link>}<ViaHomeControls /></div>
     <div className="via-shell-content">{privateCalendar && !session ? <section style={{padding:24}}><p>Sign in with DeSo on the VIA homepage to open your calendar.</p><a href="/">Homepage</a></section> : privateCalendar ? <div key={session?.publicKey}>{children}</div> : children}</div>
+    {!home && shared && <div className="via-shared-thumb-dock" data-hand={hand} aria-label="VIA mobiele bediening"><Link href="/" aria-label="Homepage">VIA</Link><Link href="/social">Post</Link><Link href="/collection">NFT</Link><ViaHeaderMicrophone onTranscript={setDockQuery} onFallback={()=>setDockQuery(v=>v||" ")} /><button type="button" aria-expanded={open} aria-controls="via-shared-menu" onClick={()=>setOpen(v=>!v)}>Menu</button><button type="button" aria-label="Handvoorkeur wijzigen" onClick={()=>saveViaLocalSettings({handPreference:hand==="both"?"right":hand==="right"?"left":"both"})}>{hand==="left"?"Links":hand==="right"?"Rechts":"Beide"}</button></div>}
+    {!home && shared && dockQuery && <form className="via-shared-thumb-search" action="/discover"><input name="q" aria-label="Zoeken" value={dockQuery} onChange={e=>setDockQuery(e.target.value)}/><button type="submit">Zoek</button><button type="button" onClick={()=>setDockQuery("")}>Sluiten</button></form>}
     <style>{`
+      .via-shared-thumb-dock,.via-shared-thumb-search {display:none;}
+      @media(max-width:699px){
+        .via-shared-thumb-dock {display:flex;position:fixed;bottom:calc(8px + env(safe-area-inset-bottom));left:8px;right:8px;z-index:1000;align-items:center;justify-content:space-between;gap:3px;padding:5px;background:#102019;border:1px solid #347557;border-radius:20px;box-shadow:0 6px 24px #0008;}
+        .via-shared-thumb-dock[data-hand="left"] {right:auto;flex-wrap:wrap;max-width:calc(100% - 16px);justify-content:flex-start;}
+        .via-shared-thumb-dock[data-hand="right"] {left:auto;flex-wrap:wrap;max-width:calc(100% - 16px);justify-content:flex-end;}
+        .via-shared-thumb-dock > :is(a,button) {min-height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center;color:#e5f7ed;font-size:12px;padding:4px;border-radius:10px;}
+        .via-shell-community > .via-shell-content,.via-shell-newspaper > .via-shell-content {padding-bottom:calc(80px + env(safe-area-inset-bottom));}
+        .via-shared-thumb-search {display:flex;position:fixed;bottom:calc(80px + env(safe-area-inset-bottom));left:8px;right:8px;z-index:1000;background:#102019;padding:8px;gap:6px;border-radius:12px;}
+        .via-shared-thumb-search input {flex:1;min-width:0;}
+      }
       .via-shell-home { position:relative; background:#000; }
       .via-shell-home > .via-shell-navigation { position:absolute; inset:0; pointer-events:none; z-index:5; }
       .via-shell-home .via-home-controls { pointer-events:auto; }
