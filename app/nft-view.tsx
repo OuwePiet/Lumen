@@ -10,6 +10,7 @@ import NFTAcceptTransferControl from "./nft-accept-transfer-control"
 import NFTReceivedBids from "./nft-received-bids"
 import NFTMyBids from "./nft-my-bids"
 import NFTHistory from "./nft-history"
+import DeedsNftHistory from "./deeds-nft-history"
 import { inspectMediaIntegrity } from "../lib/via/digital-ownership"
 import { normalizeNftRecord } from "../lib/via/nft-record"
 import { readRightsMetadata } from "../lib/via/nft-rights-metadata"
@@ -617,6 +618,7 @@ export default async function NFTView({
                 )}
               />
 
+              <DeedsNftHistory key={postHash} hash={postHash}/>
               <section style={styles.ownershipPanel} aria-labelledby="digital-ownership-heading">
                 <h2 id="digital-ownership-heading" style={styles.ownershipTitle}>Digital Ownership</h2>
                 <span style={styles.ownershipStatus} aria-label="Digital Ownership status: live DeSo data, read only">Live DeSo data · read-only</span>
