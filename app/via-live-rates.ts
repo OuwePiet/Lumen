@@ -17,7 +17,7 @@ export async function fetchViaRates(signal?: AbortSignal): Promise<ViaRates> {
   signal?.throwIfAborted()
   if (!quoteCache || Date.now() - Date.parse(quoteCache.checkedAt) >= VIA_RATE_REFRESH_MS) {
     if (!quoteRequest) {
-      quoteRequest = getExchangeRates({ nodeURI: "https://node.deso.org" }).then(data => {
+      quoteRequest = getExchangeRates({ nodeURI: "https://node.deso.org" }).catch(async () => { const response = await fetch("https://node.deso.org/api/v0/get-exchange-rate", {cache:"no-store",credentials:"omit"}); if(!response.ok) throw new Error("DeSo rate unavailable"); return response.json() }).then(data => {
         const usd = data.USDCentsPerDeSoExchangeRate / 100
         if (!Number.isFinite(usd) || usd <= 0) throw new Error("DeSo rate unavailable")
         const quote: ViaRates = { status: "current", checkedAt: new Date().toISOString(), asset: "DESO", rates: { USD: usd, EUR: null } }

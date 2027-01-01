@@ -386,8 +386,7 @@ export default function ViaFeatured({ initialItems = fallbackCities }: { initial
 
         {sponsorBySlot.get(2) ? <SponsorDisplayCard sponsor={sponsorBySlot.get(2)!} copy={t} /> : items[1] ? <CityCard item={items[1]} copy={t} /> : null}
 
-        <div style={{ minHeight: "150px", display: "grid", gridTemplateRows: "1.2fr 1fr", overflow: "hidden", border: "1px solid rgba(143,212,169,.17)", borderRadius: "15px", background: "rgba(3,10,6,.72)", backdropFilter: "blur(8px)" }}>
-          <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", gap: "4px", padding: "13px 15px", borderBottom: "1px solid rgba(143,212,169,.12)" }}>
+        <div className="via-featured-sponsor-offer">
             <span style={eyebrow}>{t.sponsor}</span>
             <strong style={middleTitle}>{t.spotlight}</strong>
             <span style={middleSub}>{t.commercial}</span>
@@ -404,12 +403,11 @@ export default function ViaFeatured({ initialItems = fallbackCities }: { initial
             </button>
           </div>
 
-          <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", padding: "13px 15px" }}>
+          <div className="via-featured-performer">
             <span style={eyebrow}>{t.bestPerformer}</span>
             <strong style={middleTitle}>{t.recognition}</strong>
             <span style={middleSub}>{t.specialBadge}</span>
           </div>
-        </div>
 
         {items.slice(2).map((item, index) => {
           const sponsor = sponsorBySlot.get(index + 3)
