@@ -9,6 +9,7 @@ import {
   type DeSoNFTPost,
 } from "./deso-nfts"
 import NFTMedia from "./nft-media"
+import {readNFTMedia} from "./nft-media-sources"
 import XShareButton from "./x-share-button"
 import { isViaSensitiveContent } from "../lib/via/sensitive-content"
 
@@ -783,8 +784,8 @@ export default function PublicAccountNFTs({
               >
                 <div style={styles.media}>
                   <NFTMedia
-                    imageUrl={post.ImageURLs?.[0]}
-                    videoUrl={post.VideoURLs?.[0]}
+                    imageUrls={readNFTMedia(post).images}
+                    videoUrls={readNFTMedia(post).videos}
                     alt={title(post.Body)}
                     imageStyle={styles.image}
                     placeholderStyle={styles.placeholder}

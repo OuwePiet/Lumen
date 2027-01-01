@@ -3,6 +3,7 @@ import CopyNFTLink from "./copy-nft-link"
 import { getSingleProfile, getSinglePost, getNFTEntriesForPost, getAllBidsForNFT } from "deso-protocol"
 import EditionOwners from "./edition-owners"
 import NFTMedia from "./nft-media"
+import {readNFTMedia} from "./nft-media-sources"
 import ViaWatermark from "./via-watermark"
 import NFTBidControl from "./nft-bid-control"
 import NFTOwnerSaleControl from "./nft-owner-sale-control"
@@ -523,8 +524,8 @@ export default async function NFTView({
           <div style={styles.grid}>
             <div style={styles.mediaFrame}>
               <NFTMedia
-                imageUrl={post.ImageURLs?.[0]}
-                videoUrl={post.VideoURLs?.[0]}
+                imageUrls={readNFTMedia(post).images}
+                videoUrls={readNFTMedia(post).videos}
                 alt="NFT stored on the DeSo blockchain"
                 imageStyle={styles.image}
                 placeholderStyle={styles.placeholder}
