@@ -684,3 +684,5 @@ summary:focus-visible {
 @media(min-width:700px) and (max-width:768px){ .via-modern-stories { grid-template-columns:1fr; } }
 @media(min-width:700px) and (orientation:portrait){ .via-home-modern .via-home-world-clock { justify-content:flex-start!important; } }
 @media(prefers-reduced-motion:no-preference) and (hover:hover){ .via-modern-stories a:hover { transform:translateY(-2px); border-color:var(--via-green-light); } }
+@media(max-width:767px){ .via-social-post-photo { max-height:360px!important; width:auto!important; max-width:100%; margin-inline:auto; border-radius:16px; } .via-social-header-compose { display:none!important; } .via-social-floating-compose[data-hand="left"] { left:1rem!important; right:auto!important; } [data-via-post-actions] { gap:8px; } [data-via-post-actions] button,[data-via-post-actions] summary { min-height:44px; min-width:44px; } }
+@media(min-width:768px){ .via-social-floating-compose { display:none!important; } }
