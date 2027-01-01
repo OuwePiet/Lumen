@@ -16,6 +16,7 @@ import ViaIdentityStatusMarks from "./via-identity-status"
 import { NOTIFICATION_SEEN_EVENT, notificationSeenKey, notificationLampIsOn, readSeenNotificationIndex, validNotificationIndex } from "./notification-indicator"
 import SponsorPlatform from "./sponsor-platform"
 import ViaWorldClock from "./via-world-clock"
+import ViaHeaderMicrophone from "./via-header-microphone"
 import {
   readViaLocalSettings,
   saveViaLocalSettings,
@@ -407,7 +408,8 @@ export default function ViaHomeControls() {
     }
     void load(true)
     void load(false)
-    return () => controller.abort()
+    const retry = window.setInterval(()=>{if(!complete){void load(true);void load(false)}},15000)
+    return () => {window.clearInterval(retry);controller.abort()}
   }, [session?.publicKey])
 
   useEffect(() => {
@@ -479,6 +481,10 @@ export default function ViaHomeControls() {
   const avatar = safeProfileImage(profile?.profilePic) ?? (session?.publicKey && !profile ? "https://node.deso.org/api/v0/get-single-profile-picture/"+encodeURIComponent(session.publicKey) : undefined)
   const accountName = profile?.username ? `@${profile.username}` : session ? shortPublicKey(session.publicKey) : "DeSo"
   const [homeMenuOpen, setHomeMenuOpen] = useState(false)
+  const [dockQuery,setDockQuery]=useState("")
+  const [hand,setHand]=useState<"left"|"right"|"both">("both")
+  useEffect(()=>{const sync=()=>setHand(readViaLocalSettings().handPreference ?? "both");sync();window.addEventListener(VIA_SETTINGS_EVENT,sync);return ()=>window.removeEventListener(VIA_SETTINGS_EVENT,sync)},[])
+  useEffect(()=>{const close=(e:KeyboardEvent)=>{if(e.key==="Escape")setHomeMenuOpen(false)};window.addEventListener("keydown",close);return ()=>window.removeEventListener("keydown",close)},[])
   const otherAccounts = knownAccounts.filter((account) => account.publicKey !== session?.publicKey)
 
   return (
@@ -510,7 +516,7 @@ export default function ViaHomeControls() {
         <Link prefetch={false} href="/radio" aria-label="World Radio" title="World Radio"><RadioTower aria-hidden="true" /></Link>
         <div className="via-home-iphone-account-wrap">
           <span className="via-home-iphone-utility-account" aria-label={session ? accountName : t.login}>
-            {avatar ? <img src={avatar} alt="" referrerPolicy="no-referrer" /> : <UsersRound aria-hidden="true" />}
+            {avatar ? <img src={avatar} alt="" onError={e=>{e.currentTarget.src="/via-logo-menu-transparent.png";e.currentTarget.onerror=null}} referrerPolicy="no-referrer" /> : <UsersRound aria-hidden="true" />}
           </span>
           {hasNewIdeas ? <Link prefetch={false} href="/owner#centrale-ideeenbus" aria-label="Nieuw idee: open Ideeënbus" title="Open nieuwe ideeën" className="via-home-idea-shortcut">💡</Link> : null}
         </div>
@@ -521,15 +527,18 @@ export default function ViaHomeControls() {
 
       <div className="via-home-iphone-clock-inline"><ViaWorldClock iphoneInline /></div>
 
-      <div className="via-home-menu-unified" data-home-menu-open={homeMenuOpen}>
-      <button type="button" className="via-home-compact-menu" aria-expanded={homeMenuOpen} onClick={()=>setHomeMenuOpen(v=>!v)}>{homeMenuOpen ? "Close" : "Menu"} <span aria-hidden="true">☰</span></button>
+      <div className="via-thumb-dock" data-hand={hand} aria-label="VIA mobiele bediening"><Link href="/social">Post</Link><Link href="/collection">NFT</Link><ViaHeaderMicrophone onTranscript={setDockQuery} onFallback={()=>setDockQuery(v=>v||" ")} /><button type="button" aria-expanded={homeMenuOpen} aria-controls="via-home-menu-panel" onClick={()=>setHomeMenuOpen(v=>!v)}>Menu</button><button type="button" aria-label="Handvoorkeur wijzigen" onClick={()=>saveViaLocalSettings({handPreference:hand==="both"?"right":hand==="right"?"left":"both"})}>{hand==="left"?"Links":hand==="right"?"Rechts":"Beide"}</button></div>
+      {dockQuery && <form className="via-thumb-search" action="/discover"><input name="q" aria-label="Zoeken" value={dockQuery} onChange={e=>setDockQuery(e.target.value)} /><button type="submit">Zoek</button><button type="button" onClick={()=>setDockQuery("")}>Sluiten</button></form>}
+      {homeMenuOpen && <button className="via-thumb-backdrop" aria-label="Menu sluiten" onClick={()=>setHomeMenuOpen(false)} />}
+      <div id="via-home-menu-panel" className="via-home-menu-unified" data-home-menu-open={homeMenuOpen}>
+      <button type="button" className="via-home-compact-menu" aria-expanded={homeMenuOpen} onClick={()=>setHomeMenuOpen(v=>!v)}>{homeMenuOpen ? (language === "Dutch" ? "Sluiten" : "Close") : "Menu"} <span aria-hidden="true">☰</span></button>
       <section style={{ display: "grid", gap: "6px" }}>
         {t.standard ? <span className="via-home-standard-label" style={sectionLabel}>{t.standard}</span> : null}
         <nav aria-label="VIA standard navigation" style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "7px" }}>
           {standardNav.map(([key, href]) => key === "home" ? (
             <div ref={accountMenuRef} key={key} className="via-home-grid-account-wrap" style={{ position: "relative", width: "100%", order: menuOrder("home") }}>
               <button type="button" onClick={() => { if (!session) { void openDeSoIdentity(); return }; refreshAccounts(); setAccountsOpen((open) => !open) }} disabled={status === "waiting"} aria-label={session ? t.switchAccount : t.login} title={session ? t.switchAccount : t.login} aria-expanded={session ? accountsOpen : undefined} aria-haspopup={session ? "menu" : undefined} style={{ ...buttonStyle, width: "100%", minHeight: "48px", justifyContent: "center", paddingInline: "9px", cursor: "pointer", gap: "7px" }}>
-                {session && avatar ? <img src={avatar} alt="" referrerPolicy="no-referrer" style={{ width: 28, height: 28, borderRadius: "50%", objectFit: "cover", flexShrink: 0 }} /> : session ? <UsersRound aria-hidden="true" size={18} /> : <img src="/via-logo-menu-transparent.png" alt="" aria-hidden="true" style={{ width: 28, height: 28, borderRadius: "50%", objectFit: "contain", flexShrink: 0 }} />}
+                {session && avatar ? <img src={avatar} alt="" onError={e=>{e.currentTarget.src="/via-logo-menu-transparent.png";e.currentTarget.onerror=null}} referrerPolicy="no-referrer" style={{ width: 28, height: 28, borderRadius: "50%", objectFit: "cover", flexShrink: 0 }} /> : session ? <UsersRound aria-hidden="true" size={18} /> : <img src="/via-logo-menu-transparent.png" alt="" aria-hidden="true" style={{ width: 28, height: 28, borderRadius: "50%", objectFit: "contain", flexShrink: 0 }} />}
                 {session ? <span className="via-home-account-name" title={accountName}>
                   <span>{accountName.slice(0,-5)}</span><span>{accountName.slice(-5)}</span>
                 </span> : <span>{t.login}</span>}
