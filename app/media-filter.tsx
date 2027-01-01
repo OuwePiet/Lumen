@@ -1,4 +1,5 @@
 "use client"
+import GalleryTail from "./gallery-tail"
 
 import {
   Children,
@@ -754,6 +755,7 @@ export default function MediaFilter({
             {displayedCards.map(({ card }) => card)}
           </div>
 
+          <GalleryTail remaining={remainingCards} onMore={()=>setVisibleLimit(n=>n+PAGE_SIZE)}/>
           {remainingCards > 0 ? (
             <div style={styles.loadMore}>
               <button

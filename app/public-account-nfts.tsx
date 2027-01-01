@@ -1,4 +1,5 @@
 "use client"
+import GalleryTail from "./gallery-tail"
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import {
@@ -805,6 +806,7 @@ export default function PublicAccountNFTs({
         </div>
       ) : null}
 
+      <GalleryTail remaining={remaining} onMore={()=>setVisibleCount(n=>Math.min(n+PAGE_SIZE,mediaFilteredNFTs.length))}/>
       {remaining > 0 ? (
         <button
           type="button"
