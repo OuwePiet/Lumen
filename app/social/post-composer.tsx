@@ -51,7 +51,7 @@ export default function PostComposer({ parentStakeID = "", compact = false, onDo
   const isReply = Boolean(parentStakeID)
 
   useEffect(() => {
-    void viaModernIdentity.currentUser().then(setSession)
+    // The central subscription supplies the initial session and updates.
     return viaModernIdentity.subscribe(setSession)
   }, [])
 
@@ -225,7 +225,7 @@ export default function PostComposer({ parentStakeID = "", compact = false, onDo
       onDone?.()
     } catch (error) {
       setStatus("error")
-      const code = error instanceof Error ? error.message : "PREPARE_FAILED"
+      const code = error instanceof Error ? error.message : typeof error === "string" ? error : error && typeof error === "object" && "message" in error ? String(error.message) : "DeSo submission not confirmed"
       setMessage(submissionStarted
         ? `${isReply ? "Reply" : "Post"} not confirmed (${code}). Check DeSo before retrying; do not send twice.`
         : code === "DESO_ACCOUNT_CHANGED_RECONNECT"
