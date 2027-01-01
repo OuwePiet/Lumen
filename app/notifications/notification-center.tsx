@@ -1,6 +1,6 @@
 "use client"
-import {readNativeNotifications} from "./native-notifications"
-import {sendDeso,identity} from "deso-protocol"
+import {readNativeNotifications } from "./native-notifications"
+import {buildProfilePictureUrl,sendDeso,identity} from "deso-protocol"
 
 import Link from "next/link"
 import styles from "./notification-center.module.css"
@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { ArrowUpRight, AtSign, Badge, Check, CheckCircle2, CircleDot, CircleDollarSign, Gem, Heart, Link2, MessageSquare, RefreshCw, Repeat2, ShieldCheck, ShieldOff, Smile, UserPlus, UserRound, LayoutGrid } from "lucide-react"
 
 const QUALITY_SHIELD_STORAGE_KEY = "via:notifications:quality-shield"
+const NOTIFICATIONS_PAGE_SIZE = 50
 const BODY_LABELS = {
   Dutch: { more: "Lees meer…", less: "Minder tonen" },
   English: { more: "Read more…", less: "Show less" },
@@ -42,6 +43,8 @@ type NotificationResponse = {
   error?: string
   lastSeenIndex?: number | null
   notifications?: NotificationItem[]
+  postsByHash?: Awaited<ReturnType<typeof readNativeNotifications>>["postsByHash"]
+  profilesByPublicKey?: Awaited<ReturnType<typeof readNativeNotifications>>["profilesByPublicKey"]
 }
 
 type ActorProfile = {
@@ -70,6 +73,23 @@ type PublicPost = {
   diamondCount: number
 }
 
+function nativeActorProfiles(data: NotificationResponse): Record<string, ActorProfile> {
+  const result: Record<string, ActorProfile> = {}
+  for (const [key, profile] of Object.entries(data.profilesByPublicKey ?? {})) {
+    if (!PUBLIC_KEY_RE.test(key) || !profile || profile.PublicKeyBase58Check !== key || !profile.Username) continue
+    result[key] = { username: profile.Username, profilePic: buildProfilePictureUrl(key), isVerified: profile.IsVerified === true }
+  }
+  return result
+}
+
+function nativePostPreviews(data: NotificationResponse): Record<string, PublicPost> {
+  const result: Record<string, PublicPost> = {}
+  for (const [hash, post] of Object.entries(data.postsByHash ?? {})) {
+    if (!post || post.IsHidden || post.PostHashHex !== hash || !post.ProfileEntryResponse?.Username) continue
+    result[hash] = { postHash: hash, publicKey: post.PosterPublicKeyBase58Check, username: post.ProfileEntryResponse.Username, body: post.Body, imageUrls: post.ImageURLs ?? [], videoUrls: post.VideoURLs ?? [], timestampNanos: post.TimestampNanos, likeCount: post.LikeCount, diamondCount: post.DiamondCount, postExtraData: post.PostExtraData }
+  }
+  return result
+}
 type PostResponse = {
   ok?: boolean
   post?: PublicPost
@@ -381,20 +401,26 @@ function mentionCount(source: Record<string, unknown> | null) {
   return 0
 }
 
-function categoryOf(item: NotificationItem): Exclude<Category, "all"> {
+function categoryOf(item: NotificationItem, reader?: string): Exclude<Category, "all"> {
   const metadata = record(item.Metadata) ?? {}
   const basic = record(metadata.BasicTransferTxindexMetadata)
   const creatorTransfer = record(metadata.CreatorCoinTransferTxindexMetadata)
-  const diamond = basic?.DiamondLevel ?? creatorTransfer?.DiamondLevel
+  const diamond = basic?.DiamondLevel || creatorTransfer?.DiamondLevel || 0
   if (typeof diamond === "number" && diamond > 0) return diamond > 1 ? "diamondMany" : "diamond1"
-  if (record(metadata.LikeTxindexMetadata)) return "reaction"
+  if (metadata.TxnType === "LIKE" || record(metadata.LikeTxindexMetadata) || (metadata.TxnType === "CREATE_POST_ASSOCIATION" && String(record(metadata.CreatePostAssociationTxindexMetadata)?.AssociationType ?? "").toUpperCase() === "REACTION")) return "reaction"
   if (record(metadata.FollowTxindexMetadata)) return "follow"
-  if (record(metadata.CreatorCoinTxindexMetadata) || (creatorTransfer && !(typeof creatorTransfer.DiamondLevel === "number" && creatorTransfer.DiamondLevel > 0))) return "creatorCoin"
+  if (metadata.TxnType === "BASIC_TRANSFER" || metadata.TxnType === "CREATOR_COIN" || metadata.TxnType === "CREATOR_COIN_TRANSFER" || record(metadata.CreatorCoinTxindexMetadata) || creatorTransfer) return "creatorCoin"
   const post = record(metadata.SubmitPostTxindexMetadata)
   if (post) {
-    if (firstHash(post, ["RepostedPostHashHex", "RepostPostHashHex"])) return "repost"
-    if (firstHash(post, ["ParentPostHashHex"])) return "reply"
-    return mentionCount(post) >= 6 ? "mention6" : "mention5"
+    const affected = Array.isArray(metadata.AffectedPublicKeys) ? metadata.AffectedPublicKeys.map(record).filter(Boolean) : []
+    const mentions = new Set(affected.filter(key => key?.Metadata === "MentionedPublicKeyBase58Check").map(key => key?.PublicKeyBase58Check).filter(key => typeof key === "string"))
+    for (const key of affected) {
+      if (!reader || key?.PublicKeyBase58Check !== reader) continue
+      if (key.Metadata === "ParentPosterPublicKeyBase58Check") return "reply"
+      if (key.Metadata === "MentionedPublicKeyBase58Check") return Math.max(mentions.size, mentionCount(post)) >= 6 ? "mention6" : "mention5"
+      if (key.Metadata === "RepostedPublicKeyBase58Check") return "repost"
+    }
+    return "other"
   }
   if (record(metadata.NFTBidTxindexMetadata) || record(metadata.AcceptNFTBidTxindexMetadata) || record(metadata.NFTTransferTxindexMetadata) || record(metadata.CreateNFTTxindexMetadata) || record(metadata.UpdateNFTTxindexMetadata)) return "nft"
   return "other"
@@ -405,9 +431,9 @@ function shortKey(value: unknown, fallback: string) {
   return `${value.slice(0, 8)}…${value.slice(-5)}`
 }
 
-function notificationDestination(item: NotificationItem) {
+function notificationDestination(item: NotificationItem, reader?: string) {
   const metadata = record(item.Metadata) ?? {}
-  const category = categoryOf(item)
+  const category = categoryOf(item, reader)
 
   if (category === "follow") {
     const actor = metadata.TransactorPublicKeyBase58Check
@@ -427,7 +453,7 @@ function notificationDestination(item: NotificationItem) {
 
   if (category === "reaction") {
     const like = record(metadata.LikeTxindexMetadata)
-    const hash = firstHash(like, ["LikedPostHashHex", "PostHashHex"])
+    const hash = firstHash(like, ["LikedPostHashHex", "PostHashHex"]) ?? firstHash(record(metadata.CreatePostAssociationTxindexMetadata), ["PostHashHex"])
     return hash ? `/social?post=${encodeURIComponent(hash)}` : null
   }
 
@@ -454,6 +480,9 @@ function notificationDestination(item: NotificationItem) {
 
   return null
 }
+
+// Ultra pattern: bounded, account-keyed, in-memory notification cache.
+const notificationCache = new Map<string, NotificationResponse>()
 
 export default function NotificationCenter({ language }: { language: ViaLanguage }) {
   const copy = COPY[language]
@@ -571,6 +600,8 @@ export default function NotificationCenter({ language }: { language: ViaLanguage
       setHasOlder(false)
       setExpandedKey(null)
       setCollapsedRows({})
+      setPostCache({})
+      setProfiles({})
       setItems([])
       setStatus("idle")
       setMessageKey("")
@@ -585,17 +616,31 @@ export default function NotificationCenter({ language }: { language: ViaLanguage
       setHasOlder(false)
       setExpandedKey(null)
       setCollapsedRows({})
+      setPostCache({})
+      setProfiles({})
     }
     const controller = new AbortController()
     async function load() {
+      const cached = notificationCache.get(publicKey)
+      if (cached?.notifications) {
+        setItems([...cached.notifications].sort((a, b) => (b.Index ?? -1) - (a.Index ?? -1)))
+        setProfiles(current => ({ ...current, ...nativeActorProfiles(cached) }))
+        setPostCache(current => ({ ...current, ...nativePostPreviews(cached) }))
+      }
       setStatus("loading")
       setMessageKey("loading")
       try {
-        const data = await readNativeNotifications(publicKey,-1,40) as unknown as NotificationResponse
+        const data = await readNativeNotifications(publicKey,-1,NOTIFICATIONS_PAGE_SIZE) as unknown as NotificationResponse
         // An account switch can abort a request after its response has arrived.
         // Never let that obsolete response update the visible account or snapshot.
         if (controller.signal.aborted) return
         if (!data.ok || !Array.isArray(data.notifications)) throw new Error(data.error || "NOTIFICATIONS_FAILED")
+        notificationCache.delete(publicKey)
+        notificationCache.set(publicKey, data)
+        if (notificationCache.size > 4) {
+          const oldest = notificationCache.keys().next().value
+          if (oldest !== undefined) notificationCache.delete(oldest)
+        }
         const ordered = [...data.notifications].sort((a, b) => (b.Index ?? -1) - (a.Index ?? -1))
         if (!visitSnapshotRef.current && ordered.length > 0) {
           const latestIndex = ordered.find((item) => typeof item.Index === "number" && Number.isSafeInteger(item.Index) && item.Index >= 0)?.Index
@@ -605,34 +650,17 @@ export default function NotificationCenter({ language }: { language: ViaLanguage
               latestIndex,
               lastSeenIndex: typeof data.lastSeenIndex === "number" ? data.lastSeenIndex : null,
             }
-            // Save only the boundary observed on this visit, scoped to this account.
-            // No JWT, read update or DeSo metadata mutation occurs here.
-            try {
-              const key = `via:notifications:visit:${publicKey}`
-              const previous = window.localStorage.getItem(key)
-              if (previous) {
-                const parsed: unknown = JSON.parse(previous)
-                if (parsed && typeof parsed === "object" && "latestIndex" in parsed) {
-                  const priorIndex = (parsed as { latestIndex?: unknown }).latestIndex
-                  if (typeof priorIndex === "number" && Number.isSafeInteger(priorIndex) && priorIndex >= 0 && priorIndex <= latestIndex) {
-                    // Preserve the earlier boundary for a future guarded DeSo update.
-                    window.sessionStorage.setItem(`via:notifications:previous-visit:${publicKey}`, String(priorIndex))
-                  }
-                }
-              }
-              window.localStorage.setItem(key, JSON.stringify({ latestIndex }))
-            } catch {
-              // Browser storage can be unavailable in private browsing.
-            }
           }
         }
+        setProfiles(current => ({ ...current, ...nativeActorProfiles(data) }))
+        setPostCache(current => ({ ...current, ...nativePostPreviews(data) }))
         setItems(ordered)
-        setHasOlder(ordered.length === 40)
+        setHasOlder(ordered.length === NOTIFICATIONS_PAGE_SIZE && (ordered.at(-1)?.Index ?? 0) > 1)
         setLastSeenIndex(typeof data.lastSeenIndex === "number" ? data.lastSeenIndex : null)
         setStatus("ready")
         setMessageKey(ordered.length ? "loaded" : "empty")
       } catch (error) {
-        if (error instanceof DOMException && error.name === "AbortError") return
+        if (controller.signal.aborted || (error instanceof DOMException && error.name === "AbortError")) return
         setItems([])
         setStatus("error")
         setMessageKey("error")
@@ -675,11 +703,11 @@ export default function NotificationCenter({ language }: { language: ViaLanguage
   }, [items, profiles])
 
   // Read-only DeSo post previews: preload a bounded set of recent notifications.
-  // The existing post endpoint remains the single source of post content.
+  // Use SDK post previews first; request only missing posts.
   useEffect(() => {
     if (!session || !items.length) return
     const hashes = Array.from(new Set(items.slice(0, 8).map((item) => {
-      const href = notificationDestination(item)
+      const href = notificationDestination(item, session?.publicKey)
       return href?.startsWith("/social?post=") ? new URL(href, "https://viadeso.online").searchParams.get("post") : null
     }).filter((hash): hash is string => Boolean(hash))))
     const missing = hashes.filter((hash) => !Object.prototype.hasOwnProperty.call(postCache, hash))
@@ -701,17 +729,23 @@ export default function NotificationCenter({ language }: { language: ViaLanguage
     if (!session || loadingOlder || !hasOlder || items.length === 0) return
     const indexes = items.map((item) => item.Index).filter((value): value is number => typeof value === "number" && Number.isInteger(value))
     if (!indexes.length) { setHasOlder(false); return }
-    const fetchStartIndex = Math.min(...indexes)
+    const oldestIndex = Math.min(...indexes)
+    if (oldestIndex <= 1) { setHasOlder(false); return }
+    const fetchStartIndex = oldestIndex - 1
     setLoadingOlder(true)
     try {
       const key=session.publicKey
-      const data = await readNativeNotifications(key,fetchStartIndex,40) as unknown as NotificationResponse
+      const data = await readNativeNotifications(key,fetchStartIndex,NOTIFICATIONS_PAGE_SIZE) as unknown as NotificationResponse
       if((await viaModernIdentity.currentUser())?.publicKey!==key)return
       if (!data.ok || !Array.isArray(data.notifications)) throw new Error(data.error || "NOTIFICATIONS_FAILED")
       const existing = new Set(items.map((item) => item.Index).filter((value): value is number => typeof value === "number"))
       const older = data.notifications.filter((item) => typeof item.Index !== "number" || !existing.has(item.Index))
+      const olderIndexes = older.map(item => item.Index).filter(validNotificationIndex)
+      const oldestOlderIndex = olderIndexes.length ? Math.min(...olderIndexes) : 0
+      setProfiles(current => ({ ...current, ...nativeActorProfiles(data) }))
+      setPostCache(current => ({ ...current, ...nativePostPreviews(data) }))
       setItems((current) => [...current, ...older].sort((a, b) => (b.Index ?? -1) - (a.Index ?? -1)))
-      setHasOlder(data.notifications.length === 40 && older.length > 0)
+      setHasOlder(data.notifications.length === NOTIFICATIONS_PAGE_SIZE && older.length > 0 && oldestOlderIndex > 1)
     } catch {
       setMessageKey("error")
     } finally {
@@ -720,7 +754,7 @@ export default function NotificationCenter({ language }: { language: ViaLanguage
   }
 
   function postHashFor(item: NotificationItem) {
-    const href = notificationDestination(item)
+    const href = notificationDestination(item, session?.publicKey)
     if (!href || !href.startsWith("/social?post=")) return null
     try {
       return new URL(href, "https://viadeso.online").searchParams.get("post")
@@ -778,8 +812,8 @@ export default function NotificationCenter({ language }: { language: ViaLanguage
   }
 
   const visible = useMemo(
-    () => items.filter((item) => activeCategories.includes(categoryOf(item)) && !qualityShieldHides(item)),
-    [items, activeCategories, qualityShield, profiles, actorActivityCounts],
+    () => items.filter((item) => activeCategories.includes(categoryOf(item, session?.publicKey)) && !qualityShieldHides(item)),
+    [items, activeCategories, qualityShield, profiles, actorActivityCounts, session?.publicKey],
   )
   const shieldHiddenCount = useMemo(
     () => qualityShield ? items.filter((item) => qualityShieldHides(item)).length : 0,
@@ -888,9 +922,9 @@ export default function NotificationCenter({ language }: { language: ViaLanguage
         {status === "loading" ? <div className="px-4 py-5 text-sm text-zinc-500 sm:px-5">{copy.loading}</div> : null}
         {status === "ready" && visible.length === 0 ? <div className="px-4 py-5 text-sm text-zinc-500 sm:px-5">{copy.nothing}</div> : null}
         {visible.map((item, index) => {
-          const itemCategory = categoryOf(item)
+          const itemCategory = categoryOf(item, session?.publicKey)
           const unread = typeof item.Index === "number" && lastSeenIndex !== null && item.Index > lastSeenIndex
-          const destination = notificationDestination(item)
+          const destination = notificationDestination(item, session?.publicKey)
           const metadata = record(item.Metadata) ?? {}
           const actorPublicKey = typeof metadata.TransactorPublicKeyBase58Check === "string" && PUBLIC_KEY_RE.test(metadata.TransactorPublicKeyBase58Check)
             ? metadata.TransactorPublicKeyBase58Check

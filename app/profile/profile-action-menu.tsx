@@ -65,6 +65,7 @@ export default function ProfileActionMenu({ publicKey, username }: Props) {
             <span>Copy public key</span>
             <span className="text-xs text-zinc-500">{copied ? "Copied" : "Copy"}</span>
           </button>
+          <button type="button" role="menuitem" className="w-full rounded-lg px-3 py-2 text-left text-sm" onClick={async()=>{try{await navigator.clipboard.writeText(window.location.origin+"/profile/"+encodeURIComponent(username));setOpen(false)}catch{setCopied(false)}}}>Copy profile link</button>
         </div>
       ) : null}
     </div>
