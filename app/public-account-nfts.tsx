@@ -329,10 +329,12 @@ export default function PublicAccountNFTs({
   publicKey,
   username,
   autoLoad = false,
+  creatorView = "galleries",
 }: {
   publicKey: string
   username: string
   autoLoad?: boolean
+  creatorView?: "galleries" | "created" | "owns" | "for-sale"
 }) {
   const cacheKey = `via:account-nfts:v${CACHE_VERSION}:${publicKey}`
   const [nfts, setNFTs] = useState<DeSoNFTCollection[] | null>(null)
@@ -527,6 +529,9 @@ export default function PublicAccountNFTs({
     : nfts
 
   const saleFilteredNFTs = filteredNFTs.filter((collection) => {
+    if (creatorView === "created" && !collection.CreatedByAccount) return false
+    if (creatorView === "owns" && !(collection.OwnedEntries?.length)) return false
+    if (creatorView === "for-sale" && !collection.OwnedEntries?.some(entry => entry.IsForSale)) return false
     if (saleFilter === "all") return true
     if (!collection.NFTEntryResponses?.length) return false
     const hasSale = (collection.NFTEntryResponses ?? []).some(
