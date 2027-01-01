@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import { sendDeso, getSingleProfile, getTransactionInfo } from "deso-protocol"
 
 import { ArrowUpRight, ArrowDownLeft, Coins, Gem, Database } from "lucide-react"
 
@@ -15,6 +16,13 @@ import { readDeSoWallet, type WalletData, type CreatorCoinHolding } from "../des
 import { viaWalletCopies as copies } from "../via-world-wallet-copy"
 
 const quietAction = "inline-flex min-h-10 items-center rounded-[10px] border border-zinc-700/80 bg-transparent px-3 py-2 text-sm text-zinc-300 transition-colors hover:border-[#8fd4a9]/50 hover:text-[#9adbb2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8fd4a9]/15"
+
+function parseStrictDesoToNanos(rawInput: string): number | null{
+  const s=String(rawInput).trim();
+  if(!/^\d+(?:[.,]\d{1,9})?$/.test(s))return null;
+  const [w,f='']=s.split(/[.,]/),n=BigInt(w)*BigInt(1000000000)+BigInt(f.padEnd(9,'0'));
+  return n<=BigInt(Number.MAX_SAFE_INTEGER)?Number(n):null;
+}
 
 function formatDeSo(value: number) {
   return new Intl.NumberFormat(readViaWorldLocale(), { maximumFractionDigits: 9 }).format(value)
@@ -157,8 +165,55 @@ export default function WalletPage() {
   const actions = ["Send","Receive","Coins","NFTs","Storage","Recipient"]
   const activeAccount = useRef(session?.publicKey)
   activeAccount.current = session?.publicKey
-  const [panel, setPanel] = useState<"receive" | null>(null)
-  useEffect(() => { setCopied(false); setPanel(null) }, [session?.publicKey])
+  const [panel, setPanel] = useState<"receive" | "send" | "history" | null>(null)
+  const [recipient, setRecipient] = useState("")
+  const [amount, setAmount] = useState("")
+  const [busy, setBusy] = useState(false)
+  const [status, setStatus] = useState("")
+  const [history, setHistory] = useState<NonNullable<Awaited<ReturnType<typeof getTransactionInfo>>["Transactions"]>>([])
+  const [cursor, setCursor] = useState<number | null>(null)
+  const [historyBusy, setHistoryBusy] = useState(false)
+  const [historyError, setHistoryError] = useState("")
+  const lock = useRef(false), historyLock = useRef(false), alive = useRef(true)
+  const generation = useRef(0)
+  const t = (nl: string, en: string) => language === "Dutch" ? nl : en
+  useEffect(() => { alive.current = true; return () => { alive.current = false; generation.current++ } }, [])
+  useEffect(() => { generation.current++; setCopied(false); setPanel(null); setRecipient(""); setAmount(""); setStatus(""); setHistory([]); setCursor(null); setHistoryError("") }, [session?.publicKey])
+  async function execute() {
+    const publicKey = session?.publicKey, version = generation.current
+    const nanos = parseStrictDesoToNanos(amount)
+    if (lock.current || !publicKey || !nanos || nanos <= 0 || !recipient.trim()) return
+    const current = () => alive.current && generation.current === version && activeAccount.current === publicKey
+    lock.current = true; setBusy(true); setStatus("")
+    try {
+      const raw = recipient.trim()
+      const key = raw.startsWith("BC1") ? raw : (await getSingleProfile({Username:raw.replace(/^@/,"")})).Profile?.PublicKeyBase58Check
+      if (!key) throw Error(t("Ontvanger niet gevonden","Recipient not found"))
+      if (!current() || (await viaModernIdentity.currentUser())?.publicKey !== publicKey || !current()) return
+      const result = await sendDeso({SenderPublicKeyBase58Check:publicKey,RecipientPublicKeyOrUsername:key,AmountNanos:nanos})
+      if (!current()) return
+      const tx = result.submittedTransactionResponse?.TxnHashHex
+      setStatus(tx ? t("Verzonden; opname nog niet gecontroleerd","Submitted; inclusion not checked") : t("Verzending niet bevestigd","Submission not confirmed"))
+      if (tx) { setPanel(null); setAmount(""); setRecipient(""); void readDeSoWallet(publicKey).then(data => { if(current()) { setWallet(data); setLastUpdated(Date.now()) } }).catch(()=>{}) }
+    } catch (e) { if(current()) setStatus(t("Transactie niet bevestigd: ","Transaction not confirmed: ")+String(e instanceof Error ? e.message : e)) }
+    finally { lock.current=false; if(alive.current) setBusy(false) }
+  }
+  async function loadHistory(more=false) {
+    const publicKey=session?.publicKey, version=generation.current
+    if(historyLock.current || !publicKey || (more && cursor===null)) return
+    const current=()=>alive.current && generation.current===version && activeAccount.current===publicKey
+    historyLock.current=true; setHistoryBusy(true); setHistoryError("")
+    try {
+      const r=await getTransactionInfo({PublicKeyBase58Check:publicKey,Limit:20,...(more && cursor!==null?{LastPublicKeyTransactionIndex:cursor}:{})})
+      if(r.Error) throw Error(r.Error)
+      if(!current()) return
+      const entries=r.Transactions??[]
+      setHistory(old=>Array.from(new Map([...(more?old:[]),...entries].map(x=>[x.TransactionIDBase58Check,x])).values()))
+      const next=r.LastPublicKeyTransactionIndex
+      setCursor(entries.length && typeof next==="number" && Number.isInteger(next) && next>0 && (!more||next!==cursor)?next:null)
+    } catch(e) { if(current()) setHistoryError(t("Geschiedenis niet beschikbaar: ","History unavailable: ")+String(e instanceof Error?e.message:e)) }
+    finally { historyLock.current=false; if(alive.current) setHistoryBusy(false) }
+  }
   async function copyPublicKey() {
     if (!session?.publicKey || !navigator.clipboard) return
     try { await navigator.clipboard.writeText(session.publicKey) } catch { return }
@@ -181,12 +236,29 @@ export default function WalletPage() {
 
         {session ? (
           <nav aria-label="Wallet" className="mb-5 grid grid-cols-3 gap-2 sm:gap-3">
-              <button type="button" className={quietAction} onClick={()=>setPanel("receive")}><ArrowDownLeft aria-hidden="true" className="mr-2 h-5 w-5" />{actions[1]}</button>
+              <button type="button" className={quietAction} disabled={busy} onClick={()=>setPanel("send")}><ArrowUpRight aria-hidden="true" className="mr-2 h-5 w-5" />{t("Overboeken","Transfer DESO")}</button>
+<button type="button" className={quietAction} disabled={historyBusy} onClick={()=>{setPanel("history");void loadHistory()}}>{t("Geschiedenis","History")}</button>
+<button type="button" className={quietAction} onClick={()=>setPanel("receive")}><ArrowDownLeft aria-hidden="true" className="mr-2 h-5 w-5" />{actions[1]}</button>
               {[["Coins","Coins","/profile/coin"],["NFT's","NFTs","/collection"],["Opslag","Storage","/storage"]].map(([nl,en,href],index) => <Link key={href} href={href} className="flex min-h-16 items-center justify-center rounded-xl border border-[#a38e5e]/40 bg-[#14271e] p-3 text-center text-sm font-semibold text-[#e8d6a7]">{[<Coins key="coins" aria-hidden="true" className="mr-2 h-5 w-5" />,<Gem key="nft" aria-hidden="true" className="mr-2 h-5 w-5" />,<Database key="storage" aria-hidden="true" className="mr-2 h-5 w-5" />][index]}{actions[index+2]}</Link>)}
             </nav>
         ) : null}
 
         {session && panel === "receive" ? <section className="mb-5 rounded-xl border border-zinc-700 p-4"><p>{copy.publicKey}</p><p className="break-all select-all">{session.publicKey}</p><button type="button" onClick={() => void copyPublicKey()} className={quietAction}>{copied ? copy.copied : copy.copyKey}</button></section> : null}
+        {session && panel === "send" ? <section className="mb-5 grid gap-3 rounded-xl border border-zinc-700 p-4">
+          <label>{t("Ontvanger","Recipient")}<input className="block w-full rounded border border-zinc-700 bg-transparent p-2" value={recipient} disabled={busy} onChange={e=>setRecipient(e.target.value)} /></label>
+          <label>{t("Bedrag","Amount")} (DESO)<input className="block w-full rounded border border-zinc-700 bg-transparent p-2" inputMode="decimal" value={amount} disabled={busy} onChange={e=>setAmount(e.target.value)} /></label>
+          <button type="button" className={quietAction} disabled={busy || !recipient.trim() || !(parseStrictDesoToNanos(amount)??0)} onClick={()=>void execute()}>{t("Verzenden","Send")}</button>
+          <button type="button" className={quietAction} disabled={busy} onClick={()=>setPanel(null)}>{t("Sluiten","Close")}</button>
+        </section> : null}
+        {session && status ? <p role="status" className="mb-4 break-words">{status}</p> : null}
+        {session && panel === "history" ? <section className="mb-5 grid gap-2 rounded-xl border border-zinc-700 p-4">
+          <h2>{t("Geschiedenis","History")}</h2>
+          {historyError && <p role="alert">{historyError}</p>}
+          {history.map(x=><div key={x.TransactionIDBase58Check} className="flex flex-wrap justify-between gap-2 border-b border-zinc-700 py-2"><span>{x.TransactionType}</span><small>{x.BlockInfo?.TimestampSecs?new Date(x.BlockInfo.TimestampSecs*1000).toLocaleString(readViaWorldLocale()):"-"}</small></div>)}
+          {historyBusy && <p>{copy.loading}</p>}
+          {!historyBusy && !historyError && !history.length && <p>{t("Geen transacties","No transactions")}</p>}
+          {cursor!==null && <button type="button" className={quietAction} disabled={historyBusy} onClick={()=>void loadHistory(true)}>{t("Meer laden","Load more")}</button>}
+        </section> : null}
         {!session ? (
           <section className="rounded-[16px] border border-zinc-800/80 bg-zinc-950/50 p-6">
             <h2 className="text-xl font-medium">{copy.noAccount}</h2>

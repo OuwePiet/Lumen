@@ -11,6 +11,7 @@ export type ViaFeed = (typeof VIA_FEEDS)[number]
 export type ViaLocalSettings = {
   interfaceLanguage: ViaLanguage
   defaultLanguage: ViaLanguage
+  handPreference?: "left" | "right" | "both"
   defaultFeed: ViaFeed
 }
 
@@ -63,6 +64,7 @@ export function readViaLocalSettings(): ViaLocalSettings {
     return {
       interfaceLanguage: !auto && VIA_LANGUAGES.includes(storedInterfaceLanguage as ViaLanguage) ? storedInterfaceLanguage as ViaLanguage : detectViaInterfaceLanguage(),
       defaultLanguage: VIA_LANGUAGES.includes(storedLanguage as ViaLanguage) ? storedLanguage as ViaLanguage : DEFAULT_VIA_SETTINGS.defaultLanguage,
+      handPreference: parsed.handPreference === "left" || parsed.handPreference === "right" ? parsed.handPreference : "both",
       defaultFeed: VIA_FEEDS.includes(storedFeed as ViaFeed) ? storedFeed as ViaFeed : DEFAULT_VIA_SETTINGS.defaultFeed,
     }
   } catch {
