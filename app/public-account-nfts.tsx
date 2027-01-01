@@ -755,7 +755,7 @@ export default function PublicAccountNFTs({
       </p>
 
       {mediaFilteredNFTs.length > 0 ? (
-        <div style={styles.grid}>
+        <div className="via-creator-nft-grid" style={styles.grid}>
           {visibleNFTs.map((collection) => {
             const post = collection.PostEntryResponse!
             const postHash = post.PostHashHex!
