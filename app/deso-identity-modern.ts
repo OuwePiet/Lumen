@@ -41,7 +41,28 @@ function configure(redirectLogin = false) {
     appName: "VIA", network: "mainnet", nodeURI: "https://node.deso.org",
     identityURI: "https://identity.deso.org",
     // Official DeSo cumulative spending grant, approved by the user.
-    spendingLimitOptions: { GlobalDESOLimit: 1_000_000_000 },
+    spendingLimitOptions: {
+      GlobalDESOLimit: 1_000_000_000,
+      TransactionCountLimitMap: {
+        AUTHORIZE_DERIVED_KEY: 1,
+        BASIC_TRANSFER: "UNLIMITED",
+        SUBMIT_POST: "UNLIMITED",
+        LIKE: "UNLIMITED",
+        FOLLOW: "UNLIMITED",
+        NEW_MESSAGE: "UNLIMITED",
+        UPDATE_PROFILE: "UNLIMITED",
+        CREATE_NFT: "UNLIMITED",
+        UPDATE_NFT: "UNLIMITED",
+      },
+      CreatorCoinOperationLimitMap: {
+        "": { buy: "UNLIMITED", sell: "UNLIMITED", transfer: "UNLIMITED" },
+      },
+      AccessGroupLimitMap: [{ AccessGroupOwnerPublicKeyBase58Check: "", ScopeType: "Any", AccessGroupKeyName: "", OperationType: "Any", OpCount: "UNLIMITED" }],
+      AccessGroupMemberLimitMap: [{ AccessGroupOwnerPublicKeyBase58Check: "", ScopeType: "Any", AccessGroupKeyName: "", OperationType: "Any", OpCount: "UNLIMITED" }],
+      NFTOperationLimitMap: {
+        "": { 0: { nft_bid: "UNLIMITED", accept_nft_bid: "UNLIMITED", transfer: "UNLIMITED", accept_nft_transfer: "UNLIMITED" } },
+      },
+    },
     // Official SDK redirect: no Safari popup/opener dependency. Only login redirects.
     redirectURI: redirectLogin ? `${window.location.origin}/` : undefined,
 
