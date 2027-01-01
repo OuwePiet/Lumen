@@ -1,6 +1,6 @@
 "use client"
 import {sendDiamonds,identity,getDiamondsForPost,getSinglePost} from "deso-protocol"
-import { DIAMOND_LEVEL_MAP } from "deso-protocol/src/identity/constants.js"
+import { DIAMOND_LEVEL_MAP } from "deso-protocol"
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { Popover } from "@base-ui/react/popover"
@@ -29,8 +29,6 @@ export default function DiamondButton({ postHash, receiverPublicKey, initialCoun
   const [count, setCount] = useState(initialCount)
   useEffect(() => setCount(initialCount), [initialCount])
   const [menuOpen, setMenuOpen] = useState(false)
-  const [celebrate, setCelebrate] = useState(false)
-  const leafRain = celebrate ? <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-[90] overflow-hidden">{Array.from({ length: 28 }, (_, i) => <span key={i} className="absolute top-[-12%] animate-[viaLeafFall_4s_ease-in_forwards]" style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 10) * 0.20}s`, transform: `rotate(${i * 41}deg)` }}><img src="/via-leaf.svg" alt="" width="36" height="34" className="h-9 w-9 object-contain" /></span>)}<style>{`@keyframes viaLeafFall { from { translate: 0 -10vh; opacity: 1 } to { translate: 8vw 115vh; opacity: 0 } }`}</style></div> : null
   const [status, setStatus] = useState<"idle" | "preparing" | "submitting" | "done" | "error">("idle")
   const [message, setMessage] = useState("")
   const desoUsd = useSyncExternalStore(subscribeViaUsdRate, getViaUsdRate, getViaUsdServerRate)
@@ -123,7 +121,7 @@ export default function DiamondButton({ postHash, receiverPublicKey, initialCoun
     try {
       const session = (await identity.snapshot()).currentUser
       if (!session) throw new Error("DESO_LOGIN_REQUIRED")
-        setCelebrate(false); setStatus("preparing"); setMessage("")
+        setStatus("preparing"); setMessage("")
         sent = true
         setStatus("submitting")
         await sendDiamonds({
@@ -150,8 +148,8 @@ export default function DiamondButton({ postHash, receiverPublicKey, initialCoun
             if (typeof confirmedCount === "number" && Number.isSafeInteger(confirmedCount) && confirmedCount >= 0) setCount(confirmedCount)
             setStatus("done")
             setMessage("")
-            setCelebrate(true)
-            window.setTimeout(() => setCelebrate(false), 6000)
+            try { diamondLeafRain() } catch {}
+
             return
           } catch { /* Retry the read only. */ }
         }
@@ -227,7 +225,9 @@ export default function DiamondButton({ postHash, receiverPublicKey, initialCoun
         </Popover.Portal>
       </Popover.Root>
     ) : null}
-    {leafRain}
+
     {message ? <span className="order-last w-full basis-full text-xs text-amber-200" role="status">{message}</span> : null}
   </>
 }
+
+function diamondLeafRain(){if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;const layer=document.createElement('div');layer.setAttribute('aria-hidden','true');layer.style.cssText='position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:90';document.body.appendChild(layer);window.setTimeout(()=>layer.remove(),8000);for(let i=0;i<500;i++){const leaf=document.createElement('img');leaf.src='/via-leaf.svg';leaf.alt='';const drift=5+Math.random()*12,dir=i%2?1:-1,spin=Math.random()*360;leaf.style.cssText=`position:absolute;top:-12%;left:${Math.random()*100}%;width:36px;height:34px;object-fit:contain;opacity:0`;layer.appendChild(leaf);leaf.animate([{transform:`translate(0,-10vh) rotate(${spin}deg)`,opacity:1},{transform:`translate(${dir*drift}vw,22vh) rotate(${spin+65}deg)`,opacity:1},{transform:`translate(${-dir*drift}vw,53vh) rotate(${spin-45}deg)`,opacity:1},{transform:`translate(${dir*drift*.7}vw,85vh) rotate(${spin+100}deg)`,opacity:1},{transform:`translate(0,125vh) rotate(${spin+180}deg)`,opacity:0}],{duration:3250+Math.random()*1250,delay:i*6,easing:'linear',fill:'forwards'});}}
