@@ -40,7 +40,8 @@ function configure(redirectLogin = false) {
   identity.configure({
     appName: "VIA", network: "mainnet", nodeURI: "https://node.deso.org",
     identityURI: "https://identity.deso.org",
-    // Use the SDK default permissions; VIA does not request unlimited access.
+    // Official DeSo cumulative spending grant, approved by the user.
+    spendingLimitOptions: { GlobalDESOLimit: 1_000_000_000 },
     // Official SDK redirect: no Safari popup/opener dependency. Only login redirects.
     redirectURI: redirectLogin ? `${window.location.origin}/` : undefined,
 
