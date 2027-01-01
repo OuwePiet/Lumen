@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import ProfileDiamonds from "./profile-diamonds"
 import { useEffect, useState } from "react"
 import { MessageSquare, Copy, MoreVertical, UserRoundPen, WalletCards } from "lucide-react"
 import { viaModernIdentity, type ViaModernIdentityUser } from "../deso-identity-modern"
@@ -248,7 +249,7 @@ export default function ProfilePage() {
   const [ownPostsLoading, setOwnPostsLoading] = useState(false)
   const [ownPostsError, setOwnPostsError] = useState(false)
   const [postsRefresh, setPostsRefresh] = useState(0)
-  const [contentTab, setContentTab] = useState<"posts" | "gallery">("posts")
+  const [contentTab, setContentTab] = useState<"posts" | "gallery" | "diamonds">("posts")
   const [loading, setLoading] = useState(true)
   const [profileUnavailable, setProfileUnavailable] = useState(false)
   const [language, setLanguage] = useState<ViaLanguage>("English")
@@ -468,8 +469,8 @@ export default function ProfilePage() {
         {session && profile ? <><PostComposeShortcut /></> : null}
         {session && profile ? <section className="mt-5" aria-label="Your DeSo posts and gallery">
           <div className="mb-5 grid grid-cols-5 gap-1.5 border-t border-zinc-800/70 pt-4 sm:gap-3" aria-label="Profile content">{(["posts", "gallery"] as const).map((tab) => <button key={tab} type="button" role="tab" aria-selected={contentTab === tab} onClick={() => setContentTab(tab)} className={`flex min-w-0 items-center justify-center rounded-xl border px-1 py-2 text-center text-[11px] sm:px-3 sm:text-sm ${contentTab === tab ? "border-[#8fd4a9] bg-[#10271a] text-[#9adbb2]" : "border-zinc-800 text-zinc-400"}`}>{tab === "posts" ? "Posts" : "Gallery"}</button>)}
-          <nav aria-label="Other DeSo profile sections" className="contents"><Link href="/profile/coin" className="flex min-w-0 items-center justify-center rounded-xl border border-zinc-800 px-1 py-2 text-center text-[11px] text-zinc-200 sm:px-3 sm:text-sm">Creator Coin</Link><Link href="/wallet" className="flex min-w-0 items-center justify-center rounded-xl border border-zinc-800 px-1 py-2 text-center text-[11px] text-zinc-200 sm:px-3 sm:text-sm">Diamonds</Link><Link href="/collection" className="flex min-w-0 items-center justify-center rounded-xl border border-zinc-800 px-1 py-2 text-center text-[11px] text-zinc-200 sm:px-3 sm:text-sm">NFTs</Link></nav></div>
-          {contentTab === "posts" ? <>
+          <nav aria-label="Other DeSo profile sections" className="contents"><Link href="/profile/coin" className="flex min-w-0 items-center justify-center rounded-xl border border-zinc-800 px-1 py-2 text-center text-[11px] text-zinc-200 sm:px-3 sm:text-sm">Creator Coin</Link><button type="button" role="tab" aria-selected={contentTab==="diamonds"} onClick={()=>setContentTab("diamonds")} className={quietAction}>Diamonds</button><Link href="/collection" className="flex min-w-0 items-center justify-center rounded-xl border border-zinc-800 px-1 py-2 text-center text-[11px] text-zinc-200 sm:px-3 sm:text-sm">NFTs</Link></nav></div>
+          {contentTab === "diamonds" ? <ProfileDiamonds key={session.publicKey} publicKey={session.publicKey} language={language}/> : contentTab === "posts" ? <>
           <div className="mb-3 flex items-center justify-between gap-3"><h2 className="text-xl font-semibold">My Posts</h2><button type="button" onClick={() => setPostsRefresh((current) => current + 1)} className="text-xs text-[#9adbb2]">Refresh</button></div>
           {ownPostsLoading ? <p className="text-sm text-zinc-400">Loading DeSo posts…</p> : ownPostsError ? <p className="text-sm text-zinc-400" role="status">DeSo posts are temporarily unavailable.</p> : ownPosts.length === 0 ? <p className="text-sm text-zinc-400">No posts returned for the active DeSo account.</p> : <div className="space-y-3">{ownPosts.map((post) => <article key={post.postHash} className="rounded-[14px] border border-zinc-800/80 bg-zinc-950/50 p-4">
             <p className="whitespace-pre-wrap text-sm text-zinc-200">{post.body}</p>
