@@ -26,6 +26,7 @@ export default function MintMediaStep({ category = "", onPostHash }: { category?
   const [description,setDescription]=useState("")
   const [sensitiveContent,setSensitiveContent]=useState(false)
   const [externalMediaUrl,setExternalMediaUrl]=useState("")
+  const [externalMediaKind,setExternalMediaKind]=useState<"image" | "video">("image")
   const [postBusy,setPostBusy]=useState(false)
   const [sourcePostReady,setSourcePostReady]=useState(false)
   const [arweaveQuote,setArweaveQuote]=useState<{priceWinston:string; viaStorageService:{percent:number;amountWinston:string;collectionStatus:string}; totalWinston:string; quotedAt:string} | null>(null)
@@ -57,10 +58,11 @@ export default function MintMediaStep({ category = "", onPostHash }: { category?
     if(!session){ setMessage("Sign in with DeSo Identity before creating the source post. Nothing was posted or minted."); return }
     if(!sourceUrl){ setMessage("Choose or upload NFT media before creating the source post. Nothing was posted or minted."); return }
     if(postBusy||sourceLock.current) return
-    if(mode==="advanced"){ try { const parsed=new URL(sourceUrl); if(parsed.protocol!=="https:" || !parsed.hostname) throw new Error("HTTPS_REQUIRED") } catch { setMessage("Use a valid HTTPS media URL. Nothing was posted or minted."); return } }
+    if(mode==="advanced"){ try { const parsed=new URL(sourceUrl); if(parsed.protocol!=="https:" || !parsed.hostname || parsed.username || parsed.password) throw new Error("HTTPS_REQUIRED") } catch { setMessage("Use a valid HTTPS media URL. Nothing was posted or minted."); return } }
     sourceLock.current=true; setSourcePostReady(false); onPostHash?.(""); setPostBusy(true); setMessage("Preparing the DeSo source post…")
     try {
-      const submitResult=await publishNativePost(session.publicKey,description,videoUrl&&mode==="deso"?[]:[sourceUrl],videoUrl&&mode==="deso"?[sourceUrl]:[],"",[],sensitiveContent)
+      const isVideo=mode==="advanced" ? externalMediaKind==="video" : Boolean(videoUrl)
+      const submitResult=await publishNativePost(session.publicKey,description,isVideo?[]:[sourceUrl],isVideo?[sourceUrl]:[],"",[],sensitiveContent)
       if(!submitResult.postHashHex)throw new Error("POST_HASH_MISSING")
       if(!/^[0-9a-fA-F]{64}$/.test(submitResult.postHashHex)) throw new Error("INVALID_POST_HASH")
       onPostHash?.(submitResult.postHashHex)
@@ -111,7 +113,7 @@ export default function MintMediaStep({ category = "", onPostHash }: { category?
 
       {mode==="protected" ? <div className="mt-4 rounded-[11px] border border-[#8fd4a9]/35 bg-[#0c1711]/35 px-4 py-3 text-sm text-zinc-300"><p className="font-semibold text-zinc-100">Arweave permanent storage quote</p>{!file ? <p className="mt-2 text-xs text-zinc-400">Choose a local file above to calculate the current network storage quote.</p> : arweaveQuoteBusy ? <p className="mt-2 text-xs text-zinc-400">Getting the current Arweave network quote…</p> : arweaveQuote ? <><p className="mt-2 text-xs text-zinc-300">File: {file.name} · {file.size.toLocaleString()} bytes</p><p className="mt-1 text-xs text-zinc-300">Arweave storage: {arweaveQuote.priceWinston} Winston</p><p className="mt-1 text-xs text-zinc-300">VIA Storage Service ({arweaveQuote.viaStorageService.percent}%): {arweaveQuote.viaStorageService.amountWinston} Winston</p><p className="mt-1 text-xs font-semibold text-zinc-200">Total storage quote: {arweaveQuote.totalWinston} Winston</p><p className="mt-1 text-xs text-zinc-500">Quoted {new Date(arweaveQuote.quotedAt).toLocaleString()} · quote only · VIA fee {arweaveQuote.viaStorageService.collectionStatus === "not-collected" ? "not collected" : arweaveQuote.viaStorageService.collectionStatus} · nothing uploaded or charged.</p><p className="mt-2 text-xs text-zinc-400">The creator pays the storage provider directly. VIA does not advance or collect this storage cost.</p></> : arweaveQuoteError ? <p className="mt-2 text-xs text-zinc-400">{arweaveQuoteError}</p> : null}</div> : null}
 
-      {mode==="advanced" ? <label className="mt-4 grid gap-2"><span className="text-sm font-semibold text-zinc-200">Existing media URL / own server</span><input type="url" value={externalMediaUrl} onChange={(e)=>{setExternalMediaUrl(e.target.value.trimStart()); setSourcePostReady(false); onPostHash?.("")}} placeholder="https://…" className="w-full rounded-[11px] border border-zinc-700/80 bg-[#050807] px-3 py-3 text-base text-zinc-100 outline-none focus:border-[#8fd4a9]/55"/></label> : null}
+      {mode==="advanced" ? <label className="mt-4 grid gap-2"><span className="text-sm font-semibold text-zinc-200">Existing media URL / own server</span><select aria-label="External media type" value={externalMediaKind} onChange={(e)=>{setExternalMediaKind(e.target.value==="video"?"video":"image");setSourcePostReady(false);onPostHash?.("")}} className="min-h-11 rounded-xl border border-[#8fd4a9]/40 bg-[#0b1c15] px-3 text-zinc-100"><option value="image">Image</option><option value="video">Video</option></select><input type="url" value={externalMediaUrl} onChange={(e)=>{setExternalMediaUrl(e.target.value.trimStart()); setSourcePostReady(false); onPostHash?.("")}} placeholder="https://…" className="w-full rounded-[11px] border border-zinc-700/80 bg-[#050807] px-3 py-3 text-base text-zinc-100 outline-none focus:border-[#8fd4a9]/55"/></label> : null}
 
       <p className="mt-4 rounded-[10px] border border-zinc-800/80 bg-black/20 px-3 py-2 text-xs leading-5 text-zinc-500">{mode==="deso" ? (imageUrl ? "The media upload is complete. Creating the source post requires DeSo Identity approval; NFT minting remains a separate approval in the mint terms below." : "Standard uses VIA’s existing DeSo media route. Nothing is uploaded until you choose Upload image to DeSo.") : "This storage option is not submitted yet. VIA will show the provider and any storage cost before anything is uploaded or charged."}</p>
     </section>
