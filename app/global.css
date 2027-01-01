@@ -515,3 +515,61 @@
     justify-content: center;
   }
 }
+
+/* VIA visual foundation — approved green homepage, 2027-01-01.
+   Reuse these tokens in existing page templates; no global overrides yet. */
+:root {
+  --via-bg: #06110d;
+  --via-fg: #f8fafc;
+  --via-muted: #94a3b8;
+  --via-green: #10b981;
+  --via-green-light: #34d399;
+  --via-surface: rgba(16,185,129,.06);
+  --via-border: rgba(52,211,153,.16);
+  --via-glow: rgba(16,185,129,.3);
+  --via-radius-card: 18px;
+  --via-radius-button: 14px;
+  --via-touch-min: 44px;
+  --via-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+/* Homepage only: retain shared navigation and live data components. */
+.via-shell-home:has(.via-home-modern) { background:var(--via-bg)!important;color:var(--via-fg);font-family:var(--via-font); }
+.via-shell-home:has(.via-home-modern) > .via-shell-navigation { position:relative!important;inset:auto!important;max-width:680px;margin:auto;pointer-events:auto!important; }
+.via-shell-home:has(.via-home-modern) .via-home-controls { position:relative!important;inset:auto!important;width:auto!important;margin:0!important;padding:18px 20px!important;overflow:visible!important;border:0!important; }
+.via-shell-home:has(.via-home-modern) .via-home-controls-logo { width:110px!important; }
+.via-shell-home:has(.via-home-modern) .via-home-iphone-clock-inline { display:none!important; }
+.via-shell-home:has(.via-home-modern) .via-home-menu-unified :is(a,button) { min-height:var(--via-touch-min)!important;border-radius:var(--via-radius-button)!important; }
+.via-home-modern { max-width:680px;margin:auto;padding:16px 20px 40px;color:var(--via-fg);background:radial-gradient(circle at 50% 0%,rgba(16,185,129,.18),transparent 60%); }
+.via-modern-hero { padding:28px 0; }
+.via-modern-hero h1 { font-size:clamp(2rem,6vw,2.25rem);line-height:1.15;font-weight:800;margin:16px 0; }
+.via-modern-hero h1 span,.via-modern-eyebrow,.via-modern-stories small { color:var(--via-green-light); }
+.via-modern-hero p { color:var(--via-muted);margin-bottom:24px; }
+.via-modern-eyebrow { font-size:.72rem;font-weight:700;letter-spacing:1px; }
+.via-modern-cta { display:flex;flex-wrap:wrap;gap:12px; }
+.via-modern-cta a { flex:1;min-width:130px;text-align:center;padding:15px;border-radius:var(--via-radius-button);background:var(--via-green);color:var(--via-bg);font-weight:700; }
+.via-modern-cta a+a { background:var(--via-surface);border:1px solid var(--via-border);color:var(--via-fg); }
+.via-modern-stories { display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:12px; }
+.via-modern-stories a { flex:0 0 76%;max-width:280px;min-height:175px;display:flex;flex-direction:column;justify-content:flex-end;gap:6px;padding:22px;border:1px solid var(--via-border);border-radius:20px;background:linear-gradient(155deg,rgba(16,185,129,.14),var(--via-bg));scroll-snap-align:start; }
+.via-home-modern :is(.via-home-world-clock,.via-home-center-actions,.via-home-featured) { position:relative!important;inset:auto!important;transform:none!important;width:100%!important;max-width:100%!important;margin:12px 0!important; }
+.via-home-modern .via-home-world-clock { display:flex!important;justify-content:flex-start!important;overflow-x:auto!important;animation:none!important; }
+.via-home-modern .via-home-nasa-source { display:none!important; }
+.via-home-modern .via-home-featured { overflow:visible!important; }
+
+/* Existing accessibility focus outlines */
+a:focus,
+button:focus,
+input:focus,
+select:focus,
+summary:focus,
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+summary:focus-visible {
+  outline: 3px solid #b9ffd4;
+  outline-offset: 4px;
+}
+
+.via-modern-panel { font-family:var(--via-font); color:var(--via-fg); }
+.via-modern-panel h1 { font-weight:750; letter-spacing:-.025em; }

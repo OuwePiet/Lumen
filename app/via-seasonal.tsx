@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo } from "react"
+import { useEffect, useState } from "react"
 
 function easterSunday(year: number) {
   const a = year % 19
@@ -30,12 +30,27 @@ function withinEasterWindow(now: Date) {
   return now >= start && now <= end
 }
 
+function southernSeason(locale: string, zone: string) {
+  const region = new Intl.Locale(locale).region || ""
+  return /^(Australia\/|Pacific\/(Auckland|Chatham|Fiji|Tongatapu|Noumea|Apia|Tahiti)|America\/(Argentina\/|Santiago|Montevideo|Asuncion|Sao_Paulo|Lima|La_Paz)|Africa\/(Johannesburg|Harare|Maputo|Windhoek|Lusaka|Gaborone))/.test(zone) || /^(AU|NZ|AR|CL|UY|PY|ZA|BW|NA|ZW|ZM|MZ|LS|SZ|FJ|TO|WS)$/.test(region)
+}
 export default function ViaSeasonal() {
-  const mode = useMemo(() => {
+  const [mode, setMode] = useState<"easter" | "snow" | "spring" | "summer" | "autumn" | "christmas" | "none">("none")
+  useEffect(() => {
+    const update = () => {
     const now = new Date()
-    if (withinEasterWindow(now)) return "easter" as const
-    if ([11, 0, 1].includes(now.getMonth())) return "snow" as const
-    return "none" as const
+    if (withinEasterWindow(now)) return setMode("easter")
+    const calendarMonth = now.getMonth()
+    const month = (calendarMonth + (southernSeason(navigator.language, Intl.DateTimeFormat().resolvedOptions().timeZone) ? 6 : 0)) % 12
+    if (calendarMonth === 11 && now.getDate() >= 24 && now.getDate() <= 26) return setMode("christmas")
+    if ([11, 0, 1].includes(month)) return setMode("snow")
+    if (month < 5) return setMode("spring")
+    if (month < 8) return setMode("summer")
+    setMode("autumn")
+    }
+    update()
+    const timer = window.setInterval(update, 60000)
+    return () => window.clearInterval(timer)
   }, [])
 
   if (mode === "none") return null
@@ -63,17 +78,37 @@ export default function ViaSeasonal() {
     )
   }
 
+  if (mode === "spring" || mode === "summer" || mode === "autumn" || mode === "christmas") {
+    return <div aria-hidden="true" className={`via-season-decoration via-season-${mode}`}>
+      {Array.from({length: mode === "christmas" ? 6 : 3}, (_, i) =>
+        <i key={i} style={{left: `${12 + i * 15}%`, animationDelay: `${i * 13}s`}} />
+      )}
+      <style jsx>{`
+        .via-season-decoration {position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:60;}
+        .via-season-decoration i {position:absolute;top:-20px;width:13px;height:9px;opacity:0;background:#eab4ce;border-radius:70% 20% 70% 20%;animation:viaSeasonFall 55s linear infinite;}
+        .via-season-autumn i {background:#bc873f;border-radius:0 75% 0 75%;width:17px;height:11px;}
+        .via-season-autumn i:nth-child(2) {background:#789b55;}
+        .via-season-autumn i:nth-child(3) {background:#a65d36;}
+        .via-season-summer i,.via-season-christmas i {top:18%;width:7px;height:7px;border-radius:50%;background:#f5dc95;box-shadow:0 0 16px #f5dc95;animation:viaSeasonGlow 32s ease-in-out infinite;}
+        .via-season-christmas i:nth-child(even) {background:#34d399;box-shadow:0 0 14px #34d399;}
+        @keyframes viaSeasonFall {0%{opacity:0;transform:translateY(0) rotate(0)} 2%{opacity:.55} 22%{opacity:.55} 25%,100%{opacity:0;transform:translate(35px,105vh) rotate(220deg)}}
+        @keyframes viaSeasonGlow {0%,15%,100%{opacity:0} 7%{opacity:.4}}
+        @media(prefers-reduced-motion:reduce){.via-season-decoration{display:none}}
+      `}</style>
+    </div>
+  }
+
   return (
     <div aria-hidden="true" className="via-snow-layer">
       {Array.from({ length: 28 }, (_, index) => (
-        <i key={index} style={{ "--i": index } as React.CSSProperties} />
+        <i key={index} style={{ "--i": index, "--x": `${index * 37 % 100}%`, "--duration": `${16 + index % 7 * 2}s`, "--drift": `${(index % 5 - 2) * 18}px` } as React.CSSProperties} />
       ))}
       <style jsx>{`
         .via-snow-layer { position: fixed; inset: 0; z-index: 70; pointer-events: none; overflow: hidden; opacity: .42; }
-        .via-snow-layer i { position: absolute; top: -12px; left: calc((var(--i) * 37) % 100 * 1%); width: 3px; height: 3px; border-radius: 50%; background: rgba(255,255,255,.82); animation: viaSnow calc(16s + (var(--i) % 7) * 2s) linear infinite; animation-delay: calc(var(--i) * -1.2s); }
+        .via-snow-layer i { position: absolute; top: -12px; left: var(--x); width: 3px; height: 3px; border-radius: 50%; background: rgba(220,252,231,.82); animation: viaSnow var(--duration) linear infinite; animation-delay: calc(var(--i) * -1.2s); }
         .via-snow-layer i:nth-child(3n) { width: 2px; height: 2px; opacity: .55; }
         .via-snow-layer i:nth-child(4n) { width: 4px; height: 4px; opacity: .35; }
-        @keyframes viaSnow { to { transform: translate3d(calc((var(--i) % 5 - 2) * 18px), 105vh, 0); } }
+        @keyframes viaSnow { to { transform: translate3d(var(--drift), 105vh, 0); } }
         @media (prefers-reduced-motion: reduce) { .via-snow-layer { display: none; } }
       `}</style>
     </div>

@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
 import Link from "next/link"
+import NFTAcceptTransferControl from "../nft-accept-transfer-control"
 import { getNFTsForUser } from "deso-protocol"
 import MarketLocalizedText from "./market-localized-text"
 import MarketIdentityRedirect from "./market-identity-redirect"
@@ -15,6 +16,7 @@ type NFTEntry = {
   SerialNumber?: number
   IsForSale?: boolean
   IsPending?: boolean
+  OwnerPublicKeyBase58Check?: string
   MinBidAmountNanos?: number
   IsBuyNow?: boolean
   BuyNowPriceNanos?: number
@@ -81,25 +83,25 @@ export default async function MarketPage({ searchParams }: { searchParams: Promi
   const query = publicKey ? "?publicKey=" + encodeURIComponent(publicKey) : ""
 
   return (
-    <main className="mx-auto min-h-screen max-w-6xl px-3 py-5 sm:px-5 text-zinc-100">
+    <main className="via-modern-panel mx-auto min-h-screen max-w-6xl bg-[var(--via-bg)] px-3 py-5 sm:px-5 text-zinc-100">
       <header className="max-w-3xl">
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#8fd4a9]"><MarketLocalizedText kind="marketplace" /></p>
         <h1 className="mt-1 text-2xl font-semibold"><MarketLocalizedText kind="heading" /></h1>
         <p className="mt-2 text-sm leading-6 text-zinc-400"><MarketLocalizedText kind="intro" /></p>
       </header>
 
-      <h2 className="mt-5 text-lg font-semibold text-[#9adbb2]">My Zone</h2>
-      <nav aria-label="My Zone" className="mt-3 flex flex-wrap gap-2">
-        <Link href="/collection" className="flex min-h-11 items-center rounded-lg border border-zinc-800 px-3 py-2 text-sm text-zinc-300"><MarketLocalizedText kind="collection" /></Link>
-        <Link href="/studio" className="flex min-h-11 items-center rounded-lg border border-zinc-800 px-3 text-sm text-zinc-300">NFT Studio</Link>
-        <Link href={"/market/received-bids" + query} className="flex min-h-11 items-center rounded-lg border border-zinc-800 px-3 py-2 text-sm text-zinc-300"><MarketLocalizedText kind="receivedBids" /></Link>
-        <Link href={"/market/my-bids" + query} className="flex min-h-11 items-center rounded-lg border border-zinc-800 px-3 py-2 text-sm text-zinc-300"><MarketLocalizedText kind="myBids" /></Link>
-        <a href="#listings" className="flex min-h-11 items-center rounded-lg border border-zinc-800 px-3 py-2 text-sm text-zinc-300"><MarketLocalizedText kind="listings" /></a>
-        <a href="#transfers" className="flex min-h-11 items-center rounded-lg border border-zinc-800 px-3 py-2 text-sm text-zinc-300"><MarketLocalizedText kind="transfers" /></a>
+      <h2 className="mt-5 text-lg font-semibold text-[#9adbb2]">Your Zone</h2>
+      <nav aria-label="Your Zone" className="mt-3 flex flex-wrap gap-2">
+        <Link href="/collection" className="flex min-h-11 items-center rounded-lg border border-[var(--via-border)] px-3 py-2 text-sm text-zinc-300"><MarketLocalizedText kind="collection" /></Link>
+        <Link href="/studio" className="flex min-h-11 items-center rounded-lg border border-[var(--via-border)] px-3 text-sm text-zinc-300">Mint</Link>
+        <Link href={"/market/received-bids" + query} className="flex min-h-11 items-center rounded-lg border border-[var(--via-border)] px-3 py-2 text-sm text-zinc-300"><MarketLocalizedText kind="receivedBids" /></Link>
+        <Link href={"/market/my-bids" + query} className="flex min-h-11 items-center rounded-lg border border-[var(--via-border)] px-3 py-2 text-sm text-zinc-300"><MarketLocalizedText kind="myBids" /></Link>
+        <a href="#listings" className="flex min-h-11 items-center rounded-lg border border-[var(--via-border)] px-3 py-2 text-sm text-zinc-300"><MarketLocalizedText kind="listings" /></a>
+        <a href="#transfers" className="flex min-h-11 items-center rounded-lg border border-[var(--via-border)] px-3 py-2 text-sm text-zinc-300"><MarketLocalizedText kind="transfers" /></a>
       </nav>
 
       {!publicKey ? (
-        <><MarketIdentityRedirect /><p className="mt-4 rounded-xl border border-zinc-800 bg-black/20 p-4 text-sm text-zinc-400">Connect your DeSo account from the VIA homepage to view its listings and transfers.</p></>
+        <><MarketIdentityRedirect /><p className="mt-4 rounded-xl border border-[var(--via-border)] bg-[var(--via-surface)] p-4 text-sm text-zinc-400">Connect your DeSo account from the VIA homepage to view its listings and transfers.</p></>
       ) : error ? <p className="mt-4 text-sm text-amber-300"><MarketLocalizedText kind="loadError" /></p> : (
         <>
           <section id="listings" className="mt-5 scroll-mt-24">
@@ -109,7 +111,7 @@ export default async function MarketPage({ searchParams }: { searchParams: Promi
             </div>
             {listings.length === 0 ? <p className="mt-3 text-sm text-zinc-500"><MarketLocalizedText kind="noForSale" /></p> : (
               <div className="mt-4 grid gap-2">
-                {listings.map(({hash,post,entry},index)=><Link key={hash+":"+entry.SerialNumber+":"+index} href={"/nft/"+hash+(publicKey?"?returnTo=market&publicKey="+encodeURIComponent(publicKey):"")} className="rounded-xl border border-zinc-800 bg-black/20 p-3">
+                {listings.map(({hash,post,entry},index)=><Link key={hash+":"+entry.SerialNumber+":"+index} href={"/nft/"+hash+(publicKey?"?returnTo=market&publicKey="+encodeURIComponent(publicKey):"")} className="rounded-xl border border-[var(--via-border)] bg-[var(--via-surface)] p-3">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div><p className="text-sm font-semibold">{title(post.Body)}</p><p className="mt-1 text-xs text-zinc-500">{post.ProfileEntryResponse?.Username ? "@"+post.ProfileEntryResponse.Username+" · " : ""}<MarketLocalizedText kind="edition" /> #{entry.SerialNumber ?? "?"}</p></div>
                     <p className="text-sm text-[#9adbb2]">{entry.IsBuyNow && typeof entry.BuyNowPriceNanos === "number" ? <><MarketLocalizedText kind="buyNow" /> {formatDeso(entry.BuyNowPriceNanos)} DESO</> : <><MarketLocalizedText kind="minBid" /> {formatDeso(entry.MinBidAmountNanos)} DESO</>}</p>
@@ -126,10 +128,10 @@ export default async function MarketPage({ searchParams }: { searchParams: Promi
             </div>
             {transfers.length === 0 ? <p className="mt-3 text-sm text-zinc-500"><MarketLocalizedText kind="noTransfers" /></p> : (
               <div className="mt-4 grid gap-2">
-                {transfers.map(({hash,post,entry},index)=><Link key={hash+":"+entry.SerialNumber+":"+index} href={"/nft/"+hash+(publicKey?"?returnTo=market&publicKey="+encodeURIComponent(publicKey):"")} className="rounded-xl border border-zinc-800 bg-black/20 p-3">
+                {transfers.map(({hash,post,entry},index)=><div key={hash+":"+entry.SerialNumber+":"+index}><Link href={"/nft/"+hash+(publicKey?"?returnTo=market&publicKey="+encodeURIComponent(publicKey):"")} className="rounded-xl border border-[var(--via-border)] bg-[var(--via-surface)] p-3">
                   <p className="text-sm font-semibold">{title(post.Body)}</p>
                   <p className="mt-1 text-xs text-zinc-500">{post.ProfileEntryResponse?.Username ? "@"+post.ProfileEntryResponse.Username+" · " : ""}<MarketLocalizedText kind="edition" /> #{entry.SerialNumber ?? "?"} · <MarketLocalizedText kind="pendingOnDeSo" /></p>
-                </Link>)}
+                </Link>{entry.IsPending === true && entry.OwnerPublicKeyBase58Check === publicKey && typeof entry.SerialNumber === "number" ? <NFTAcceptTransferControl postHash={hash} editions={[{serialNumber:entry.SerialNumber,isPending:true,ownerPublicKey:entry.OwnerPublicKeyBase58Check}]} /> : null}</div>)}
               </div>
             )}
           </section>

@@ -56,7 +56,7 @@ export default function NFTMyBids({ postHash, bids }: Props) {
   return (
     <section className="mt-5 rounded-xl border border-zinc-800 bg-black/25 p-4" aria-labelledby="via-my-bids-heading">
       <p className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">Marketplace</p>
-      <h2 id="via-my-bids-heading" className="mt-2 text-lg font-semibold">My bids</h2>
+      <h2 id="via-my-bids-heading" className="mt-2 text-lg font-semibold">My Bids</h2>
       <p className="mt-2 text-sm leading-6 text-zinc-400">These are active DeSo bids from the currently connected account on this NFT.</p>
 
       <div className="mt-4 grid gap-3">
@@ -71,7 +71,7 @@ export default function NFTMyBids({ postHash, bids }: Props) {
                   disabled={status === "preparing" || status === "approval" || status === "submitting"}
                   className="rounded-lg border border-zinc-700 px-3 py-2 text-xs font-semibold text-zinc-300 disabled:text-zinc-600"
                 >
-                  Withdraw bid
+                  Cancel My Bid
                 </button>
               </div>
             </div>

@@ -182,6 +182,9 @@ export default function MarketLocalizedText({ kind, count = 0 }: Props) {
     return () => window.removeEventListener(VIA_SETTINGS_EVENT, refresh)
   }, [])
 
+  if (kind === "receivedBids") return <>Open Bids to Be Accepted</>
+  if (kind === "myBids") return <>My Bids</>
+  if (kind === "transfers") return <>Open Transfers</>
   const t = copy[language]
   if (kind === "listedCount") return <>{count} {count === 1 ? t.listedEdition : t.listedEditions}</>
   if (kind === "pendingCount") return <>{count} {count === 1 ? t.pendingEdition : t.pendingEditions}</>

@@ -33,10 +33,10 @@ const hubLink = {
   flexShrink: 0,
   whiteSpace: "nowrap",
   justifyContent: "center",
-  border: "1px solid rgba(143,212,169,.28)",
-  borderRadius: 11,
+  border: "1px solid var(--via-border)",
+  borderRadius: "var(--via-radius-button)",
   color: "#b9e8c9",
-  background: "rgba(4,12,7,.72)",
+  background: "var(--via-surface)",
   textDecoration: "none",
   fontSize: 13,
   fontWeight: 700,
@@ -58,8 +58,8 @@ export default function CollectionHub({ children }: { children: ReactNode }) {
   const categories = language === "Dutch" ? ["Fotografie","Kunst","Muziek","Film & Video","Boeken","3D & VR","AI-creaties","Certificaten","Toegangsbewijzen","Collecties","Cadeaus","Erfgoed"] : ["Photography","Art","Music","Film & Video","Books","3D & VR","AI creations","Certificates","Access passes","Collections","Gifts","Heritage"]
 
   return (
-    <section style={{ maxWidth: 1480, margin: "0 auto", padding: "10px clamp(10px, 2vw, 20px) 0" }} aria-label={t.navLabel}>
-      <div data-via-localized style={{ border: "1px solid rgba(143,212,169,.24)", borderRadius: 16, background: "rgba(5,16,10,.74)", backdropFilter: "blur(5px)", padding: 10 }}>
+    <section className="via-modern-panel" style={{ maxWidth: 1480, margin: "0 auto", padding: "10px clamp(10px, 2vw, 20px) 0" }} aria-label={t.navLabel}>
+      <div data-via-localized style={{ border: "1px solid var(--via-border)", borderRadius: "var(--via-radius-card)", background: "var(--via-bg)", backdropFilter: "blur(5px)", padding: 10 }}>
         <h1 style={{ display: "flex", alignItems: "center", gap: 8, margin: "0 0 4px", color: "#f1f6f3", fontSize: "clamp(20px,3vw,26px)", lineHeight: 1.08 }}><img src="/via-logo-original.jpg?v=2" alt="VIA" style={{width:100,height:52,objectFit:"contain"}} />VIAnft</h1>
         <p style={{ margin: "0 0 8px", color: "#b3beb8", fontSize: 14, lineHeight: 1.55 }}>{t.intro}</p>
         {tab === "mint" && <div className="via-super-nft-categories" aria-label={language === "Dutch" ? "NFT-categorieen" : "NFT categories"}>

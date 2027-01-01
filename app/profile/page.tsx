@@ -365,7 +365,7 @@ export default function ProfilePage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#050807] px-5 py-8 text-zinc-100 sm:px-8 lg:px-12">
+    <main className="via-modern-panel min-h-screen bg-[var(--via-bg)] px-5 py-8 text-zinc-100 sm:px-8 lg:px-12">
       <div className="mx-auto max-w-4xl">
         <header className="mb-8 flex flex-wrap items-start justify-between gap-5">
           <div>
@@ -384,14 +384,14 @@ export default function ProfilePage() {
         </header>
 
         {!session ? (
-          <section className="rounded-[14px] border border-zinc-800/80 bg-zinc-950/50 p-6">
+          <section className="rounded-[14px] border border-[var(--via-border)] bg-[var(--via-surface)] p-6">
             <h2 className="text-xl font-medium">{t.noAccount}</h2>
             <p className="mt-2 text-sm leading-6 text-zinc-400">{t.noAccountText}</p>
           </section>
         ) : loading ? (
-          <section className="rounded-[14px] border border-zinc-800/80 bg-zinc-950/50 p-6 text-sm text-zinc-400">{t.loading}</section>
+          <section className="rounded-[14px] border border-[var(--via-border)] bg-[var(--via-surface)] p-6 text-sm text-zinc-400">{t.loading}</section>
         ) : profileUnavailable ? (
-          <section className="rounded-[14px] border border-zinc-800/80 bg-zinc-950/50 p-6 text-sm text-zinc-400" role="status">{t.unavailable}</section>
+          <section className="rounded-[14px] border border-[var(--via-border)] bg-[var(--via-surface)] p-6 text-sm text-zinc-400" role="status">{t.unavailable}</section>
         ) : profile ? (
           <section
             className="relative overflow-hidden rounded-[28px] border border-[#8fd4a9]/25 p-3 sm:p-8 shadow-[0_24px_80px_rgba(0,0,0,.45)]"
@@ -472,7 +472,7 @@ export default function ProfilePage() {
           <nav aria-label="Other DeSo profile sections" className="contents"><Link href="/profile/coin" className="flex min-w-0 items-center justify-center rounded-xl border border-zinc-800 px-1 py-2 text-center text-[11px] text-zinc-200 sm:px-3 sm:text-sm">Creator Coin</Link><button type="button" role="tab" aria-selected={contentTab==="diamonds"} onClick={()=>setContentTab("diamonds")} className={quietAction}>Diamonds</button><Link href="/collection" className="flex min-w-0 items-center justify-center rounded-xl border border-zinc-800 px-1 py-2 text-center text-[11px] text-zinc-200 sm:px-3 sm:text-sm">NFTs</Link></nav></div>
           {contentTab === "diamonds" ? <ProfileDiamonds key={session.publicKey} publicKey={session.publicKey} language={language}/> : contentTab === "posts" ? <>
           <div className="mb-3 flex items-center justify-between gap-3"><h2 className="text-xl font-semibold">My Posts</h2><button type="button" onClick={() => setPostsRefresh((current) => current + 1)} className="text-xs text-[#9adbb2]">Refresh</button></div>
-          {ownPostsLoading ? <p className="text-sm text-zinc-400">Loading DeSo posts…</p> : ownPostsError ? <p className="text-sm text-zinc-400" role="status">DeSo posts are temporarily unavailable.</p> : ownPosts.length === 0 ? <p className="text-sm text-zinc-400">No posts returned for the active DeSo account.</p> : <div className="space-y-3">{ownPosts.map((post) => <article key={post.postHash} className="rounded-[14px] border border-zinc-800/80 bg-zinc-950/50 p-4">
+          {ownPostsLoading ? <p className="text-sm text-zinc-400">Loading DeSo posts…</p> : ownPostsError ? <p className="text-sm text-zinc-400" role="status">DeSo posts are temporarily unavailable.</p> : ownPosts.length === 0 ? <p className="text-sm text-zinc-400">No posts returned for the active DeSo account.</p> : <div className="space-y-3">{ownPosts.map((post) => <article key={post.postHash} className="rounded-[14px] border border-[var(--via-border)] bg-[var(--via-surface)] p-4">
             <p className="whitespace-pre-wrap text-sm text-zinc-200">{post.body}</p>
             {post.imageUrls?.length ? <div className="mt-3 grid gap-2 sm:grid-cols-2">{post.imageUrls.map((url) => <img key={url} src={url} alt="" loading="lazy" referrerPolicy="no-referrer" className="max-h-96 w-full rounded-lg object-cover" />)}</div> : null}
             {post.videoUrls?.filter(url => url.startsWith("https://")).map(url => <PostVideo key={url} url={url} />)}
