@@ -75,7 +75,7 @@ function linkedPostText(body: string) {
 
 function OriginalPost({ post }: { post: NonNullable<PublicPost["RepostedPostEntryResponse"]> }) {
   if (post.IsHidden) return null
-  return <section className="mt-3 rounded-xl border border-zinc-700 p-3"><Link href={"/profile/" + encodeURIComponent(post.PosterPublicKeyBase58Check)} className="text-sm font-semibold text-[#9adbb2]">{post.ProfileEntryResponse?.Username ? "@" + post.ProfileEntryResponse.Username : shortPublicKey(post.PosterPublicKeyBase58Check)}</Link><p data-via-user-content className="mt-2 whitespace-pre-wrap break-words text-sm">{linkedPostText(post.Body || "")}</p>{(post.ImageURLs ?? []).map(safeHttps).filter((url): url is string => Boolean(url)).map((url,i) => <img key={i} src={url} alt="DeSo post media" loading="lazy" className="mt-2 max-h-[32rem] w-full rounded-xl object-contain" />)}{(post.VideoURLs ?? []).map(safeHttps).filter((url): url is string => Boolean(url)).map((url,i) => <PostVideo key={i} url={url} />)}<Link href={"/social?post=" + encodeURIComponent(post.PostHashHex)} className="text-xs text-[#9adbb2]">Open original post</Link></section>
+  return <section className="mt-3 rounded-xl border border-zinc-700 p-3"><Link href={"/profile/" + encodeURIComponent(post.PosterPublicKeyBase58Check)} className="text-sm font-semibold text-[#9adbb2]">{post.ProfileEntryResponse?.Username ? "@" + post.ProfileEntryResponse.Username : shortPublicKey(post.PosterPublicKeyBase58Check)}</Link><p data-via-user-content className="mt-2 whitespace-pre-wrap break-words text-sm">{linkedPostText(post.Body || "")}</p>{(post.ImageURLs ?? []).map(safeHttps).filter((url): url is string => Boolean(url)).map((url,i) => <img key={i} src={url} alt="DeSo post media" loading="lazy" className="mt-2 via-social-post-photo max-h-[32rem] w-full rounded-xl object-contain" />)}{(post.VideoURLs ?? []).map(safeHttps).filter((url): url is string => Boolean(url)).map((url,i) => <PostVideo key={i} url={url} />)}<Link href={"/social?post=" + encodeURIComponent(post.PostHashHex)} className="text-xs text-[#9adbb2]">Open original post</Link></section>
 }
 
 function postTime(timestampNanos: number) {
@@ -483,7 +483,7 @@ export default function PublicPosts({ initialPost, bookmarkHashes }: { initialPo
 
                 {images.length ? (
                   <div className="mt-4 grid gap-2 sm:grid-cols-2">
-                    {images.map((url, index) => <img key={`${post.postHash}-image-${index}`} src={url} alt="DeSo post media" loading="lazy" className="max-h-[32rem] w-full rounded-xl object-contain" />)}
+                    {images.map((url, index) => <img key={`${post.postHash}-image-${index}`} src={url} alt="DeSo post media" loading="lazy" className="via-social-post-photo max-h-[32rem] w-full rounded-xl object-contain" />)}
                   </div>
                 ) : null}
 
