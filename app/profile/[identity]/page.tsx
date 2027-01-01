@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import PublicAccountNFTs from "../../public-account-nfts"
 import { useParams } from "next/navigation"
 import { useEffect, useState } from "react"
 import { MessageSquare } from "lucide-react"
@@ -90,6 +91,7 @@ export default function PublicProfilePage() {
   const [profile, setProfile] = useState<PublicProfile | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
+  const [creatorView,setCreatorView] = useState<"social" | "galleries">("social")
   const [showAvatar, setShowAvatar] = useState(false)
   const [posts, setPosts] = useState<PublicPost[]>([])
   const [postsLoading, setPostsLoading] = useState(false)
@@ -171,7 +173,7 @@ export default function PublicProfilePage() {
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#8fd4a9]">VIA · AURA PROFILE</p>
             <h1 className="mt-2 text-3xl font-semibold tracking-tight">Creator profile</h1>
           </div>
-          <Link href="/social" className="rounded-[10px] border border-zinc-700/80 px-3 py-2 text-sm text-zinc-300 transition hover:border-[#8fd4a9]/50 hover:text-[#9adbb2]">Back to Social</Link>
+          <Link href="/social" className="rounded-[10px] border border-zinc-700/80 px-3 py-2 text-sm text-zinc-300 transition hover:border-[#8fd4a9]/50 hover:text-[#9adbb2]">Postkantoor</Link>
         </header>
 
         {loading ? (
@@ -255,7 +257,12 @@ export default function PublicProfilePage() {
               </div>
             </section>
 
-            <section className="mt-5" aria-labelledby="profile-posts-heading">
+            <nav aria-label="Creator profile" className="mt-5 flex flex-wrap gap-2 rounded-xl border border-emerald-500/30 bg-[#0b2117] p-2">
+              <button type="button" aria-pressed={creatorView === "galleries"} onClick={()=>setCreatorView("galleries")} className="min-h-11 rounded-lg border border-emerald-500/40 px-4 aria-pressed:bg-emerald-900">Galleries</button>
+              <button type="button" aria-pressed={creatorView === "social"} onClick={()=>setCreatorView("social")} className="min-h-11 rounded-lg border border-emerald-500/40 px-4 aria-pressed:bg-emerald-900">Social</button>
+            </nav>
+            {creatorView === "galleries" ? <div className="mt-4"><PublicAccountNFTs key={profile.publicKey} publicKey={profile.publicKey} username={profile.username} autoLoad /></div> : null}
+            <section hidden={creatorView !== "social"} className="mt-5" aria-labelledby="profile-posts-heading">
               <div className="mb-3 flex items-center justify-between gap-3">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#8fd4a9]">Public DeSo activity</p>
