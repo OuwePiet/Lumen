@@ -28,9 +28,9 @@ export default function ViaPersistentNavigation({ children }: { children: ReactN
       .via-shell-home .via-home-controls { pointer-events:auto; }
       body:has(.via-shell-home) > header { display:none !important; }
       .via-shell-community { display:block; }
-      .via-shell-community > .via-shell-navigation, .via-shell-newspaper > .via-shell-navigation { position:fixed; inset:0 auto 0 0; width:min(320px,90vw); z-index:1002; max-height:100dvh; overflow:auto; background:#102019; box-shadow:0 0 24px #0008; }
+      .via-shell-community > .via-shell-navigation, .via-shell-newspaper > .via-shell-navigation { position:fixed; inset:64px 12px auto; width:auto; max-width:1100px; margin-inline:auto; z-index:1002; max-height:calc(100dvh - 80px); overflow:auto; background:#0b1c15; border:1px solid #347557; border-radius:18px; box-shadow:0 12px 32px #0008; }
       .via-shell-community .via-home-controls, .via-shell-newspaper .via-home-controls { position:relative !important; inset:auto !important; width:auto !important; margin:8px !important; overflow:visible !important; }
-      .via-shell-content { min-width:0; }
+      .via-shell-content { min-width:0; width:100%; margin-inline:0; }
       .via-shell-menu-trigger { position:fixed; top:8px; left:8px; z-index:1000; padding:8px 12px; border:1px solid #709980; border-radius:8px; background:#102019; color:white; }
       .via-shell-home-link { display:block; margin:8px 52px 8px 8px; padding:8px 12px; border:1px solid #709980; border-radius:8px; color:#fff; background:#102019; text-align:center; font-weight:600; }
       .via-shell-close { position:sticky; top:4px; float:right; z-index:6; width:36px; height:36px; background:#102019; color:white; border:1px solid #709980; border-radius:8px; }
@@ -46,7 +46,7 @@ export default function ViaPersistentNavigation({ children }: { children: ReactN
       .via-shell-community .via-home-grid-account-wrap > button { padding-inline:4px !important; gap:3px !important; }
       body:has(.via-shell-community):not(:has(.via-site-header:not(.via-calendar-header))) .via-shell-content { padding-top:48px; }
       @media(max-width:720px) { body:has(.via-shell-community) .via-site-header:not(.via-calendar-header) .via-site-header-tools { flex-wrap:wrap !important; gap:4px !important; min-width:0 !important; } body:has(.via-shell-community) .via-site-header:not(.via-calendar-header) .via-site-header-search { min-width:44px !important; width:44px !important; padding:0 !important; justify-content:center !important; } body:has(.via-shell-community) .via-site-header-search-label, body:has(.via-shell-community) .via-notifications-top-label { display:none !important; } }
-      .via-shell-navigation[hidden] { display:none !important; }
+      .via-shell-navigation[hidden] { display:none !important; } @media(max-width:699px){ .via-shell-community > .via-shell-navigation,.via-shell-newspaper > .via-shell-navigation { inset:auto 8px calc(12px + env(safe-area-inset-bottom)); max-height:80dvh; } }
       body:has(.via-shell-community) .via-site-header-account-wrap, body:has(.via-shell-community) .via-site-header-nav { display:none !important; }
       @media(max-width:1366px) { .via-shell-home > .via-shell-navigation { position:relative; inset:auto; } }
       @media(max-width:720px) { .via-site-header:has(.via-phone-nav) { backdrop-filter:none!important; -webkit-backdrop-filter:none!important; } .via-shell-community { display:block; }  body:has(.via-shell-community) .via-mobile-drawer-trigger { display:none !important; } }
