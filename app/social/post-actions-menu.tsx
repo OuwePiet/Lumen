@@ -6,7 +6,7 @@ import XShareButton from "../x-share-button"
 import FollowButton from "./follow-button"
 import { readViaWorldLocale } from "../via-local-settings"
 import { translateViaTextLocally } from "../via-local-translation"
-export default function PostActionsMenu({postHash,body,publicKey,authenticated=false,onReward}:{postHash:string;body:string;publicKey?:string;authenticated?:boolean;onReward?:()=>void}) {
+export default function PostActionsMenu({postHash,body,publicKey,authenticated=false,onReward,mobileActions}:{postHash:string;body:string;publicKey?:string;authenticated?:boolean;onReward?:()=>void;mobileActions?:React.ReactNode}) {
  const [translation,setTranslation]=useState("")
  const [opened,setOpened]=useState(false)
  const [copied,setCopied]=useState(false)
@@ -23,6 +23,7 @@ export default function PostActionsMenu({postHash,body,publicKey,authenticated=f
  const item="block w-full px-3 py-2 text-left text-xs text-zinc-300 hover:bg-white/10"
  const url=()=>window.location.origin+href
  return <details ref={menu} className="relative" onToggle={e=>setOpened(e.currentTarget.open)}><summary aria-label="More post actions" className="grid h-9 w-9 cursor-pointer list-none place-items-center rounded-full border border-zinc-800 text-zinc-300"><MoreHorizontal size={18}/></summary><div className="absolute right-0 z-30 mt-1 w-48 rounded-xl border border-zinc-700 bg-[#080b09] p-1 shadow-xl">
+ {mobileActions?<div className="via-social-menu-mobile-actions">{mobileActions}</div>:null}
  <Link href={href} className={item}>Open post</Link>
  <button type="button" className={item} onClick={async()=>{try{await navigator.clipboard.writeText(url());setCopied(true)}catch{window.prompt("Copy link",url())}}}>{copied?"Copied":"Link to Post"}</button>
  <XShareButton href={href} text={body.slice(0,180)} label="X" className={item}/>

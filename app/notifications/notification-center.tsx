@@ -68,6 +68,7 @@ type PublicPost = {
   body: string
   imageUrls: string[]
   videoUrls?: string[]
+  RepostedPostEntryResponse?: import("deso-protocol").PostEntryResponse | null
   timestampNanos: number
   likeCount: number
   diamondCount: number
@@ -85,8 +86,8 @@ function nativeActorProfiles(data: NotificationResponse): Record<string, ActorPr
 function nativePostPreviews(data: NotificationResponse): Record<string, PublicPost> {
   const result: Record<string, PublicPost> = {}
   for (const [hash, post] of Object.entries(data.postsByHash ?? {})) {
-    if (!post || post.IsHidden || post.PostHashHex !== hash || !post.ProfileEntryResponse?.Username) continue
-    result[hash] = { postHash: hash, publicKey: post.PosterPublicKeyBase58Check, username: post.ProfileEntryResponse.Username, body: post.Body, imageUrls: post.ImageURLs ?? [], videoUrls: post.VideoURLs ?? [], timestampNanos: post.TimestampNanos, likeCount: post.LikeCount, diamondCount: post.DiamondCount, postExtraData: post.PostExtraData }
+    if (!post || post.IsHidden || post.PostHashHex !== hash ) continue
+    result[hash] = { postHash: hash, publicKey: post.PosterPublicKeyBase58Check, username: post.ProfileEntryResponse?.Username ?? data.profilesByPublicKey?.[post.PosterPublicKeyBase58Check]?.Username ?? "", RepostedPostEntryResponse: post.RepostedPostEntryResponse, body: post.Body, imageUrls: post.ImageURLs ?? [], videoUrls: post.VideoURLs ?? [], timestampNanos: post.TimestampNanos, likeCount: post.LikeCount, diamondCount: post.DiamondCount, postExtraData: post.PostExtraData }
   }
   return result
 }
@@ -518,6 +519,8 @@ export default function NotificationCenter({ language }: { language: ViaLanguage
   const [qualityShield, setQualityShield] = useState(false)
   const [profiles, setProfiles] = useState<Record<string, ActorProfile>>({})
   const [collapsedRows, setCollapsedRows] = useState<Record<string, boolean>>({})
+  const [showAll,setShowAll] = useState(false)
+  const [attachments,setAttachments] = useState(false)
   const [expandedKey, setExpandedKey] = useState<string | null>(null)
   const [expandedBodies, setExpandedBodies] = useState<Record<string, boolean>>({})
   const [postCache, setPostCache] = useState<Record<string, PublicPost | null>>({})
@@ -599,6 +602,8 @@ export default function NotificationCenter({ language }: { language: ViaLanguage
       setLastSeenIndex(null)
       setHasOlder(false)
       setExpandedKey(null)
+      setShowAll(false)
+      setAttachments(false)
       setCollapsedRows({})
       setPostCache({})
       setProfiles({})
@@ -615,6 +620,8 @@ export default function NotificationCenter({ language }: { language: ViaLanguage
       setLastSeenIndex(null)
       setHasOlder(false)
       setExpandedKey(null)
+      setShowAll(false)
+      setAttachments(false)
       setCollapsedRows({})
       setPostCache({})
       setProfiles({})
@@ -706,7 +713,7 @@ export default function NotificationCenter({ language }: { language: ViaLanguage
   // Use SDK post previews first; request only missing posts.
   useEffect(() => {
     if (!session || !items.length) return
-    const hashes = Array.from(new Set(items.slice(0, 8).map((item) => {
+    const hashes = Array.from(new Set((showAll || attachments ? items : items.slice(0, 8)).map((item) => {
       const href = notificationDestination(item, session?.publicKey)
       return href?.startsWith("/social?post=") ? new URL(href, "https://viadeso.online").searchParams.get("post") : null
     }).filter((hash): hash is string => Boolean(hash))))
@@ -723,7 +730,7 @@ export default function NotificationCenter({ language }: { language: ViaLanguage
       if (!controller.signal.aborted) setPostCache((current) => ({ ...current, ...Object.fromEntries(entries) }))
     })
     return () => controller.abort()
-  }, [session, items, postCache])
+  }, [session, items, postCache, showAll, attachments])
 
   async function loadOlder() {
     if (!session || loadingOlder || !hasOlder || items.length === 0) return
@@ -916,6 +923,10 @@ export default function NotificationCenter({ language }: { language: ViaLanguage
 
       </div>
 
+      <div className="flex flex-wrap gap-2 px-3 py-2">
+        <button type="button" aria-pressed={showAll} onClick={()=>{setShowAll(v=>!v);setCollapsedRows({});setExpandedKey(null)}} className="min-h-11 rounded-xl border border-emerald-500/40 px-3 text-sm">{language === "Dutch" ? (showAll ? "Inklappen" : "Uitklappen") : (showAll ? "Collapse" : "Expand")}</button>
+        <button type="button" aria-pressed={attachments} onClick={()=>{setAttachments(v=>!v);setCollapsedRows({})}} className="min-h-11 rounded-xl border border-emerald-500/40 px-3 text-sm">{language === "Dutch" ? (attachments ? "Bijlagen verbergen" : "Bijlagen tonen") : (attachments ? "Hide attachments" : "Show attachments")}</button>
+      </div>
       <p className={status === "error" ? "px-3 py-1 text-xs text-amber-300" : "sr-only"} role="status">{message}</p>
 
       <div className="mt-1 sm:mt-2 sm:divide-y sm:divide-zinc-800">
@@ -934,7 +945,7 @@ export default function NotificationCenter({ language }: { language: ViaLanguage
           const actor = username ? `@${username}` : shortKey(actorPublicKey || metadata.TransactorPublicKeyBase58Check, copy.actor)
           const rowKey = `${item.Index ?? "n"}-${index}`
           const isCreatorPost = itemCategory === "reply" || itemCategory === "mention5" || itemCategory === "mention6" || itemCategory === "repost"
-          const expanded = !collapsedRows[rowKey] && (expandedKey === rowKey || (isCreatorPost && index < 8 && Boolean(postHashFor(item))))
+          const expanded = !collapsedRows[rowKey] && (((showAll || attachments) && Boolean(postHashFor(item))) || expandedKey === rowKey || (isCreatorPost && index < 8 && Boolean(postHashFor(item))))
           const postHash = postHashFor(item)
           const post = postHash ? postCache[postHash] : undefined
           return <article key={rowKey} className={`${styles.row} mx-1 mb-1 grid grid-cols-[34px_minmax(0,1fr)] gap-2 rounded-xl border px-2 py-1.5 transition sm:mx-0 sm:mb-0 sm:rounded-none sm:border-x-0 sm:border-b-0 sm:grid-cols-[46px_minmax(0,1fr)] sm:gap-3 sm:px-4 sm:py-2 ${unread ? "border-[#285f40]/70 bg-[#0b1510]/70" : "border-zinc-800 bg-black/10"}`}>
@@ -958,9 +969,9 @@ export default function NotificationCenter({ language }: { language: ViaLanguage
                     <p id={`notification-body-${rowKey}`} className={`${expandedBodies[rowKey] ? "" : styles.bodyPreview} mt-0.5 whitespace-pre-wrap text-sm leading-5 text-zinc-200`}>{post.body}</p>
                     {post.body.length > 240 || post.body.split("\n").length > 5 ? <button type="button" className={styles.readMore} aria-expanded={Boolean(expandedBodies[rowKey])} aria-controls={`notification-body-${rowKey}`} onClick={() => setExpandedBodies(current => ({ ...current, [rowKey]: !current[rowKey] }))}>{expandedBodies[rowKey] ? BODY_LABELS[language].less : BODY_LABELS[language].more}</button> : null}
                   </> : null}
-                  {post.imageUrls?.length ? <div className="mt-3 grid gap-2 sm:grid-cols-2">{post.imageUrls.map((url) => <img key={url} src={url} alt="" loading="lazy" className="max-h-72 w-full rounded-xl object-contain" />)}</div> : null}
-                  {post.videoUrls?.length ? <div className="mt-3 space-y-2">{post.videoUrls.filter(url => { try { return new URL(url).protocol === "https:" } catch { return false } }).map(url => <PostVideo key={url} url={url} />)}</div> : null}
-                  {isCreatorPost && actorPublicKey === post.publicKey ? <><div data-via-post-actions className="mt-1 flex flex-wrap items-start gap-1 pt-1"><ScrollTopButton />
+                  {(attachments || expandedKey === rowKey) && post.imageUrls?.length ? <div className="mt-3 grid gap-2 sm:grid-cols-2">{post.imageUrls.map((url) => <img key={url} src={url} alt="" loading="lazy" className="max-h-72 w-full rounded-xl object-contain" />)}</div> : null}
+                  {(attachments || expandedKey === rowKey) && post.videoUrls?.length ? <div className="mt-3 space-y-2">{post.videoUrls.filter(url => { try { return new URL(url).protocol === "https:" } catch { return false } }).map(url => <PostVideo key={url} url={url} />)}</div> : null}
+                  {post.RepostedPostEntryResponse && !post.RepostedPostEntryResponse.IsHidden ? <div className="mt-3 rounded-xl border border-emerald-500/30 p-3"><Link href={"/social?post="+encodeURIComponent(post.RepostedPostEntryResponse.PostHashHex)} className="text-sm text-emerald-300">@{post.RepostedPostEntryResponse.ProfileEntryResponse?.Username || shortKey(post.RepostedPostEntryResponse.PosterPublicKeyBase58Check,copy.actor)}</Link><p className="whitespace-pre-wrap break-words text-sm">{post.RepostedPostEntryResponse.Body}</p>{(attachments || expandedKey === rowKey) ? <>{(post.RepostedPostEntryResponse.ImageURLs ?? []).filter(url=>url.startsWith("https://")).map(url=><img key={url} src={url} alt="" loading="lazy" className="mx-auto max-h-[360px] max-w-full rounded-xl object-contain"/>)}{(post.RepostedPostEntryResponse.VideoURLs ?? []).filter(url=>url.startsWith("https://")).map(url=><PostVideo key={url} url={url}/>)}</> : null}</div> : null}                  {isCreatorPost && actorPublicKey === post.publicKey ? <><div data-via-post-actions className="mt-1 flex flex-wrap items-start gap-1 pt-1"><ScrollTopButton />
                     <button
                       type="button"
                       onClick={() => setReplyingTo((current) => current === post.postHash ? null : post.postHash)}
