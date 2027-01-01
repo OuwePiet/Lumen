@@ -80,6 +80,7 @@ export default function CollectionHub({ children }: { children: ReactNode }) {
             .via-collection-hub-nav { flex-wrap: nowrap !important; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
             .via-collection-hub-nav::-webkit-scrollbar { display: none; }
             .via-collection-hub-nav > a { flex: 0 0 auto; }
+            .via-collection-hub-nav > a, .via-collection-hub-nav > button { min-height: 44px !important; flex: 0 0 auto; box-sizing: border-box; }
           }
         `}</style>
       </div>

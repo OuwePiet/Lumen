@@ -750,7 +750,7 @@ export default function MediaFilter({
 
       {sortedCards.length > 0 ? (
         <>
-          <div style={effectiveGridStyle}>
+          <div className={layoutStyles.nftGalleryGrid} style={effectiveGridStyle}>
             {displayedCards.map(({ card }) => card)}
           </div>
 

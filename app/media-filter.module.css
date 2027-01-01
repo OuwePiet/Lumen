@@ -60,3 +60,14 @@
     padding: 16px;
   }
 }
+
+/* Two-column mobile gallery, matching the approved Ultra layout. */
+@media (max-width: 767px) {
+  .nftGalleryGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 12px !important;
+    min-width: 0;
+    width: 100%;
+  }
+  .nftGalleryGrid > * { min-width: 0; max-width: 100%; }
+}
