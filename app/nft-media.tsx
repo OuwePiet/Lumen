@@ -68,7 +68,7 @@ function mediaKind(url: string, suppliedAsVideo: boolean): MediaKind {
 function safeHttpsUrl(value: string) {
   try {
     const parsed = new URL(value)
-    return parsed.protocol === "https:" ? parsed.toString() : null
+    return parsed.protocol === "https:" && !parsed.username && !parsed.password ? parsed.toString() : null
   } catch {
     return null
   }
@@ -105,6 +105,7 @@ function mediaCandidates(url?: string) {
     if (!cleanPath) return []
 
     return [
+      ...(safeHttpsUrl(trimmed) ? [safeHttpsUrl(trimmed)!] : []),
       `https://ipfs.io/ipfs/${cleanPath}`,
       `https://dweb.link/ipfs/${cleanPath}`,
     ]
