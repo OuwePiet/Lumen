@@ -478,6 +478,7 @@ export default function ViaHomeControls() {
   const menuOrder = (key: string) => key === "home" ? 0 : sortedMenuKeys.indexOf(key) + 1
   const avatar = safeProfileImage(profile?.profilePic) ?? (session?.publicKey && !profile ? "https://node.deso.org/api/v0/get-single-profile-picture/"+encodeURIComponent(session.publicKey) : undefined)
   const accountName = profile?.username ? `@${profile.username}` : session ? shortPublicKey(session.publicKey) : "DeSo"
+  const [homeMenuOpen, setHomeMenuOpen] = useState(false)
   const otherAccounts = knownAccounts.filter((account) => account.publicKey !== session?.publicKey)
 
   return (
@@ -520,7 +521,8 @@ export default function ViaHomeControls() {
 
       <div className="via-home-iphone-clock-inline"><ViaWorldClock iphoneInline /></div>
 
-      <div className="via-home-menu-unified">
+      <div className="via-home-menu-unified" data-home-menu-open={homeMenuOpen}>
+      <button type="button" className="via-home-compact-menu" aria-expanded={homeMenuOpen} onClick={()=>setHomeMenuOpen(v=>!v)}>{homeMenuOpen ? "Close" : "Menu"} <span aria-hidden="true">☰</span></button>
       <section style={{ display: "grid", gap: "6px" }}>
         {t.standard ? <span className="via-home-standard-label" style={sectionLabel}>{t.standard}</span> : null}
         <nav aria-label="VIA standard navigation" style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "7px" }}>

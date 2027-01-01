@@ -573,3 +573,18 @@ summary:focus-visible {
 
 .via-modern-panel { font-family:var(--via-font); color:var(--via-fg); }
 .via-modern-panel h1 { font-weight:750; letter-spacing:-.025em; }
+
+/* Compact homepage: reuse existing Identity, language and navigation controls. */
+.via-home-compact-menu { display:none; }
+.via-shell-home:has(.via-home-modern) .via-home-controls { gap:8px!important; padding:10px 20px!important; }
+.via-shell-home:has(.via-home-modern) .via-home-controls-logo { width:76px!important; max-height:48px!important; }
+.via-shell-home:has(.via-home-modern) .via-home-iphone-utility-row { display:none!important; }
+.via-shell-home:has(.via-home-modern) .via-home-menu-unified { grid-template-columns:repeat(6,minmax(0,1fr)); }
+.via-shell-home:has(.via-home-modern) .via-home-menu-unified nav > * { grid-column:span 3; }
+.via-shell-home:has(.via-home-modern) .via-home-menu-unified .via-home-grid-account-wrap { grid-column:span 2; order:-3!important; }
+.via-shell-home:has(.via-home-modern) .via-home-menu-unified .via-home-language-control { grid-column:span 2; order:-2!important; }
+.via-shell-home:has(.via-home-modern) .via-home-compact-menu { display:block; grid-column:span 2; order:-1; min-height:44px; border:1px solid var(--via-border); border-radius:12px; color:var(--via-green-light); background:var(--via-surface); }
+.via-shell-home:has(.via-home-modern) .via-home-menu-unified[data-home-menu-open="false"] nav > :not(.via-home-grid-account-wrap):not(.via-home-language-control) { display:none!important; }
+.via-home-modern .via-home-featured { display:grid!important; grid-template-rows:auto auto; grid-auto-flow:column; grid-auto-columns:min(76%,270px); overflow-x:auto!important; overflow-y:hidden!important; scroll-snap-type:x mandatory; padding-bottom:12px; gap:12px!important; }
+.via-home-modern .via-home-featured > h2 { grid-column:1; grid-row:1; }
+.via-home-modern .via-home-featured > :not(h2) { grid-row:2; min-width:0; min-height:155px!important; scroll-snap-align:start; }
