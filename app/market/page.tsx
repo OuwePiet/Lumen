@@ -88,12 +88,14 @@ export default async function MarketPage({ searchParams }: { searchParams: Promi
         <p className="mt-2 text-sm leading-6 text-zinc-400"><MarketLocalizedText kind="intro" /></p>
       </header>
 
-      <nav aria-label="Marketplace sections" className="mt-3 flex flex-wrap gap-2">
-        <Link href="/collection" className="rounded-lg border border-zinc-800 px-3 py-2 text-sm text-zinc-300"><MarketLocalizedText kind="collection" /></Link>
-        <Link href={"/market/received-bids" + query} className="rounded-lg border border-zinc-800 px-3 py-2 text-sm text-zinc-300"><MarketLocalizedText kind="receivedBids" /></Link>
-        <Link href={"/market/my-bids" + query} className="rounded-lg border border-zinc-800 px-3 py-2 text-sm text-zinc-300"><MarketLocalizedText kind="myBids" /></Link>
-        <a href="#listings" className="rounded-lg border border-zinc-800 px-3 py-2 text-sm text-zinc-300"><MarketLocalizedText kind="listings" /></a>
-        <a href="#transfers" className="rounded-lg border border-zinc-800 px-3 py-2 text-sm text-zinc-300"><MarketLocalizedText kind="transfers" /></a>
+      <h2 className="mt-5 text-lg font-semibold text-[#9adbb2]">My Zone</h2>
+      <nav aria-label="My Zone" className="mt-3 flex flex-wrap gap-2">
+        <Link href="/collection" className="flex min-h-11 items-center rounded-lg border border-zinc-800 px-3 py-2 text-sm text-zinc-300"><MarketLocalizedText kind="collection" /></Link>
+        <Link href="/studio" className="flex min-h-11 items-center rounded-lg border border-zinc-800 px-3 text-sm text-zinc-300">NFT Studio</Link>
+        <Link href={"/market/received-bids" + query} className="flex min-h-11 items-center rounded-lg border border-zinc-800 px-3 py-2 text-sm text-zinc-300"><MarketLocalizedText kind="receivedBids" /></Link>
+        <Link href={"/market/my-bids" + query} className="flex min-h-11 items-center rounded-lg border border-zinc-800 px-3 py-2 text-sm text-zinc-300"><MarketLocalizedText kind="myBids" /></Link>
+        <a href="#listings" className="flex min-h-11 items-center rounded-lg border border-zinc-800 px-3 py-2 text-sm text-zinc-300"><MarketLocalizedText kind="listings" /></a>
+        <a href="#transfers" className="flex min-h-11 items-center rounded-lg border border-zinc-800 px-3 py-2 text-sm text-zinc-300"><MarketLocalizedText kind="transfers" /></a>
       </nav>
 
       {!publicKey ? (
