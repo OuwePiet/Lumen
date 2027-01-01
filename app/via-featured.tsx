@@ -107,7 +107,7 @@ const sponsorCopy: Record<ViaLanguage | "Hindi", SponsorCopy> = {
   English: {
     featured: "Featured in VIA",
     spotlight: "Sponsored spotlight",
-    commercial: "Commercial placement · paid after approval",
+    commercial: "Commerciële plaatsing · betaald na goedkeuring",
     sponsor: "Sponsor VIA",
     bestPerformer: "Best performer",
     recognition: "VIA creator recognition",
