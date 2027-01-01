@@ -45,11 +45,11 @@ export default function ViaPersistentNavigation({ children }: { children: ReactN
       .via-shell-community .via-home-grid-account-wrap { min-width:0; }
       .via-shell-community .via-home-grid-account-wrap > button { padding-inline:4px !important; gap:3px !important; }
       body:has(.via-shell-community):not(:has(.via-site-header:not(.via-calendar-header))) .via-shell-content { padding-top:48px; }
-      @media(max-width:720px) { body:has(.via-shell-community) .via-site-header:not(.via-calendar-header) .via-site-header-tools { flex-wrap:nowrap !important; gap:4px !important; } body:has(.via-shell-community) .via-site-header:not(.via-calendar-header) .via-site-header-search { min-width:44px !important; width:44px !important; padding:0 !important; justify-content:center !important; } body:has(.via-shell-community) .via-site-header-search-label, body:has(.via-shell-community) .via-notifications-top-label { display:none !important; } }
+      @media(max-width:720px) { body:has(.via-shell-community) .via-site-header:not(.via-calendar-header) .via-site-header-tools { flex-wrap:wrap !important; gap:4px !important; min-width:0 !important; } body:has(.via-shell-community) .via-site-header:not(.via-calendar-header) .via-site-header-search { min-width:44px !important; width:44px !important; padding:0 !important; justify-content:center !important; } body:has(.via-shell-community) .via-site-header-search-label, body:has(.via-shell-community) .via-notifications-top-label { display:none !important; } }
       .via-shell-navigation[hidden] { display:none !important; }
       body:has(.via-shell-community) .via-site-header-account-wrap, body:has(.via-shell-community) .via-site-header-nav { display:none !important; }
       @media(max-width:1366px) { .via-shell-home > .via-shell-navigation { position:relative; inset:auto; } }
-      @media(max-width:720px) { .via-shell-community { display:block; }  body:has(.via-shell-community) .via-mobile-drawer-trigger { display:none !important; } }
+      @media(max-width:720px) { .via-site-header:has(.via-phone-nav) { backdrop-filter:none!important; -webkit-backdrop-filter:none!important; } .via-shell-community { display:block; }  body:has(.via-shell-community) .via-mobile-drawer-trigger { display:none !important; } }
     `}</style>
   </div>
 }
