@@ -131,7 +131,7 @@ export default async function MarketPage({ searchParams }: { searchParams: Promi
                 {transfers.map(({hash,post,entry},index)=><div key={hash+":"+entry.SerialNumber+":"+index}><Link href={"/nft/"+hash+(publicKey?"?returnTo=market&publicKey="+encodeURIComponent(publicKey):"")} className="rounded-xl border border-[var(--via-border)] bg-[var(--via-surface)] p-3">
                   <p className="text-sm font-semibold">{title(post.Body)}</p>
                   <p className="mt-1 text-xs text-zinc-500">{post.ProfileEntryResponse?.Username ? "@"+post.ProfileEntryResponse.Username+" · " : ""}<MarketLocalizedText kind="edition" /> #{entry.SerialNumber ?? "?"} · <MarketLocalizedText kind="pendingOnDeSo" /></p>
-                </Link>{entry.IsPending === true && entry.OwnerPublicKeyBase58Check === publicKey && typeof entry.SerialNumber === "number" ? <NFTAcceptTransferControl postHash={hash} editions={[{serialNumber:entry.SerialNumber,isPending:true,ownerPublicKey:entry.OwnerPublicKeyBase58Check}]} /> : null}</div>)}
+                </Link>{entry.IsPending === true && entry.OwnerPublicKeyBase58Check === publicKey && typeof entry.SerialNumber === "number" ? <NFTAcceptTransferControl showRejectLink postHash={hash} editions={[{serialNumber:entry.SerialNumber,isPending:true,ownerPublicKey:entry.OwnerPublicKeyBase58Check}]} /> : null}</div>)}
               </div>
             )}
           </section>
