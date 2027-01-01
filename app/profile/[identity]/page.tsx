@@ -92,7 +92,7 @@ export default function PublicProfilePage() {
   const [profile, setProfile] = useState<PublicProfile | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
-  const [creatorView,setCreatorView] = useState<"social" | "galleries" | "created" | "owns" | "for-sale" | "sold">("social")
+  const [creatorView,setCreatorView] = useState<"social" | "galleries" | "created" | "owns" | "for-sale" | "sold" | "market">("social")
   const [showAvatar, setShowAvatar] = useState(false)
   const [posts, setPosts] = useState<PublicPost[]>([])
   const [postsLoading, setPostsLoading] = useState(false)
@@ -260,10 +260,10 @@ export default function PublicProfilePage() {
 
             <nav aria-label="Creator profile" className="mt-5 flex flex-wrap gap-2 rounded-xl border border-emerald-500/30 bg-[#0b2117] p-2">
               <button type="button" aria-pressed={creatorView === "galleries"} onClick={()=>setCreatorView("galleries")} className="min-h-11 rounded-lg border border-emerald-500/40 px-4 aria-pressed:bg-emerald-900">Galleries</button>
-              {([ ["created","Created"], ["for-sale","For Sale"], ["owns","Owns"], ["sold","Sold"] ] as const).map(([view,label])=><button key={view} type="button" aria-pressed={creatorView === view} onClick={()=>setCreatorView(view)} className="min-h-11 rounded-lg border border-emerald-500/40 px-4 aria-pressed:bg-emerald-900">{label}</button>)}
+              {([ ["created","Created"], ["for-sale","For Sale"], ["owns","Owns"], ["sold","Sold"], ["market","Market"] ] as const).map(([view,label])=><button key={view} type="button" aria-pressed={creatorView === view} onClick={()=>setCreatorView(view)} className="min-h-11 rounded-lg border border-emerald-500/40 px-4 aria-pressed:bg-emerald-900">{label}</button>)}
               <button type="button" aria-pressed={creatorView === "social"} onClick={()=>setCreatorView("social")} className="min-h-11 rounded-lg border border-emerald-500/40 px-4 aria-pressed:bg-emerald-900">Social</button>
             </nav>
-            {creatorView === "sold" ? <CreatorSold key={profile.publicKey} publicKey={profile.publicKey} /> : creatorView !== "social" ? <div className="mt-4"><PublicAccountNFTs key={profile.publicKey} publicKey={profile.publicKey} username={profile.username} creatorView={creatorView} autoLoad /></div> : null}
+            {(creatorView === "sold" || creatorView === "market") ? <CreatorSold key={profile.publicKey} publicKey={profile.publicKey} market={creatorView === "market"} /> : creatorView !== "social" ? <div className="mt-4"><PublicAccountNFTs key={profile.publicKey} publicKey={profile.publicKey} username={profile.username} creatorView={creatorView} autoLoad /></div> : null}
             <section hidden={creatorView !== "social"} className="mt-5" aria-labelledby="profile-posts-heading">
               <div className="mb-3 flex items-center justify-between gap-3">
                 <div>
