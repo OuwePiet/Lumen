@@ -14,7 +14,7 @@ export default function MintFlow({ category = "" }: { category?: string }) {
   const labels = ui("terms").split(/\s*\/\s*/)
 
   return (
-    <>
+    <div data-via-mint-flow>
       <MintPreflightLocalizer />
       <nav aria-label="SUPER NFT steps" className="mb-3 grid grid-cols-3 gap-2">
         <button type="button" aria-pressed={step === "choice"} onClick={() => setStep("choice")} style={{background:step === "choice" ? "#14532d" : undefined}} className="min-h-11 rounded-xl border border-[#8fd4a9]/40 px-3 py-2 text-sm font-semibold text-[#b9e8c9]">{labels[0]}</button>
@@ -23,6 +23,6 @@ export default function MintFlow({ category = "" }: { category?: string }) {
       </nav>
       <div hidden={step !== "choice"}><MintMediaStep category={category} onPostHash={setPostHash} onOriginal={(hash,key,file)=>setOriginal({hash,key,file})} /></div>
       <div hidden={step === "choice"}><MintPreflight initialPostHash={postHash} original={original} step={step === "costs" ? "costs" : "terms"} /></div>
-    </>
+    </div>
   )
 }

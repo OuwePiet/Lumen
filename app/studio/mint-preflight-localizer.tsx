@@ -269,6 +269,7 @@ const dictionaries: Record<ViaLanguage | "Hindi", Dictionary> = {
   Hindi: hi,
 }
 
+const currentDutch: Record<string,string> = {"Set terms. Optionally check live cost. Mint through DeSo.":"Stel voorwaarden in. Controleer desgewenst de actuele kosten. Mint via DeSo.","Mint from DeSo account":"Minten vanuit DeSo-account","Active signing public key:":"Actieve openbare ondertekeningssleutel:","100 basis points = 1%. DeSo validates royalty limits.":"100 basispunten = 1%. DeSo controleert de royaltylimieten.","Terms changed. Refresh the optional DeSo cost estimate.":"Voorwaarden gewijzigd. Vernieuw desgewenst de DeSo-kostenraming.","DeSo Identity changed. Refresh the optional cost estimate.":"DeSo Identity gewijzigd. Vernieuw desgewenst de kostenraming.","Choose media and storage":"Kies media en opslag","STEP 1 · MEDIA":"STAP 1 · MEDIA","Step 1 · Media":"Stap 1 · Media","Your original stays yours. Keep a master copy on your iPad, computer, SSD/HDD or NAS. The public NFT media can use the route you choose below.":"Je origineel blijft van jou. Bewaar een hoofdkopie op je iPad, computer, SSD/HDD of NAS. Kies hieronder de opslagroute voor de openbare NFT-media.","Choose image or video for DeSo, or use Advanced for other NFT media":"Kies een afbeelding of video voor DeSo, of gebruik Geavanceerd voor andere NFT-media.","Video upload":"Video uploaden","One video at a time. DeSo determines accepted uploads.":"Eén video tegelijk. DeSo bepaalt welke uploads worden geaccepteerd.","Choose video for DeSo upload":"Kies video voor DeSo-upload","Standard · DeSo":"Standaard · DeSo","Recommended · Arweave":"Aanbevolen · Arweave","Advanced":"Geavanceerd","Use the normal DeSo media route. Recommended for a simple native DeSo NFT.":"Gebruik de normale DeSo-mediaroute. Aanbevolen voor een eenvoudige DeSo-NFT.","Permanent decentralized media storage. VIA shows the current network quote before upload; the creator pays the storage provider directly.":"Permanente decentrale mediaopslag. VIA toont de actuele netwerkofferte vóór upload; de maker betaalt rechtstreeks aan de opslagaanbieder.","Use a supported external/IPFS provider, your own server, or an existing durable media URL.":"Gebruik een ondersteunde externe/IPFS-aanbieder, je eigen server of een bestaande duurzame media-URL.","Standard uses VIA's existing DeSo media route. Nothing is uploaded until you choose Upload image to DeSo.":"Standaard gebruikt de bestaande DeSo-mediaroute van VIA. Er wordt niets geüpload totdat je kiest voor Afbeelding uploaden naar DeSo.","Any changed mint term invalidates the displayed quote. The cost estimate is optional. DeSo constructs the final mint transaction and controls permissions and signing. Payment/provider checkout remain separate from this native mint flow; NFT transfer is handled by the released owner controls on NFT detail.":"Elke gewijzigde mintvoorwaarde maakt de getoonde offerte ongeldig. De kostenraming is optioneel. DeSo maakt de definitieve minttransactie en regelt machtigingen en ondertekening. Betaling aan opslagaanbieders blijft afzonderlijk; NFT-overdracht verloopt via de eigenaarsfuncties op de NFT-detailpagina."}
 const reverse = new Map<string, Phrase>()
 for (const phrase of Object.keys(en) as Phrase[]) {
   reverse.set(phrase, phrase)
@@ -276,6 +277,8 @@ for (const phrase of Object.keys(en) as Phrase[]) {
 }
 
 function translated(value: string, language: ViaLanguage | "Hindi") {
+  const currentSource = Object.keys(currentDutch).find(key=>currentDutch[key]===value) ?? value
+  if(currentDutch[currentSource]) return language === "Dutch" ? currentDutch[currentSource] : currentSource
   const canonical = reverse.get(value) ?? value as Phrase
   return dictionaries[language][canonical] ?? value
 }
@@ -312,7 +315,7 @@ function applyLanguage(root: HTMLElement, language: ViaLanguage | "Hindi") {
 
 export default function MintPreflightLocalizer() {
   useEffect(() => {
-    const root = document.getElementById("mint-nft")
+    const root = document.querySelector<HTMLElement>("[data-via-mint-flow]") ?? document.getElementById("mint-nft")
     if (!root) return
     let observer: MutationObserver | null = null
     const refresh = () => {
