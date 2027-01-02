@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import { useUI } from "../via-ui"
 import ViaGroupChat from "./via-group-chat"
 import { readRichMessageRouting, replyLabels } from "./via-rich-metadata"
 import { useEffect, useMemo, useState } from "react"
@@ -174,6 +175,177 @@ const COPY: Record<ViaLanguage | "Hindi", Copy> = {
   },
 }
 
+const EXTRA_COPY: Record<string, Copy> = {
+  "ta": {
+    "kicker": "VIA · செய்திகள்",
+    "title": "செய்திகள்",
+    "intro": "DeSo வழியாக தனிப்பட்ட உரையாடல்கள். உரையாடல்கள் நேரடியாக DeSo நெட்வொர்க்கிலிருந்து ஏற்றப்படுகின்றன.",
+    "back": "VIA க்கு திரும்பு",
+    "search": "உரையாடல்களைத் தேடு",
+    "noAccount": "DeSo கணக்கு இணைக்கப்படவில்லை",
+    "noAccountText": "தனிப்பட்ட உரையாடல்களை ஏற்ற DeSo Identity மூலம் உள்நுழையவும்.",
+    "loading": "உரையாடல்கள் ஏற்றப்படுகின்றன…",
+    "unavailable": "செய்திகள் தற்காலிகமாக கிடைக்கவில்லை.",
+    "empty": "உரையாடல்கள் இல்லை.",
+    "encrypted": "மறையாக்கப்பட்ட DeSo செய்தி",
+    "identityNote": "படிக்கவும் அனுப்பவும் DeSo Identity மறையாக்கத்தைப் பயன்படுத்துகிறது. VIA தனிப்பட்ட செய்திகளை சேமிப்பதில்லை.",
+    "newMessage": "புதிய செய்தி",
+    "selectConversation": "உரையாடலைத் தேர்ந்தெடு",
+    "loadMore": "மேலும் ஏற்று",
+    "typeMessage": "செய்தியைத் தட்டச்சு செய்…",
+    "send": "அனுப்பு",
+    "recipient": "DeSo பயனர்பெயர் அல்லது பொதுச் சாவி",
+    "cancel": "ரத்து செய்"
+  },
+  "te": {
+    "kicker": "VIA · సందేశాలు",
+    "title": "సందేశాలు",
+    "intro": "DeSo ద్వారా వ్యక్తిగత సంభాషణలు. సంభాషణలు నేరుగా DeSo నెట్‌వర్క్ నుండి లోడ్ అవుతాయి.",
+    "back": "VIA కు తిరిగి",
+    "search": "సంభాషణలను వెతకండి",
+    "noAccount": "DeSo ఖాతా కనెక్ట్ కాలేదు",
+    "noAccountText": "వ్యక్తిగత సంభాషణలను లోడ్ చేయడానికి DeSo Identity ద్వారా లాగిన్ చేయండి.",
+    "loading": "సంభాషణలు లోడ్ అవుతున్నాయి…",
+    "unavailable": "సందేశాలు తాత్కాలికంగా అందుబాటులో లేవు.",
+    "empty": "సంభాషణలు లేవు.",
+    "encrypted": "గుప్తీకరించిన DeSo సందేశం",
+    "identityNote": "చదవడం, పంపడం కోసం DeSo Identity గుప్తీకరణను ఉపయోగిస్తుంది. VIA వ్యక్తిగత సందేశాలను నిల్వ చేయదు.",
+    "newMessage": "కొత్త సందేశం",
+    "selectConversation": "సంభాషణను ఎంచుకోండి",
+    "loadMore": "మరిన్ని లోడ్ చేయండి",
+    "typeMessage": "సందేశం టైప్ చేయండి…",
+    "send": "పంపండి",
+    "recipient": "DeSo వినియోగదారు పేరు లేదా పబ్లిక్ కీ",
+    "cancel": "రద్దు"
+  },
+  "bn": {
+    "kicker": "VIA · বার্তা",
+    "title": "বার্তা",
+    "intro": "DeSo-এর মাধ্যমে ব্যক্তিগত কথোপকথন। কথোপকথন সরাসরি DeSo নেটওয়ার্ক থেকে লোড হয়।",
+    "back": "VIA-তে ফিরুন",
+    "search": "কথোপকথন খুঁজুন",
+    "noAccount": "DeSo অ্যাকাউন্ট সংযুক্ত নেই",
+    "noAccountText": "ব্যক্তিগত কথোপকথন লোড করতে DeSo Identity দিয়ে লগ ইন করুন।",
+    "loading": "কথোপকথন লোড হচ্ছে…",
+    "unavailable": "বার্তা সাময়িকভাবে অনুপলব্ধ।",
+    "empty": "কোনো কথোপকথন নেই।",
+    "encrypted": "এনক্রিপ্ট করা DeSo বার্তা",
+    "identityNote": "পড়া ও পাঠানোর জন্য DeSo Identity এনক্রিপশন ব্যবহার করে। VIA ব্যক্তিগত বার্তা সংরক্ষণ করে না।",
+    "newMessage": "নতুন বার্তা",
+    "selectConversation": "কথোপকথন নির্বাচন করুন",
+    "loadMore": "আরও লোড করুন",
+    "typeMessage": "বার্তা লিখুন…",
+    "send": "পাঠান",
+    "recipient": "DeSo ব্যবহারকারীর নাম বা পাবলিক কী",
+    "cancel": "বাতিল"
+  },
+  "mr": {
+    "kicker": "VIA · संदेश",
+    "title": "संदेश",
+    "intro": "DeSo द्वारे खाजगी संभाषणे. संभाषणे थेट DeSo नेटवर्कवरून लोड होतात.",
+    "back": "VIA वर परत जा",
+    "search": "संभाषणे शोधा",
+    "noAccount": "DeSo खाते जोडलेले नाही",
+    "noAccountText": "खाजगी संभाषणे लोड करण्यासाठी DeSo Identity ने लॉग इन करा.",
+    "loading": "संभाषणे लोड होत आहेत…",
+    "unavailable": "संदेश तात्पुरते उपलब्ध नाहीत.",
+    "empty": "संभाषणे नाहीत.",
+    "encrypted": "एन्क्रिप्ट केलेला DeSo संदेश",
+    "identityNote": "वाचण्यासाठी आणि पाठवण्यासाठी DeSo Identity एन्क्रिप्शन वापरते. VIA खाजगी संदेश साठवत नाही.",
+    "newMessage": "नवीन संदेश",
+    "selectConversation": "संभाषण निवडा",
+    "loadMore": "आणखी लोड करा",
+    "typeMessage": "संदेश लिहा…",
+    "send": "पाठवा",
+    "recipient": "DeSo वापरकर्तानाव किंवा सार्वजनिक की",
+    "cancel": "रद्द करा"
+  },
+  "gu": {
+    "kicker": "VIA · સંદેશા",
+    "title": "સંદેશા",
+    "intro": "DeSo દ્વારા ખાનગી વાતચીત. વાતચીત સીધી DeSo નેટવર્કથી લોડ થાય છે.",
+    "back": "VIA પર પાછા જાઓ",
+    "search": "વાતચીત શોધો",
+    "noAccount": "DeSo ખાતું જોડાયેલું નથી",
+    "noAccountText": "ખાનગી વાતચીત લોડ કરવા DeSo Identity વડે લૉગ ઇન કરો.",
+    "loading": "વાતચીત લોડ થઈ રહી છે…",
+    "unavailable": "સંદેશા અસ્થાયી રૂપે ઉપલબ્ધ નથી.",
+    "empty": "કોઈ વાતચીત નથી.",
+    "encrypted": "એન્ક્રિપ્ટેડ DeSo સંદેશ",
+    "identityNote": "વાંચવા અને મોકલવા DeSo Identity એન્ક્રિપ્શન વાપરે છે. VIA ખાનગી સંદેશા સંગ્રહતું નથી.",
+    "newMessage": "નવો સંદેશ",
+    "selectConversation": "વાતચીત પસંદ કરો",
+    "loadMore": "વધુ લોડ કરો",
+    "typeMessage": "સંદેશ લખો…",
+    "send": "મોકલો",
+    "recipient": "DeSo વપરાશકર્તા નામ અથવા જાહેર કી",
+    "cancel": "રદ કરો"
+  },
+  "kn": {
+    "kicker": "VIA · ಸಂದೇಶಗಳು",
+    "title": "ಸಂದೇಶಗಳು",
+    "intro": "DeSo ಮೂಲಕ ಖಾಸಗಿ ಸಂಭಾಷಣೆಗಳು. ಸಂಭಾಷಣೆಗಳು ನೇರವಾಗಿ DeSo ನೆಟ್‌ವರ್ಕ್‌ನಿಂದ ಲೋಡ್ ಆಗುತ್ತವೆ.",
+    "back": "VIA ಗೆ ಹಿಂತಿರುಗಿ",
+    "search": "ಸಂಭಾಷಣೆಗಳನ್ನು ಹುಡುಕಿ",
+    "noAccount": "DeSo ಖಾತೆ ಸಂಪರ್ಕಗೊಂಡಿಲ್ಲ",
+    "noAccountText": "ಖಾಸಗಿ ಸಂಭಾಷಣೆಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು DeSo Identity ಮೂಲಕ ಲಾಗಿನ್ ಮಾಡಿ.",
+    "loading": "ಸಂಭಾಷಣೆಗಳು ಲೋಡ್ ಆಗುತ್ತಿವೆ…",
+    "unavailable": "ಸಂದೇಶಗಳು ತಾತ್ಕಾಲಿಕವಾಗಿ ಲಭ್ಯವಿಲ್ಲ.",
+    "empty": "ಸಂಭಾಷಣೆಗಳಿಲ್ಲ.",
+    "encrypted": "ಎನ್‌ಕ್ರಿಪ್ಟ್ ಮಾಡಿದ DeSo ಸಂದೇಶ",
+    "identityNote": "ಓದಲು ಮತ್ತು ಕಳುಹಿಸಲು DeSo Identity ಎನ್‌ಕ್ರಿಪ್ಶನ್ ಬಳಸುತ್ತದೆ. VIA ಖಾಸಗಿ ಸಂದೇಶಗಳನ್ನು ಸಂಗ್ರಹಿಸುವುದಿಲ್ಲ.",
+    "newMessage": "ಹೊಸ ಸಂದೇಶ",
+    "selectConversation": "ಸಂಭಾಷಣೆ ಆಯ್ಕೆಮಾಡಿ",
+    "loadMore": "ಇನ್ನಷ್ಟು ಲೋಡ್ ಮಾಡಿ",
+    "typeMessage": "ಸಂದೇಶ ಬರೆಯಿರಿ…",
+    "send": "ಕಳುಹಿಸಿ",
+    "recipient": "DeSo ಬಳಕೆದಾರ ಹೆಸರು ಅಥವಾ ಸಾರ್ವಜನಿಕ ಕೀ",
+    "cancel": "ರದ್ದುಮಾಡಿ"
+  },
+  "ml": {
+    "kicker": "VIA · സന്ദേശങ്ങൾ",
+    "title": "സന്ദേശങ്ങൾ",
+    "intro": "DeSo വഴിയുള്ള സ്വകാര്യ സംഭാഷണങ്ങൾ. സംഭാഷണങ്ങൾ നേരിട്ട് DeSo നെറ്റ്‌വർക്കിൽ നിന്ന് ലോഡ് ചെയ്യുന്നു.",
+    "back": "VIA യിലേക്ക് മടങ്ങുക",
+    "search": "സംഭാഷണങ്ങൾ തിരയുക",
+    "noAccount": "DeSo അക്കൗണ്ട് ബന്ധിപ്പിച്ചിട്ടില്ല",
+    "noAccountText": "സ്വകാര്യ സംഭാഷണങ്ങൾ ലോഡ് ചെയ്യാൻ DeSo Identity വഴി ലോഗിൻ ചെയ്യുക.",
+    "loading": "സംഭാഷണങ്ങൾ ലോഡ് ചെയ്യുന്നു…",
+    "unavailable": "സന്ദേശങ്ങൾ താൽക്കാലികമായി ലഭ്യമല്ല.",
+    "empty": "സംഭാഷണങ്ങളില്ല.",
+    "encrypted": "എൻക്രിപ്റ്റ് ചെയ്ത DeSo സന്ദേശം",
+    "identityNote": "വായിക്കാനും അയയ്ക്കാനും DeSo Identity എൻക്രിപ്ഷൻ ഉപയോഗിക്കുന്നു. VIA സ്വകാര്യ സന്ദേശങ്ങൾ സൂക്ഷിക്കുന്നില്ല.",
+    "newMessage": "പുതിയ സന്ദേശം",
+    "selectConversation": "സംഭാഷണം തിരഞ്ഞെടുക്കുക",
+    "loadMore": "കൂടുതൽ ലോഡ് ചെയ്യുക",
+    "typeMessage": "സന്ദേശം എഴുതുക…",
+    "send": "അയയ്ക്കുക",
+    "recipient": "DeSo ഉപയോക്തൃനാമം അല്ലെങ്കിൽ പബ്ലിക് കീ",
+    "cancel": "റദ്ദാക്കുക"
+  },
+  "pa": {
+    "kicker": "VIA · ਸੁਨੇਹੇ",
+    "title": "ਸੁਨੇਹੇ",
+    "intro": "DeSo ਰਾਹੀਂ ਨਿੱਜੀ ਗੱਲਬਾਤ। ਗੱਲਬਾਤ ਸਿੱਧੀ DeSo ਨੈੱਟਵਰਕ ਤੋਂ ਲੋਡ ਹੁੰਦੀ ਹੈ।",
+    "back": "VIA ਉੱਤੇ ਵਾਪਸ ਜਾਓ",
+    "search": "ਗੱਲਬਾਤ ਖੋਜੋ",
+    "noAccount": "DeSo ਖਾਤਾ ਜੁੜਿਆ ਨਹੀਂ ਹੈ",
+    "noAccountText": "ਨਿੱਜੀ ਗੱਲਬਾਤ ਲੋਡ ਕਰਨ ਲਈ DeSo Identity ਨਾਲ ਲੌਗ ਇਨ ਕਰੋ।",
+    "loading": "ਗੱਲਬਾਤ ਲੋਡ ਹੋ ਰਹੀ ਹੈ…",
+    "unavailable": "ਸੁਨੇਹੇ ਅਸਥਾਈ ਤੌਰ ਤੇ ਉਪਲਬਧ ਨਹੀਂ ਹਨ।",
+    "empty": "ਕੋਈ ਗੱਲਬਾਤ ਨਹੀਂ।",
+    "encrypted": "ਇਨਕ੍ਰਿਪਟ ਕੀਤਾ DeSo ਸੁਨੇਹਾ",
+    "identityNote": "ਪੜ੍ਹਨ ਅਤੇ ਭੇਜਣ ਲਈ DeSo Identity ਇਨਕ੍ਰਿਪਸ਼ਨ ਵਰਤਦਾ ਹੈ। VIA ਨਿੱਜੀ ਸੁਨੇਹੇ ਸਟੋਰ ਨਹੀਂ ਕਰਦਾ।",
+    "newMessage": "ਨਵਾਂ ਸੁਨੇਹਾ",
+    "selectConversation": "ਗੱਲਬਾਤ ਚੁਣੋ",
+    "loadMore": "ਹੋਰ ਲੋਡ ਕਰੋ",
+    "typeMessage": "ਸੁਨੇਹਾ ਲਿਖੋ…",
+    "send": "ਭੇਜੋ",
+    "recipient": "DeSo ਵਰਤੋਂਕਾਰ ਨਾਮ ਜਾਂ ਪਬਲਿਕ ਕੀ",
+    "cancel": "ਰੱਦ ਕਰੋ"
+  }
+}
+
 function shortKey(value: string) {
   return value ? `${value.slice(0, 8)}…${value.slice(-5)}` : "DeSo"
 }
@@ -222,6 +394,7 @@ function formatThreadTime(nanos?: number) {
 }
 
 export default function MessagesClient() {
+  const { locale } = useUI()
   const [language, setLanguage] = useState<ViaLanguage>("English")
   const [publicKey, setPublicKey] = useState("")
   const [threads, setThreads] = useState<ThreadEntry[]>([])
@@ -286,7 +459,7 @@ export default function MessagesClient() {
     return () => controller.abort()
   }, [publicKey])
 
-  const t = COPY[language]
+  const t = EXTRA_COPY[locale] ?? COPY[language] ?? COPY.English
 
   const rows = useMemo(() => threads.map((thread, index) => {
     const key = counterpartKey(thread, publicKey)
