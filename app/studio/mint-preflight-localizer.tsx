@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect } from "react"
+import { interfaceCode } from "../via-ui"
 import { readViaLocalSettings, VIA_SETTINGS_EVENT, type ViaLanguage } from "../via-local-settings"
 
 const en = {
@@ -276,7 +277,13 @@ for (const phrase of Object.keys(en) as Phrase[]) {
   for (const dictionary of Object.values(dictionaries)) reverse.set(dictionary[phrase], phrase)
 }
 
+const extraKeys = ["Copies","Creator royalty","Coin royalty","Offer for sale","Buy Now","Minimum bid","Check current mint cost","Review & mint in DeSo","Choose media and storage","Advanced","Network fee","Estimated total cost"]
+const extraRows: Record<string,string[]> = {"ta":["பிரதிகள்","படைப்பாளர் ராயல்டி","நாணய ராயல்டி","விற்பனைக்கு வை","இப்போது வாங்கு","குறைந்தபட்ச ஏலம்","மின்ட் செலவைச் சரிபார்","DeSoவில் சரிபார்த்து மின்ட் செய்","ஊடகம் மற்றும் சேமிப்பைத் தேர்வு செய்","மேம்பட்டது","நெட்வொர்க் கட்டணம்","மதிப்பிடப்பட்ட மொத்த செலவு"],"te":["ప్రతులు","సృష్టికర్త రాయల్టీ","కాయిన్ రాయల్టీ","అమ్మకానికి పెట్టండి","ఇప్పుడే కొనండి","కనీస బిడ్","మింట్ ఖర్చు తనిఖీ","DeSoలో సమీక్షించి మింట్ చేయండి","మీడియా మరియు నిల్వను ఎంచుకోండి","అధునాతన","నెట్‌వర్క్ రుసుము","అంచనా మొత్తం ఖర్చు"],"bn":["কপি","নির্মাতার রয়্যালটি","কয়েন রয়্যালটি","বিক্রয়ের জন্য দিন","এখন কিনুন","ন্যূনতম দর","মিন্ট খরচ যাচাই","DeSo-তে যাচাই ও মিন্ট","মিডিয়া ও স্টোরেজ বাছুন","উন্নত","নেটওয়ার্ক ফি","আনুমানিক মোট খরচ"],"mr":["प्रती","निर्माता रॉयल्टी","कॉइन रॉयल्टी","विक्रीसाठी ठेवा","आता खरेदी करा","किमान बोली","मिंट खर्च तपासा","DeSo मध्ये तपासा व मिंट करा","मीडिया व संचयन निवडा","प्रगत","नेटवर्क शुल्क","अंदाजित एकूण खर्च"],"gu":["નકલો","સર્જક રોયલ્ટી","કોઇન રોયલ્ટી","વેચાણ માટે મૂકો","હવે ખરીદો","ન્યૂનતમ બોલી","મિન્ટ ખર્ચ તપાસો","DeSo માં તપાસો અને મિન્ટ કરો","મીડિયા અને સંગ્રહ પસંદ કરો","અદ્યતન","નેટવર્ક ફી","અંદાજિત કુલ ખર્ચ"],"kn":["ಪ್ರತಿಗಳು","ರಚನೆಕಾರರ ರಾಯಲ್ಟಿ","ಕಾಯಿನ್ ರಾಯಲ್ಟಿ","ಮಾರಾಟಕ್ಕೆ ಇಡಿ","ಈಗ ಖರೀದಿಸಿ","ಕನಿಷ್ಠ ಬಿಡ್","ಮಿಂಟ್ ವೆಚ್ಚ ಪರಿಶೀಲಿಸಿ","DeSo ನಲ್ಲಿ ಪರಿಶೀಲಿಸಿ ಮಿಂಟ್ ಮಾಡಿ","ಮಾಧ್ಯಮ ಮತ್ತು ಸಂಗ್ರಹ ಆಯ್ಕೆಮಾಡಿ","ಸುಧಾರಿತ","ನೆಟ್‌ವರ್ಕ್ ಶುಲ್ಕ","ಅಂದಾಜು ಒಟ್ಟು ವೆಚ್ಚ"],"ml":["പകർപ്പുകൾ","സ്രഷ്ടാവിന്റെ റോയൽറ്റി","കോയിൻ റോയൽറ്റി","വിൽപ്പനയ്ക്ക് നൽകുക","ഇപ്പോൾ വാങ്ങുക","കുറഞ്ഞ ബിഡ്","മിന്റ് ചെലവ് പരിശോധിക്കുക","DeSoയിൽ പരിശോധിച്ച് മിന്റ് ചെയ്യുക","മീഡിയയും സംഭരണവും തിരഞ്ഞെടുക്കുക","വിപുലമായത്","നെറ്റ്‌വർക്ക് ഫീസ്","കണക്കാക്കിയ ആകെ ചെലവ്"],"pa":["ਕਾਪੀਆਂ","ਸਿਰਜਣਹਾਰ ਰਾਇਲਟੀ","ਕੋਇਨ ਰਾਇਲਟੀ","ਵਿਕਰੀ ਲਈ ਰੱਖੋ","ਹੁਣ ਖਰੀਦੋ","ਘੱਟੋ-ਘੱਟ ਬੋਲੀ","ਮਿੰਟ ਲਾਗਤ ਜਾਂਚੋ","DeSo ਵਿੱਚ ਜਾਂਚੋ ਅਤੇ ਮਿੰਟ ਕਰੋ","ਮੀਡੀਆ ਅਤੇ ਸਟੋਰੇਜ ਚੁਣੋ","ਉੱਨਤ","ਨੈੱਟਵਰਕ ਫੀਸ","ਅਨੁਮਾਨਿਤ ਕੁੱਲ ਲਾਗਤ"]}
 function translated(value: string, language: ViaLanguage | "Hindi") {
+  const locale = interfaceCode()
+  const extraSource = extraKeys.find((key,i)=>key===value || Object.values(extraRows).some(row=>row[i]===value))
+  if(extraSource && extraRows[locale]) return extraRows[locale][extraKeys.indexOf(extraSource)]
+  if(extraSource) value=extraSource
   const currentSource = Object.keys(currentDutch).find(key=>currentDutch[key]===value) ?? value
   if(currentDutch[currentSource]) return language === "Dutch" ? currentDutch[currentSource] : currentSource
   const canonical = reverse.get(value) ?? value as Phrase
