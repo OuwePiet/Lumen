@@ -22,7 +22,6 @@ import {
   readViaLocalSettings,
   saveViaLocalSettings,
   resetViaWorldLocale,
-  VIA_LANGUAGES,
   VIA_SETTINGS_EVENT,
   type ViaLanguage,
 } from "./via-local-settings"
@@ -57,15 +56,7 @@ const languageCodes: Record<ViaLanguage | "Hindi", string> = {
   Dutch: "NL", English: "EN", French: "FR", Spanish: "ES", Chinese: "中文", Hindi: "हिं",
 }
 
-const languageFlags: Record<ViaLanguage | "Hindi", string> = {
-  Dutch: "🇳🇱", English: "🇬🇧", French: "🇫🇷", Spanish: "🇪🇸", Chinese: "🇨🇳", Hindi: "🇮🇳",
-}
-
-const languageFlagCountry: Record<ViaLanguage, string> = { Dutch: "nl", English: "gb", French: "fr", Spanish: "es", Chinese: "cn", Hindi: "in" }
-
-function LanguageFlag({ language }: { language: ViaLanguage }) {
-  return <img src={`https://flagcdn.com/w40/${languageFlagCountry[language]}.png`} alt="" aria-hidden="true" width={22} height={15} style={{ width: 22, height: 15, objectFit: "cover", borderRadius: 2, flexShrink: 0 }} />
-}
+import LanguageFlag from "./via-language-flag"
 
 type HomeText = {
   standard: string
@@ -574,12 +565,12 @@ export default function ViaHomeControls() {
           <div className="via-home-sponsor-control" style={{ order: menuOrder("sponsor") }}><SponsorPlatform compact showIcon={false} /></div>
           <div className="via-home-language-control" style={{ order: menuOrder("language") }}>
             <button type="button" onClick={() => setLanguageOpen((open) => !open)} aria-label={ui("interface")} aria-expanded={languageOpen} style={{ ...buttonStyle, minHeight: "34px", padding: "5px 8px", gap: "5px", cursor: "pointer", width: "100%", justifyContent: "center" }}>
-              <LanguageFlag language={interfaceCodes.indexOf(uiLocale)>5?"Hindi":language} />
+              <LanguageFlag code={uiLocale} />
               <span>{uiLocale.toUpperCase()}</span>
             </button>
             {languageOpen ? <div className="via-home-language-menu" role="menu" aria-label={ui("interface")}>
               <button type="button" role="menuitem" onClick={() => { resetViaWorldLocale(); setLanguageOpen(false) }}>Auto</button>
-              {interfaceCodes.map((code,i) => <button key={code} type="button" lang={code} role="menuitemradio" aria-checked={code===uiLocale} data-via-language={code} onClick={()=>{selectInterface(code);setLanguageOpen(false)}} className={code===uiLocale?"is-active":""}><LanguageFlag language={VIA_LANGUAGES[i]??"Hindi"}/><span>{languageNames[i]}</span></button>)}
+              {interfaceCodes.map((code,i) => <button key={code} type="button" lang={code} role="menuitemradio" aria-checked={code===uiLocale} data-via-language={code} onClick={()=>{selectInterface(code);setLanguageOpen(false)}} className={code===uiLocale?"is-active":""}><LanguageFlag code={code}/><span>{languageNames[i]}</span></button>)}
             </div> : null}
           </div>
         </nav>
