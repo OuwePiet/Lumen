@@ -2,7 +2,7 @@
 import Link from "next/link"
 import ProfileCoinHolders from "../profile-coin-holders"
 import { useEffect,useState,useRef } from "react"
-import { identity,getSingleProfile,buyCreatorCoin,sellCreatorCoin,transferCreatorCoin } from "deso-protocol"
+import { waitForTransactionFound, identity,getSingleProfile,buyCreatorCoin,sellCreatorCoin,transferCreatorCoin } from "deso-protocol"
 import { ArrowLeftRight,Send,ShoppingCart } from "lucide-react"
 import { useViaIdentitySession } from "../../use-via-identity-session"
 import { readDeSoWallet } from "../../deso-wallet-read"
@@ -55,7 +55,11 @@ export default function CreatorCoinPage(){
    const common={CreatorPublicKeyBase58Check:creator.trim(),TransactionFees:[]}
    const result=mode==="buy"?await buyCreatorCoin({...common,UpdaterPublicKeyBase58Check:session.publicKey,DeSoToSellNanos:nanos,MinCreatorCoinExpectedNanos:minNanos},{localConstruction:false}):mode==="sell"?await sellCreatorCoin({...common,UpdaterPublicKeyBase58Check:session.publicKey,CreatorCoinToSellNanos:nanos,MinDeSoExpectedNanos:minNanos},{localConstruction:false}):await transferCreatorCoin({...common,SenderPublicKeyBase58Check:session.publicKey,ReceiverUsernameOrPublicKeyBase58Check:recipient.trim(),CreatorCoinToTransferNanos:nanos},{localConstruction:false})
    if(activeAccount.current!==session.publicKey)return
-   if(result.submittedTransactionResponse){setAmount("");setStatus("Submitted to DeSo.")}else setStatus("Not confirmed. Check DeSo before retrying.")
+   const txnHash = result.submittedTransactionResponse?.TxnHashHex
+   if (!txnHash) throw new Error("Missing DeSo transaction hash")
+   await waitForTransactionFound(txnHash)
+   if(activeAccount.current!==session.publicKey)return
+      setAmount("");setStatus("Transaction found on DeSo.")
   }catch{if(activeAccount.current===session.publicKey)setStatus("Not confirmed. Check DeSo before retrying.")}finally{lock.current=false;setBusy(false)}
  }
  const tabs:[Mode,string,typeof ShoppingCart][]=[["buy","Buy",ShoppingCart],["sell","Sell",ArrowLeftRight],["transfer","Transfer",Send]]

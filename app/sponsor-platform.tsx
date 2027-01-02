@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { HandCoins } from "lucide-react"
-import { sendDeso, identity } from "deso-protocol"
+import { waitForTransactionFound, sendDeso, identity } from "deso-protocol"
 import DiamondButton from "./social/diamond-button"
 import { readViaLocalSettings, VIA_SETTINGS_EVENT, type ViaLanguage } from "./via-local-settings"
 
@@ -212,13 +212,16 @@ export default function SponsorPlatform({ compact = false, showIcon = true }: { 
       const session = (await identity.snapshot()).currentUser
       if (!session) { setStatus("error"); setMessage(copy.loginFirst); return }
       const result = await sendDeso({ SenderPublicKeyBase58Check: session.publicKey, RecipientPublicKeyOrUsername: "OuwePiet", AmountNanos: amountNanos, TransactionFees: [] }, { localConstruction: false })
+      const txnHash = result.submittedTransactionResponse?.TxnHashHex
+      if (!txnHash) throw new Error("Missing DeSo transaction hash")
+      await waitForTransactionFound(txnHash)
       setFeeNanos(result.constructedTransactionResponse.FeeNanos ?? null)
       setStatus("done")
       setMessage(copy.sent)
 
     } catch (error) {
       setStatus("error")
-      setMessage(copy.prepareFailed)
+      setMessage("Check DeSo before retrying. Transaction not confirmed.")
     } finally {
       sendingRef.current = false
     }

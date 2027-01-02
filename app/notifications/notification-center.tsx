@@ -1,6 +1,7 @@
 "use client"
+import { BlogContent, parseBlog, blogMediaUrls } from "../social/blog-content"
 import {readNativeNotifications } from "./native-notifications"
-import {buildProfilePictureUrl,sendDeso,identity} from "deso-protocol"
+import { waitForTransactionFound, buildProfilePictureUrl,sendDeso,identity } from "deso-protocol"
 
 import Link from "next/link"
 import styles from "./notification-center.module.css"
@@ -61,6 +62,7 @@ type ProfileResponse = {
 }
 
 type PublicPost = {
+  commentCount?: number
   postExtraData?: Record<string, string>
   postHash: string
   publicKey: string
@@ -87,7 +89,7 @@ function nativePostPreviews(data: NotificationResponse): Record<string, PublicPo
   const result: Record<string, PublicPost> = {}
   for (const [hash, post] of Object.entries(data.postsByHash ?? {})) {
     if (!post || post.IsHidden || post.PostHashHex !== hash ) continue
-    result[hash] = { postHash: hash, publicKey: post.PosterPublicKeyBase58Check, username: post.ProfileEntryResponse?.Username ?? data.profilesByPublicKey?.[post.PosterPublicKeyBase58Check]?.Username ?? "", RepostedPostEntryResponse: post.RepostedPostEntryResponse, body: post.Body, imageUrls: post.ImageURLs ?? [], videoUrls: post.VideoURLs ?? [], timestampNanos: post.TimestampNanos, likeCount: post.LikeCount, diamondCount: post.DiamondCount, postExtraData: post.PostExtraData }
+    result[hash] = { postHash: hash, publicKey: post.PosterPublicKeyBase58Check, username: post.ProfileEntryResponse?.Username ?? data.profilesByPublicKey?.[post.PosterPublicKeyBase58Check]?.Username ?? "", RepostedPostEntryResponse: post.RepostedPostEntryResponse, body: post.Body, imageUrls: post.ImageURLs ?? [], videoUrls: post.VideoURLs ?? [], timestampNanos: post.TimestampNanos, likeCount: post.LikeCount, diamondCount: post.DiamondCount, commentCount: post.CommentCount, postExtraData: post.PostExtraData }
   }
   return result
 }
@@ -544,10 +546,14 @@ export default function NotificationCenter({ language }: { language: ViaLanguage
       const amountNanos = Math.round((usd / rates.rates.USD) * 1_000_000_000)
       if (!Number.isSafeInteger(amountNanos) || amountNanos < 1) throw new Error("AMOUNT")
       const key=session.publicKey
-        await sendDeso({SenderPublicKeyBase58Check:key,RecipientPublicKeyOrUsername:post.publicKey,AmountNanos:amountNanos,TransactionFees:[]},{localConstruction:false})
+      if ((await identity.snapshot()).currentUser?.publicKey !== key) throw Error("Account changed")
+      const result = await sendDeso({SenderPublicKeyBase58Check:key,RecipientPublicKeyOrUsername:post.publicKey,AmountNanos:amountNanos,TransactionFees:[]},{localConstruction:false})
+      const txnHash = result.submittedTransactionResponse?.TxnHashHex
+      if (!txnHash) throw new Error("Missing DeSo transaction hash")
+      await waitForTransactionFound(txnHash)
       rewardLock.current=false
       setRewardBusy(false)
-      setRewardMessage("Reward submitted to DeSo; verify transaction status.")
+      setRewardMessage("Reward transaction found on DeSo.")
     } catch (error) {
       rewardLock.current=false
       setRewardBusy(false)
@@ -770,6 +776,13 @@ export default function NotificationCenter({ language }: { language: ViaLanguage
     }
   }
 
+  async function refreshReplyCount(hash: string) {
+    try {
+      const response = await fetch(`/api/via/post?hash=${encodeURIComponent(hash)}`, { cache: "no-store" })
+      const data = response.ok ? await response.json() as PostResponse : null
+      if (data?.ok && data.post?.postHash === hash) setPostCache(current => ({ ...current, [hash]: data.post! }))
+    } catch { /* retain last confirmed count */ }
+  }
   async function toggleExpanded(item: NotificationItem, rowKey: string, expanded: boolean) {
     setCollapsedRows(current => ({ ...current, [rowKey]: expanded }))
     if (expanded) {
@@ -965,11 +978,11 @@ export default function NotificationCenter({ language }: { language: ViaLanguage
                 <button type="button" title={copy.close} aria-label={copy.close} onClick={() => void toggleExpanded(item, rowKey, expanded)} className="absolute right-0 top-0 grid size-9 place-items-center rounded-lg text-zinc-400 hover:bg-white/10"><span aria-hidden="true">×</span></button>
                 {post === undefined ? <p className="text-xs text-zinc-500">{copy.loading}</p> : post ? <>
                   <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 min-h-9 pr-10"><p className="min-w-0 break-words text-xs font-semibold text-zinc-300">@{post.username?.replace(/^@/, "") || shortKey(post.publicKey, copy.actor)}</p>{Number.isFinite(post.timestampNanos) && post.timestampNanos > 0 && Number.isFinite(new Date(post.timestampNanos / 1_000_000).getTime()) ? <time data-via-post-time dateTime={new Date(post.timestampNanos / 1_000_000).toISOString()} title={language === "Dutch" ? "Geplaatst op (lokale tijd)" : "Posted at (local time)"} className="text-xs tabular-nums text-zinc-400">{new Date(post.timestampNanos / 1_000_000).toLocaleString(language === "Dutch" ? "nl-NL" : language === "French" ? "fr-FR" : language === "Spanish" ? "es-ES" : language === "Chinese" ? "zh-CN" : language === "Hindi" ? "hi-IN" : "en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</time> : null}</div>
-                  {post.postExtraData ? <PostSource extra={post.postExtraData} /> : null}{post.body ? <>
+                  {post.postExtraData ? <PostSource extra={post.postExtraData} /> : null}{parseBlog(post.postExtraData) ? <BlogContent extra={post.postExtraData} ops={parseBlog(post.postExtraData)!} /> : post.body ? <>
                     <p id={`notification-body-${rowKey}`} className={`${expandedBodies[rowKey] ? "" : styles.bodyPreview} mt-0.5 whitespace-pre-wrap text-sm leading-5 text-zinc-200`}>{post.body}</p>
                     {post.body.length > 240 || post.body.split("\n").length > 5 ? <button type="button" className={styles.readMore} aria-expanded={Boolean(expandedBodies[rowKey])} aria-controls={`notification-body-${rowKey}`} onClick={() => setExpandedBodies(current => ({ ...current, [rowKey]: !current[rowKey] }))}>{expandedBodies[rowKey] ? BODY_LABELS[language].less : BODY_LABELS[language].more}</button> : null}
                   </> : null}
-                  {(attachments || expandedKey === rowKey) && post.imageUrls?.length ? <div className="mt-3 grid gap-2 sm:grid-cols-2">{post.imageUrls.map((url) => <img key={url} src={url} alt="" loading="lazy" className="max-h-72 w-full rounded-xl object-contain" />)}</div> : null}
+                  {(attachments || expandedKey === rowKey) && post.imageUrls?.length ? <div className="mt-3 grid gap-2 sm:grid-cols-2">{post.imageUrls.filter(url => !blogMediaUrls(parseBlog(post.postExtraData), post.postExtraData).has(url)).map((url) => <img key={url} src={url} alt="" loading="lazy" className="max-h-72 w-full rounded-xl object-contain" />)}</div> : null}
                   {(attachments || expandedKey === rowKey) && post.videoUrls?.length ? <div className="mt-3 space-y-2">{post.videoUrls.filter(url => { try { return new URL(url).protocol === "https:" } catch { return false } }).map(url => <PostVideo key={url} url={url} />)}</div> : null}
                   {post.RepostedPostEntryResponse && !post.RepostedPostEntryResponse.IsHidden ? <div className="mt-3 rounded-xl border border-emerald-500/30 p-3"><Link href={"/social?post="+encodeURIComponent(post.RepostedPostEntryResponse.PostHashHex)} className="text-sm text-emerald-300">@{post.RepostedPostEntryResponse.ProfileEntryResponse?.Username || shortKey(post.RepostedPostEntryResponse.PosterPublicKeyBase58Check,copy.actor)}</Link><p className="whitespace-pre-wrap break-words text-sm">{post.RepostedPostEntryResponse.Body}</p>{(attachments || expandedKey === rowKey) ? <>{(post.RepostedPostEntryResponse.ImageURLs ?? []).filter(url=>url.startsWith("https://")).map(url=><img key={url} src={url} alt="" loading="lazy" className="mx-auto max-h-[360px] max-w-full rounded-xl object-contain"/>)}{(post.RepostedPostEntryResponse.VideoURLs ?? []).filter(url=>url.startsWith("https://")).map(url=><PostVideo key={url} url={url}/>)}</> : null}</div> : null}                  {isCreatorPost && actorPublicKey === post.publicKey ? <><div data-via-post-actions className="mt-1 flex flex-wrap items-start gap-1 pt-1"><ScrollTopButton />
                     <button
@@ -980,7 +993,7 @@ export default function NotificationCenter({ language }: { language: ViaLanguage
                       aria-pressed={replyingTo === post.postHash}
                       className={`inline-flex h-9 min-w-9 items-center justify-center rounded-full border px-2 text-xs transition ${replyingTo === post.postHash ? "border-[#8fd4a9] bg-[#285f40] text-white" : "border-zinc-800 text-zinc-300 hover:border-[#8fd4a9] hover:text-white"}`}
                     >
-                      <MessageSquare className="h-4 w-4" />
+                      <MessageSquare className="h-4 w-4" />{typeof post.commentCount === "number" ? <span>{post.commentCount}</span> : null}
                     </button>
                     <RepostButton quotedPost={post} postHash={post.postHash} initialCount={0} variant="icon" />
                     <DiamondButton postHash={post.postHash} receiverPublicKey={post.publicKey} initialCount={post.diamondCount} variant="icon" />
@@ -1003,7 +1016,7 @@ export default function NotificationCenter({ language }: { language: ViaLanguage
                     </div>
                     {rewardMessage ? <p className="mt-2 text-[11px] text-zinc-400" role="status">{rewardMessage}</p> : null}
                   </div> : null}
-                  {replyingTo === post.postHash ? <div className="mt-3"><PostComposer parentStakeID={post.postHash} compact onDone={() => setReplyingTo(null)} /></div> : null}</> : null}
+                  {replyingTo === post.postHash ? <div className="mt-3"><PostComposer parentStakeID={post.postHash} compact onDone={() => { setReplyingTo(null); void refreshReplyCount(post.postHash) }} /></div> : null}</> : null}
                 </> : <p className="text-xs text-zinc-500">{copy.postUnavailable}</p>}
               </div> : expanded && destination ? <div className="mt-3 rounded-xl border border-zinc-800 bg-black/25 p-3 text-xs text-zinc-500">{destination}</div> : null}
             </div>

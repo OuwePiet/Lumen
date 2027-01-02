@@ -2,7 +2,7 @@
 import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
 import { viaModernIdentity, type ViaModernIdentityUser } from "./deso-identity-modern"
-import { acceptNFTTransfer, identity } from "deso-protocol"
+import { waitForTransactionFound, acceptNFTTransfer, identity } from "deso-protocol"
 type Edition={serialNumber:number;isPending:boolean;ownerPublicKey?:string}
 export default function NFTAcceptTransferControl({postHash,editions,showRejectLink=false}:{postHash:string;editions:Edition[];showRejectLink?:boolean}){
  const [session,setSession]=useState<ViaModernIdentityUser|null>(null); const [message,setMessage]=useState(""); const [busy,setBusy]=useState(false)
@@ -14,12 +14,15 @@ export default function NFTAcceptTransferControl({postHash,editions,showRejectLi
   lock.current=true;setBusy(true)
   const key=session.publicKey
   let submitting=false
-  const assertAccount=async()=>{if((await viaModernIdentity.currentUser())?.publicKey!==key||(await identity.snapshot()).currentUser?.publicKey!==key)throw new Error("Account changed")}
+  const assertAccount=async()=>{if((await identity.snapshot()).currentUser?.publicKey!==key)throw new Error("Account changed")}
   try{
    await assertAccount()
    setMessage("Preparing transfer directly with DeSo...")
    submitting=true
-   await acceptNFTTransfer({UpdaterPublicKeyBase58Check:key,NFTPostHashHex:postHash,SerialNumber:serialNumber,TransactionFees:[]},{localConstruction:false})
+   const result=await acceptNFTTransfer({UpdaterPublicKeyBase58Check:key,NFTPostHashHex:postHash,SerialNumber:serialNumber,TransactionFees:[]},{localConstruction:false})
+   const txnHash = result.submittedTransactionResponse?.TxnHashHex
+   if (!txnHash) throw new Error("Missing DeSo transaction hash")
+   await waitForTransactionFound(txnHash)
    setMessage("Submitted to DeSo. Refresh to verify ownership.")
   }catch{
    setMessage(submitting?"Submission outcome uncertain. Verify on DeSo before retrying.":"Transfer not submitted. Review account and permissions.")

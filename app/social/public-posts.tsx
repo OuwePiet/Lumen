@@ -5,6 +5,7 @@ import { MessageSquare } from "lucide-react"
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react"
 import { ChoiceId, defaultSocialFeedChoice, VIA_SOCIAL_FEED_EVENT, VIA_SOCIAL_FEED_STORAGE_KEY } from "./feed-choice"
 import PostComposer from "./post-composer"
+import { BlogContent, parseBlog, blogMediaUrls } from "./blog-content"
 import PostVideo from "./post-video"
 import PostSource from "../post-source"
 import LikeButton from "./like-button"
@@ -75,7 +76,9 @@ function linkedPostText(body: string) {
 
 function OriginalPost({ post }: { post: NonNullable<PublicPost["RepostedPostEntryResponse"]> }) {
   if (post.IsHidden) return null
-  return <section className="mt-3 rounded-xl border border-zinc-700 p-3"><Link href={"/profile/" + encodeURIComponent(post.PosterPublicKeyBase58Check)} className="text-sm font-semibold text-[#9adbb2]">{post.ProfileEntryResponse?.Username ? "@" + post.ProfileEntryResponse.Username : shortPublicKey(post.PosterPublicKeyBase58Check)}</Link><p data-via-user-content className="mt-2 whitespace-pre-wrap break-words text-sm">{linkedPostText(post.Body || "")}</p>{(post.ImageURLs ?? []).map(safeHttps).filter((url): url is string => Boolean(url)).map((url,i) => <img key={i} src={url} alt="DeSo post media" loading="lazy" className="mt-2 via-social-post-photo max-h-[32rem] w-full rounded-xl object-contain" />)}{(post.VideoURLs ?? []).map(safeHttps).filter((url): url is string => Boolean(url)).map((url,i) => <PostVideo key={i} url={url} />)}<Link href={"/social?post=" + encodeURIComponent(post.PostHashHex)} className="text-xs text-[#9adbb2]">Open original post</Link></section>
+  const blog = parseBlog(post.PostExtraData)
+  const blogImages = blogMediaUrls(blog, post.PostExtraData)
+  return <section className="mt-3 rounded-xl border border-zinc-700 p-3"><Link href={"/profile/" + encodeURIComponent(post.PosterPublicKeyBase58Check)} className="text-sm font-semibold text-[#9adbb2]">{post.ProfileEntryResponse?.Username ? "@" + post.ProfileEntryResponse.Username : shortPublicKey(post.PosterPublicKeyBase58Check)}</Link>{blog ? <BlogContent extra={post.PostExtraData} ops={blog} /> : <p data-via-user-content className="mt-2 whitespace-pre-wrap break-words text-sm">{linkedPostText(post.Body || "")}</p>}{(post.ImageURLs ?? []).map(safeHttps).filter((url): url is string => Boolean(url) && !blogImages.has(url)).map((url,i) => <img key={i} src={url} alt="DeSo post media" loading="lazy" className="mt-2 via-social-post-photo max-h-[32rem] w-full rounded-xl object-contain" />)}{(post.VideoURLs ?? []).map(safeHttps).filter((url): url is string => Boolean(url)).map((url,i) => <PostVideo key={i} url={url} />)}<Link href={"/social?post=" + encodeURIComponent(post.PostHashHex)} className="text-xs text-[#9adbb2]">Open original post</Link></section>
 }
 
 function postTime(timestampNanos: number) {
@@ -453,6 +456,8 @@ export default function PublicPosts({ initialPost, bookmarkHashes }: { initialPo
             const isReplying = replyingTo === post.postHash
             const totalReposts = post.repostCount + post.quoteRepostCount
             const isOwnPost = session?.publicKey === post.publicKey
+            const blog = parseBlog(post.postExtraData)
+            const blogImages = blogMediaUrls(blog, post.postExtraData)
             const options = pollOptions(post.postExtraData)
             const postedViaVIA = post.postExtraData?.ViaClient === "viadeso.online"
             const username = typeof post.username === "string" ? post.username.trim().replace(/^@/, "") : ""
@@ -475,15 +480,15 @@ export default function PublicPosts({ initialPost, bookmarkHashes }: { initialPo
                   {post.isNft ? <span className="rounded-full border border-[#8fd4a9]/35 px-2.5 py-1 text-[11px] text-[#9adbb2]">NFT</span> : null}
                 </div>
 
-                {post.body ? <div className="mt-3 min-w-0">
+                {blog ? <BlogContent extra={post.postExtraData} ops={blog} /> : post.body ? <div className="mt-3 min-w-0">
                   <p data-via-user-content className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-sm leading-6 text-zinc-200">{linkedPostText(post.body.length > 420 && !expandedPosts[post.postHash] ? `${post.body.slice(0, 420).trimEnd()}…` : post.body)}</p>
                   {post.body.length > 420 ? <button type="button" onClick={() => setExpandedPosts((current) => ({ ...current, [post.postHash]: !current[post.postHash] }))} aria-expanded={Boolean(expandedPosts[post.postHash])} className="mt-1 text-sm font-semibold text-[#9adbb2] hover:underline">{expandedPosts[post.postHash] ? "Minder tonen" : "Lees verder …"}</button> : null}
                 </div> : post.RepostedPostEntryResponse ? null : <p className="mt-3 text-sm text-zinc-500">Media post</p>}
                 {postedViaVIA ? <PostSource extra={post.postExtraData} reply={Boolean(post.parentStakeID)} /> : null}
 
-                {images.length ? (
+                {images.some(url => !blogImages.has(url)) ? (
                   <div className="mt-4 grid gap-2 sm:grid-cols-2">
-                    {images.map((url, index) => <img key={`${post.postHash}-image-${index}`} src={url} alt="DeSo post media" loading="lazy" className="via-social-post-photo max-h-[32rem] w-full rounded-xl object-contain" />)}
+                    {images.filter(url => !blogImages.has(url)).map((url, index) => <img key={`${post.postHash}-image-${index}`} src={url} alt="DeSo post media" loading="lazy" className="via-social-post-photo max-h-[32rem] w-full rounded-xl object-contain" />)}
                   </div>
                 ) : null}
 
@@ -520,7 +525,7 @@ export default function PublicPosts({ initialPost, bookmarkHashes }: { initialPo
                   <div className="flex items-center justify-between"><strong className="text-sm">DeSo replies</strong><button type="button" onClick={() => { setReplyingTo(null); setReplyParent(null) }} aria-label="Close replies">×</button></div>
                   {commentsBusy ? <p>Loading replies…</p> : commentsError ? <p role="alert">DeSo replies unavailable. <button type="button" onClick={() => setCommentsRefresh(n => n + 1)}>Retry</button></p> : commentPosts.length === 0 ? <p>No replies returned by DeSo.</p> : commentPosts.map(comment => <div key={comment.postHash} className="rounded-lg border border-zinc-800 p-2 text-sm"><p className="text-zinc-400">{comment.username ? `@${comment.username}` : shortPublicKey(comment.publicKey)}</p><p className="whitespace-pre-wrap break-words">{linkedPostText(comment.body)}</p><PostSource extra={comment.postExtraData} reply />{comment.comments?.map(child => <div key={child.postHash} className="ml-4 mt-2 border-l border-zinc-700 pl-3"><p className="text-zinc-400">{child.username ? `@${child.username}` : shortPublicKey(child.publicKey)}</p><p className="whitespace-pre-wrap break-words">{linkedPostText(child.body)}</p><PostSource extra={child.postExtraData} reply /><div className="mt-2 flex flex-wrap items-start gap-2"><button type="button" onClick={() => setReplyParent(child.postHash)}>Reply</button>{session ? <><RepostButton postHash={child.postHash} initialCount={child.repostCount + child.quoteRepostCount} variant="icon" />{child.publicKey ? <DiamondButton postHash={child.postHash} receiverPublicKey={child.publicKey} initialCount={child.diamondCount} variant="icon" /> : <span>Diamonds · {child.diamondCount}</span>}<LikeButton postHash={child.postHash} initialCount={child.likeCount} initialLiked={child.isLikedByReader} variant="icon" /><ReplyExtraActions reply={child} /><ScrollTopButton /></> : <><button type="button" title="Repost (DeSo login required)" onClick={() => setActionLoginPost(child.postHash)}>Repost · {child.repostCount + child.quoteRepostCount}</button><button type="button" title="Diamond (DeSo login required)" onClick={() => setActionLoginPost(child.postHash)}>Diamond · {child.diamondCount}</button><button type="button" title="Like (DeSo login required)" onClick={() => setActionLoginPost(child.postHash)}>Like · {child.likeCount}</button><ReplyExtraActions reply={child} /><ScrollTopButton /></>}<ReplyLoginNotice replyHash={child.postHash} /></div></div>)}<div className="flex flex-wrap items-start gap-2"><button type="button" onClick={() => setReplyParent(comment.postHash)}>Reply</button>{session ? <><RepostButton postHash={comment.postHash} initialCount={comment.repostCount + comment.quoteRepostCount} variant="icon" />{comment.publicKey ? <DiamondButton postHash={comment.postHash} receiverPublicKey={comment.publicKey} initialCount={comment.diamondCount} variant="icon" /> : <span>Diamonds · {comment.diamondCount}</span>}<LikeButton postHash={comment.postHash} initialCount={comment.likeCount} initialLiked={comment.isLikedByReader} variant="icon" /><ReplyExtraActions reply={comment} /><ScrollTopButton /></> : <><button type="button" title="Repost (DeSo login required)" onClick={() => setActionLoginPost(comment.postHash)}>Repost · {comment.repostCount + comment.quoteRepostCount}</button><button type="button" title="Diamond (DeSo login required)" onClick={() => setActionLoginPost(comment.postHash)}>Diamond · {comment.diamondCount}</button><button type="button" title="Like (DeSo login required)" onClick={() => setActionLoginPost(comment.postHash)}>Like · {comment.likeCount}</button><ReplyExtraActions reply={comment} /><ScrollTopButton /></>}<ReplyLoginNotice replyHash={comment.postHash} /></div></div>)}
                   <button type="button" onClick={() => setCommentsRefresh(n => n + 1)} disabled={commentsBusy}>Refresh replies</button>
-                  {session ? <PostComposer key={replyParent ?? post.postHash} parentStakeID={replyParent ?? post.postHash} compact onCancel={() => setReplyParent(null)} onDone={() => setReplyParent(null)} /> : <p>Sign in with DeSo to reply.</p>}
+                  {session ? <PostComposer key={replyParent ?? post.postHash} parentStakeID={replyParent ?? post.postHash} compact onCancel={() => setReplyParent(null)} onDone={() => { setReplyParent(null); setCommentsRefresh(value => value + 1); void loadPosts() }} /> : <p>Sign in with DeSo to reply.</p>}
                 </section> : null}
               </article>
             )

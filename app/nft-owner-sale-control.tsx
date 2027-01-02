@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { viaModernIdentity, type ViaModernIdentityUser } from "./deso-identity-modern"
 
-import { updateNFT, transferNFT, burnNFT, identity } from "deso-protocol"
+import { waitForTransactionFound, updateNFT, transferNFT, burnNFT, identity } from "deso-protocol"
 
 type OwnerEdition = {
   serialNumber: number
@@ -78,7 +78,7 @@ export default function NFTOwnerSaleControl({ postHash, editions, hasUnlockable 
     if(sale&&(minimum===null||price===null)){setMessage("Enter valid sale prices.");return}
     lock.current=true;setStatus("preparing");setFeeNanos(null);pendingMode.current=mode
     let submitting=false
-    const assertAccount=async()=>{if((await viaModernIdentity.currentUser())?.publicKey!==key||(await identity.snapshot()).currentUser?.publicKey!==key)throw new Error("Account changed")}
+    const assertAccount=async()=>{if((await identity.snapshot()).currentUser?.publicKey!==key)throw new Error("Account changed")}
     try{
       await assertAccount()
       setMessage("Preparing directly with DeSo...")
@@ -86,12 +86,15 @@ export default function NFTOwnerSaleControl({ postHash, editions, hasUnlockable 
       await assertAccount()
       submitting=true;setStatus("submitting")
       const opts={localConstruction:false}
-      const {constructedTransactionResponse:tx}=sale
+      const result=sale
         ?await updateNFT({...common,UpdaterPublicKeyBase58Check:key,IsForSale:mode!=="remove",MinBidAmountNanos:minimum??0,IsBuyNow:buy,BuyNowPriceNanos:price??0},opts)
         :mode==="transfer"
           ?await transferNFT({...common,SenderPublicKeyBase58Check:key,ReceiverPublicKeyBase58Check:receiver},opts)
           :await burnNFT({...common,UpdaterPublicKeyBase58Check:key},opts)
-      setFeeNanos(tx.FeeNanos)
+      const txnHash = result.submittedTransactionResponse?.TxnHashHex
+      if (!txnHash) throw new Error("Missing DeSo transaction hash")
+      await waitForTransactionFound(txnHash)
+      setFeeNanos(result.constructedTransactionResponse.FeeNanos)
       setStatus("done");setMessage("Submitted to DeSo. Refresh to verify.")
     }catch{setStatus("error");setMessage(submitting?"Submission uncertain. Verify on DeSo before retrying.":"Transaction not submitted. Review account and permissions.")}
     finally{lock.current=false;pendingMode.current=null}

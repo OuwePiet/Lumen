@@ -1,7 +1,7 @@
 "use client"
 import {useEffect,useRef,useState} from "react"
 import {identity,getAccessGroupInfo,getAccessGroupMemberInfo,removeAccessGroupMembers} from "deso-protocol"
-import {viaModernIdentity} from "../deso-identity-modern"
+
 import type {ViaLanguage} from "../via-local-settings"
 type Group=Awaited<ReturnType<typeof getAccessGroupInfo>>
 const node={nodeURI:"https://node.deso.org"}
@@ -9,7 +9,7 @@ const labels:Record<ViaLanguage,string[]>={Dutch:["Lid verwijderen","Dit verwijd
 export default function ViaGroupRemove({group,publicKey,memberKey,language,onRemoved}:{group:Group;publicKey:string;memberKey:string;language:ViaLanguage;onRemoved:()=>void}){
  const t=labels[language];const [open,setOpen]=useState(false);const [busy,setBusy]=useState(false);const [quote,setQuote]=useState<{params:Parameters<typeof removeAccessGroupMembers>[0]}|null>(null);const [status,setStatus]=useState("");const lock=useRef(false);const alive=useRef(true)
  useEffect(()=>{alive.current=true;return()=>{alive.current=false}},[])
- const assertAccount=async()=>{if(!alive.current||group.AccessGroupOwnerPublicKeyBase58Check!==publicKey||memberKey===publicKey||(await viaModernIdentity.currentUser())?.publicKey!==publicKey||(await identity.snapshot()).currentUser?.publicKey!==publicKey||!alive.current)throw Error("ACCOUNT_CHANGED")}
+ const assertAccount=async()=>{if(!alive.current||group.AccessGroupOwnerPublicKeyBase58Check!==publicKey||memberKey===publicKey||(await identity.snapshot()).currentUser?.publicKey!==publicKey||!alive.current)throw Error("ACCOUNT_CHANGED")}
  const checkMember=async()=>{const g=await getAccessGroupInfo({AccessGroupOwnerPublicKeyBase58Check:publicKey,AccessGroupKeyName:group.AccessGroupKeyName},node);if(g.AccessGroupPublicKeyBase58Check!==group.AccessGroupPublicKeyBase58Check)throw Error("GROUP_CHANGED");const m=await getAccessGroupMemberInfo({AccessGroupOwnerPublicKeyBase58Check:publicKey,AccessGroupKeyName:group.AccessGroupKeyName,AccessGroupMemberPublicKeyBase58Check:memberKey},node);if(m.AccessGroupMemberPublicKeyBase58Check!==memberKey)throw Error("MEMBER_CHANGED");return m}
  const prepare=async()=>{if(lock.current)return;lock.current=true;setBusy(true);setStatus("");try{await assertAccount();const m=await checkMember();await assertAccount();const params:Parameters<typeof removeAccessGroupMembers>[0]={AccessGroupOwnerPublicKeyBase58Check:publicKey,AccessGroupKeyName:group.AccessGroupKeyName,AccessGroupMemberList:[{AccessGroupMemberPublicKeyBase58Check:memberKey,AccessGroupMemberKeyName:m.AccessGroupMemberKeyName,EncryptedKey:""}],TransactionFees:[],ExtraData:{}};await assertAccount();setQuote({params})}catch{if(alive.current)setStatus(t[6])}finally{lock.current=false;if(alive.current)setBusy(false)}}
  const submit=async()=>{if(lock.current||!quote)return;const tx=quote;lock.current=true;setBusy(true);setQuote(null);try{await assertAccount();await checkMember();await assertAccount();await removeAccessGroupMembers(tx.params,{localConstruction:false});if(alive.current){setStatus(t[5]);onRemoved()}}catch{if(alive.current)setStatus(t[6])}finally{lock.current=false;if(alive.current)setBusy(false)}}

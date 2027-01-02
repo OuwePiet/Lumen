@@ -5,7 +5,7 @@ import { mintCost } from "./mint-cost"
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react"
 import { viaModernIdentity, type ViaModernIdentityUser } from "../deso-identity-modern"
 
-import { createNFT, identity } from "deso-protocol"
+import { waitForTransactionFound, createNFT, identity } from "deso-protocol"
 
 type MintQuote = {
   resolved?: boolean
@@ -134,7 +134,7 @@ const visibleCostBoundaryNanos = result?.resolved ? sumKnownNanos(result.quote?.
     return {UpdaterPublicKeyBase58Check:key,NFTPostHashHex:postHash.trim(),NumCopies:Number(copies),HasUnlockable:unlockable,IsForSale:forSale,MinBidAmountNanos:forSale?Number(minBid):0,NFTRoyaltyToCreatorBasisPoints:Number(creatorRoyalty),NFTRoyaltyToCoinBasisPoints:Number(coinRoyalty),IsBuyNow:forSale&&buyNow,BuyNowPriceNanos:forSale&&buyNow?Number(buyNowPrice):0,AdditionalDESORoyaltiesMap:{},AdditionalCoinRoyaltiesMap:{},TransactionFees:[]}
   }
   async function assertMintAccount(key:string){
-    if((await viaModernIdentity.currentUser())?.publicKey!==key||(await identity.snapshot()).currentUser?.publicKey!==key)throw new Error("Account changed")
+    if((await identity.snapshot()).currentUser?.publicKey!==key)throw new Error("Account changed")
   }
   async function requestPreflight(){
     if(!valid||!session||requestInFlight.current||mintLock.current)return
@@ -166,6 +166,7 @@ const visibleCostBoundaryNanos = result?.resolved ? sumKnownNanos(result.quote?.
       const response=await createNFT(params,{localConstruction:false})
       const hash=response.submittedTransactionResponse?.TxnHashHex
       if(!hash||!/^[a-f0-9]{64}$/i.test(hash))throw Error("Missing transaction hash")
+      await waitForTransactionFound(hash)
       setReceipt({hash,postHash:params.NFTPostHashHex,key,original:original?.hash===params.NFTPostHashHex&&original.key===key?original.file:null})
       setMintStatus("done");setMintMessage("NFT mint submitted to DeSo. Refresh to verify.")
     }catch{setMintStatus("error");setMintMessage(submitting?"Submission uncertain. Verify on DeSo before retrying.":"Mint not submitted. Check the active DeSo account.")}

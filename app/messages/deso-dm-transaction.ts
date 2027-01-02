@@ -1,6 +1,6 @@
 import {sendDMMessage,identity,checkPartyAccessGroups} from "deso-protocol"
 import {replyExtraData} from "./via-rich-metadata"
-import {viaModernIdentity} from "../deso-identity-modern"
+
 
 type AccessGroup = {
   OwnerPublicKeyBase58Check?: string
@@ -43,7 +43,7 @@ export async function sendViaDMTransaction(sender: AccessGroup, recipient: Acces
   if (!complete(sender) || !complete(recipient) || !encryptedMessage) throw new Error("Incomplete DeSo DM transaction data.")
 
   const key=sender.OwnerPublicKeyBase58Check
-  const assertAccount=async()=>{if((await viaModernIdentity.currentUser())?.publicKey!==key||(await identity.snapshot()).currentUser?.publicKey!==key)throw new Error("ACCOUNT_CHANGED")}
+  const assertAccount=async()=>{if((await identity.snapshot()).currentUser?.publicKey!==key)throw new Error("ACCOUNT_CHANGED")}
   await assertAccount()
   return await sendDMMessage({
     SenderAccessGroupOwnerPublicKeyBase58Check:key,
