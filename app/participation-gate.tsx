@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import {useUI} from "./via-ui"
 import { useEffect, useState } from "react"
 import { viaModernIdentity, type ViaModernIdentityUser } from "./deso-identity-modern"
 
@@ -20,6 +21,7 @@ export default function ParticipationGate({
   text = "You can keep looking around without logging in. Posting and other public participation open through DeSo Identity.",
   compact = false,
 }: ParticipationGateProps) {
+  const {ui}=useUI()
   const [session, setSession] = useState<ViaModernIdentityUser | null>(null)
   const [status, setStatus] = useState<"idle" | "waiting" | "blocked">("idle")
 
@@ -41,7 +43,7 @@ export default function ParticipationGate({
 
   return (
     <aside
-      aria-label="DeSo login"
+      aria-label={ui("signin")+" · DeSo"}
       style={{
         marginTop: compact ? 12 : 20,
         border: "1px solid rgba(143,212,169,.32)",
@@ -64,16 +66,16 @@ export default function ParticipationGate({
           onClick={() => void openDeSoIdentity()}
           style={{ border: "1px solid rgba(143,212,169,.42)", borderRadius: 10, padding: "8px 12px", color: "#9adbb2", background: "transparent", fontWeight: 650, fontSize: 13, cursor: "pointer" }}
         >
-          {session ? "Change DeSo account" : "Continue through DeSo"}
+          {ui("signin")} · DeSo
         </button>
         <Link href="/discover" style={{ border: "1px solid rgba(113,130,120,.42)", borderRadius: 10, padding: "8px 12px", color: "#c2cbc6", textDecoration: "none", fontWeight: 650, fontSize: 13 }}>
-          Keep exploring
+          {ui("look")}
         </Link>
       </div>
       {status === "waiting" ? <p style={{ margin: "10px 0 0", color: "#9adbb2", fontSize: 12 }}>Waiting for DeSo Identity…</p> : null}
       {status === "blocked" ? <p role="status" style={{ margin: "10px 0 0", color: "#d7b98e", fontSize: 12 }}>DeSo Identity could not complete the login. Try again.</p> : null}
       <p style={{ margin: "10px 0 0", color: "#7f8c85", fontSize: 11, lineHeight: 1.45 }}>
-        DeSo Identity manages account authorization and transaction signing.
+        {ui("secure")}
       </p>
     </aside>
   )
