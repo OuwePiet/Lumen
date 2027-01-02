@@ -44,9 +44,9 @@ const hubLink = {
 } as const
 
 export default function CollectionHub({ children }: { children: ReactNode }) {
-  const {ui}=useUI()
+  const {ui,locale}=useUI()
   const [tab, setTab] = useState<"browse" | "mint">("browse")
-  const [category, setCategory] = useState("")
+  const [selectedCategory, setCategory] = useState("")
   const [language, setLanguage] = useState<ViaLanguage>("English")
 
   useEffect(() => {
@@ -57,7 +57,8 @@ export default function CollectionHub({ children }: { children: ReactNode }) {
   }, [])
 
   const t = COPY[language] ?? COPY.English!
-  const categories = language === "Dutch" ? ["Fotografie","Kunst","Muziek","Film & Video","Boeken","3D & VR","AI-creaties","Certificaten","Toegangsbewijzen","Collecties","Cadeaus","Erfgoed"] : ["Photography","Art","Music","Film & Video","Books","3D & VR","AI creations","Certificates","Access passes","Collections","Gifts","Heritage"]
+  const categoryRows: Record<string,string> = {"fr":"Photographie|Art|Musique|Film et vidéo|Livres|3D & VR|Créations IA|Certificats|Billets d’accès|Collections|Cadeaux|Patrimoine","es":"Fotografía|Arte|Música|Cine y vídeo|Libros|3D & VR|Creaciones IA|Certificados|Entradas|Colecciones|Regalos|Patrimonio","zh":"摄影|艺术|音乐|电影与视频|书籍|3D & VR|AI 创作|证书|通行证|收藏|礼物|遗产","hi":"फ़ोटोग्राफ़ी|कला|संगीत|फ़िल्म और वीडियो|पुस्तकें|3D & VR|AI रचनाएँ|प्रमाणपत्र|प्रवेश पास|संग्रह|उपहार|विरासत","ta":"புகைப்படம்|கலை|இசை|திரைப்படம் & காணொளி|புத்தகங்கள்|3D & VR|AI படைப்புகள்|சான்றிதழ்கள்|நுழைவுச் சீட்டுகள்|தொகுப்புகள்|பரிசுகள்|பாரம்பரியம்","te":"ఫోటోగ్రఫీ|కళ|సంగీతం|చలనచిత్రం & వీడియో|పుస్తకాలు|3D & VR|AI సృష్టులు|ధృవపత్రాలు|ప్రవేశ పాసులు|సేకరణలు|బహుమతులు|వారసత్వం","bn":"ফটোগ্রাফি|শিল্প|সংগীত|চলচ্চিত্র ও ভিডিও|বই|3D & VR|AI সৃষ্টি|সনদ|প্রবেশপত্র|সংগ্রহ|উপহার|ঐতিহ্য","mr":"छायाचित्रण|कला|संगीत|चित्रपट व व्हिडिओ|पुस्तके|3D & VR|AI निर्मिती|प्रमाणपत्रे|प्रवेशपत्रे|संग्रह|भेटवस्तू|वारसा","gu":"ફોટોગ્રાફી|કલા|સંગીત|ફિલ્મ અને વિડિયો|પુસ્તકો|3D & VR|AI રચનાઓ|પ્રમાણપત્રો|પ્રવેશ પાસ|સંગ્રહો|ભેટો|વારસો","kn":"ಛಾಯಾಗ್ರಹಣ|ಕಲೆ|ಸಂಗೀತ|ಚಲನಚಿತ್ರ ಮತ್ತು ವಿಡಿಯೋ|ಪುಸ್ತಕಗಳು|3D & VR|AI ಸೃಷ್ಟಿಗಳು|ಪ್ರಮಾಣಪತ್ರಗಳು|ಪ್ರವೇಶ ಪತ್ರಗಳು|ಸಂಗ್ರಹಗಳು|ಉಡುಗೊರೆಗಳು|ಪರಂಪರೆ","ml":"ഫോട്ടോഗ്രഫി|കല|സംഗീതം|സിനിമയും വീഡിയോയും|പുസ്തകങ്ങൾ|3D & VR|AI സൃഷ്ടികൾ|സർട്ടിഫിക്കറ്റുകൾ|പ്രവേശന പാസുകൾ|ശേഖരങ്ങൾ|സമ്മാനങ്ങൾ|പൈതൃകം","pa":"ਫੋਟੋਗ੍ਰਾਫੀ|ਕਲਾ|ਸੰਗੀਤ|ਫ਼ਿਲਮ ਅਤੇ ਵੀਡੀਓ|ਕਿਤਾਬਾਂ|3D & VR|AI ਰਚਨਾਵਾਂ|ਸਰਟੀਫਿਕੇਟ|ਦਾਖਲਾ ਪਾਸ|ਸੰਗ੍ਰਹਿ|ਤੋਹਫ਼ੇ|ਵਿਰਾਸਤ"}
+  const categories = categoryRows[locale]?.split("|") ?? (language === "Dutch" ? ["Fotografie","Kunst","Muziek","Film & Video","Boeken","3D & VR","AI-creaties","Certificaten","Toegangsbewijzen","Collecties","Cadeaus","Erfgoed"] : ["Photography","Art","Music","Film & Video","Books","3D & VR","AI creations","Certificates","Access passes","Collections","Gifts","Heritage"])
 
   return (
     <section className="via-modern-panel via-collection-modern" style={{ maxWidth: 1480, margin: "0 auto", padding: "10px clamp(10px, 2vw, 20px) 0" }} aria-label={t.navLabel}>
@@ -65,7 +66,7 @@ export default function CollectionHub({ children }: { children: ReactNode }) {
         <h1 style={{ display: "flex", alignItems: "center", gap: 2, margin: "0 0 4px", color: "#f1f6f3", fontSize: "clamp(20px,3vw,26px)", lineHeight: 1.08 }}><img src="/via-logo-menu-transparent.png" alt="VIA" style={{width:100,height:52,objectFit:"contain"}} />deeds</h1>
         <p style={{ margin: "0 0 8px", color: "#b3beb8", fontSize: 14, lineHeight: 1.55 }}>{t.intro}</p>
         {tab === "mint" && <div className="via-super-nft-categories" aria-label={language === "Dutch" ? "NFT-categorieen" : "NFT categories"}>
-          {categories.map((category) => <button key={category} type="button" onClick={() => setCategory(category)} className="via-super-nft-category">{category}</button>)}
+          {categories.map((category) => <button key={category} type="button" onClick={() => setCategory(category)} aria-pressed={category === selectedCategory} className="via-super-nft-category">{category}</button>)}
         </div>}
         <p style={{color:"#b3beb8",fontSize:13,margin:"10px 0"}}>{ui("terms")} — DeSo SDK 3.4.1</p>
         <nav className="via-collection-hub-nav" style={{ display: "flex", flexWrap: "wrap", gap: 6 }} aria-label={t.navLabel}>
@@ -86,7 +87,7 @@ export default function CollectionHub({ children }: { children: ReactNode }) {
           }
         `}</style>
       </div>
-    <div hidden={tab !== "mint"} className="mt-3"><MintFlow category={category} /></div><div hidden={tab !== "browse"}>{children}</div>
+    <div hidden={tab !== "mint"} className="mt-3"><MintFlow category={selectedCategory} /></div><div hidden={tab !== "browse"}>{children}</div>
     </section>
   )
 }
