@@ -3,22 +3,9 @@
 import { useEffect, useState } from "react"
 import { readViaLocalSettings, VIA_SETTINGS_EVENT, type ViaLanguage } from "./via-local-settings"
 
-type CityItem = {
-  city: string
-  country: string
-  imageUrl: string | null
-  descriptionUrl: string | null
-  title: string | null
-  artist: string | null
-  license: string | null
-  seasonal: boolean
-}
+import { getFeaturedCities } from "../lib/via/featured-cities"
 
-type CityResponse = {
-  month?: string
-  source?: string
-  items?: CityItem[]
-}
+type CityItem = ReturnType<typeof getFeaturedCities>["items"][number]
 
 type ActiveSponsor = {
   slot: number
@@ -240,16 +227,7 @@ const sponsorCopy: Record<ViaLanguage | "Hindi", SponsorCopy> = {
   },
 }
 
-const FEATURED_CACHE_KEY = "via:featured-cities:v1"
-
-const fallbackCities: CityItem[] = [
-  { city: "Tokyo", country: "Japan", imageUrl: null, descriptionUrl: null, title: null, artist: null, license: null, seasonal: false },
-  { city: "Lagos", country: "Nigeria", imageUrl: null, descriptionUrl: null, title: null, artist: null, license: null, seasonal: false },
-  { city: "São Paulo", country: "Brazil", imageUrl: null, descriptionUrl: null, title: null, artist: null, license: null, seasonal: false },
-  { city: "Sydney", country: "Australia", imageUrl: null, descriptionUrl: null, title: null, artist: null, license: null, seasonal: false },
-]
-
-export default function ViaFeatured({ initialItems = fallbackCities }: { initialItems?: CityItem[] }) {
+export default function ViaFeatured({ initialItems }: { initialItems: CityItem[] }) {
   const [items, setItems] = useState<CityItem[]>(initialItems)
   const [sponsorOpen, setSponsorOpen] = useState(false)
   const [activeSponsors, setActiveSponsors] = useState<ActiveSponsor[]>([])
@@ -266,42 +244,17 @@ export default function ViaFeatured({ initialItems = fallbackCities }: { initial
   }, [])
 
   useEffect(() => {
-    try {
-      const cached = JSON.parse(window.sessionStorage.getItem(FEATURED_CACHE_KEY) || "null") as CityResponse | null
-      if (Array.isArray(cached?.items) && cached.items.length === 4) {
-        setItems(cached.items)
-        cached.items.forEach((item) => {
-          if (!item.imageUrl) return
-          const image = new Image()
-          image.decoding = "async"
-          image.src = item.imageUrl
-        })
-      }
-    } catch {
-      // Keep the fixed card layer visible while fresh city data is fetched.
+    const refresh = () => {
+      const next = getFeaturedCities().items
+      setItems(previous => previous[0]?.city === next[0].city ? previous : next)
     }
-
-    const controller = new AbortController()
-    void fetch("/api/via/featured-cities", {
-      cache: "force-cache",
-      signal: controller.signal,
-      headers: { Accept: "application/json" },
-    })
-      .then(async (response) => response.ok ? (await response.json()) as CityResponse : null)
-      .then((data) => {
-        if (Array.isArray(data?.items) && data.items.length === 4) {
-          data.items.forEach((item) => {
-            if (!item.imageUrl) return
-            const image = new Image()
-            image.decoding = "async"
-            image.src = item.imageUrl
-          })
-          setItems(data.items)
-          try { window.sessionStorage.setItem(FEATURED_CACHE_KEY, JSON.stringify(data)) } catch {}
-        }
-      })
-      .catch(() => undefined)
-    return () => controller.abort()
+    refresh()
+    const timer = window.setInterval(refresh, 60000)
+    document.addEventListener("visibilitychange", refresh)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener("visibilitychange", refresh)
+    }
   }, [])
 
   useEffect(() => {
@@ -555,11 +508,15 @@ function CityCard({ item, copy }: { item: CityItem; copy: SponsorCopy }) {
       {item.imageUrl ? (
         <img src={item.imageUrl} alt={`${item.city}, ${item.country}`} loading="lazy" decoding="async" referrerPolicy="no-referrer" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
       ) : null}
-      <div aria-hidden="true" style={{ position: "absolute", inset: 0, background: item.imageUrl ? "linear-gradient(to top, rgba(5,15,11,.95) 0%, rgba(5,15,11,.55) 55%, rgba(16,185,129,.15) 100%)" : "radial-gradient(circle at 70% 25%, rgba(143,212,169,.12), transparent 44%)" }} />
+      <div aria-hidden="true" style={{ position: "absolute", inset: 0, background: item.imageUrl ? "linear-gradient(to top, rgba(5,15,11,.95) 0%, rgba(5,15,11,.34) 48%, rgba(16,185,129,.04) 100%)" : "radial-gradient(circle at 70% 25%, rgba(143,212,169,.12), transparent 44%)" }} />
       <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", justifyContent: "flex-end", padding: "12px 13px" }}>
         <span style={eyebrow}>{item.seasonal ? copy.christmasCity : copy.worldCity}</span>
         <strong style={{ marginTop: "3px", color: "#f0f4f1", fontSize: "14px" }}>{item.city}</strong>
         <span style={{ marginTop: "1px", color: "#b7c1bb", fontSize: "9px" }}>{item.country}</span>
+        <small style={{ fontSize: "11px", marginTop: 4, color: "#fff", textShadow: "0 1px 3px #000" }}>
+          <a href={item.descriptionUrl} target="_blank" rel="noopener noreferrer" title={item.title} aria-label={copy.source + " " + item.city + " - " + item.artist} style={{textDecoration:"underline"}}>{item.artist}</a>
+          {" | "}{item.licenseUrl ? <a href={item.licenseUrl} target="_blank" rel="noopener noreferrer" style={{textDecoration:"underline"}}>{item.license}</a> : item.license}
+        </small>
       </div>
     </article>
   )

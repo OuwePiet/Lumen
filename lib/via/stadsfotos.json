@@ -1,0 +1,98 @@
+{
+  "Lagos": {
+    "imageUrl": "/via-steden/stad-2.jpg",
+    "descriptionUrl": "https://commons.wikimedia.org/wiki/File:Lagos_skyline_with_marina.jpg",
+    "title": "Lagos skyline with marina.jpg",
+    "artist": "kopee15",
+    "license": "Public domain",
+    "licenseUrl": null
+  },
+  "São Paulo": {
+    "imageUrl": "/via-steden/stad-3.jpg",
+    "descriptionUrl": "https://commons.wikimedia.org/wiki/File:Panorama_of_Sao_Paulo_from_Avenida_Santa_Catarina.jpg",
+    "title": "Panorama of Sao Paulo from Avenida Santa Catarina.jpg",
+    "artist": "Wilfredo Rodríguez (Wilfredor)",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "Mumbai": {
+    "imageUrl": "/via-steden/stad-5.jpg",
+    "descriptionUrl": "https://commons.wikimedia.org/wiki/File:Mumbai_Skyline_at_Night.jpg",
+    "title": "Mumbai Skyline at Night.jpg",
+    "artist": "Cididity Hat",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "Cape Town": {
+    "imageUrl": "/via-steden/stad-9.jpg",
+    "descriptionUrl": "https://commons.wikimedia.org/wiki/File:Cape_Town_Skyline_of_CBD_at_Dusk.jpg",
+    "title": "Cape Town Skyline of CBD at Dusk.jpg",
+    "artist": "SkyPixels",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "Paris": {
+    "imageUrl": "/via-steden/stad-7.jpg",
+    "descriptionUrl": "https://commons.wikimedia.org/wiki/File:Paris_Night.jpg",
+    "title": "Paris Night.jpg",
+    "artist": "Benh LIEU SONG",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "Tokyo": {
+    "imageUrl": "/via-steden/stad-0.jpg",
+    "descriptionUrl": "https://commons.wikimedia.org/wiki/File:Skyscrapers_of_Shinjuku_2009_January.jpg",
+    "title": "Skyscrapers of Shinjuku 2009 January.jpg",
+    "artist": "Morio",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
+  },
+  "Seoul": {
+    "imageUrl": "/via-steden/stad-4.jpg",
+    "descriptionUrl": "https://commons.wikimedia.org/wiki/File:%EC%A4%91%ED%99%94%EC%A0%84%EC%9D%98_%EB%82%AE.jpg",
+    "title": "중화전의 낮.jpg",
+    "artist": "Eunmi Park",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "Sydney": {
+    "imageUrl": "/via-steden/stad-6.jpg",
+    "descriptionUrl": "https://commons.wikimedia.org/wiki/File:Sydney_Opera_House_and_Harbour_Bridge_Dusk_(2)_2019-06-21.jpg",
+    "title": "Sydney Opera House and Harbour Bridge Dusk (2) 2019-06-21.jpg",
+    "artist": "Benh LIEU SONG (Flickr)",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "Mexico City": {
+    "imageUrl": "/via-steden/stad-8.jpg",
+    "descriptionUrl": "https://commons.wikimedia.org/wiki/File:Sobrevuelos_CDMX_HJ2A4913_(25514321687)_(cropped).jpg",
+    "title": "Sobrevuelos CDMX HJ2A4913 (25514321687) (cropped).jpg",
+    "artist": "Gobierno CDMX",
+    "license": "CC0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en"
+  },
+  "Amsterdam": {
+    "imageUrl": "/via-steden/stad-10.jpg",
+    "descriptionUrl": "https://commons.wikimedia.org/wiki/File:AMSTERDAM_HOLLAND_APRIL_2013_(8711705082).jpg",
+    "title": "AMSTERDAM HOLLAND APRIL 2013 (8711705082).jpg",
+    "artist": "calflier001",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0"
+  },
+  "Singapore": {
+    "imageUrl": "/via-steden/stad-11.jpg",
+    "descriptionUrl": "https://commons.wikimedia.org/wiki/File:Marina_Bay_Singapore-3499.jpg",
+    "title": "Marina Bay Singapore-3499.jpg",
+    "artist": "Bijay Chaurasia",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "New York": {
+    "imageUrl": "/via-steden/stad-1.jpg",
+    "descriptionUrl": "https://commons.wikimedia.org/wiki/File:View_of_Empire_State_Building_from_Rockefeller_Center_New_York_City_dllu_(cropped).jpg",
+    "title": "View of Empire State Building from Rockefeller Center New York City dllu (cropped).jpg",
+    "artist": "Dllu",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  }
+}
