@@ -18,7 +18,6 @@ import {
   readViaLocalSettings,
   saveViaLocalSettings,
   resetViaWorldLocale,
-  VIA_LANGUAGES,
   VIA_SETTINGS_EVENT,
   type ViaLanguage,
 } from "./via-local-settings"
@@ -84,14 +83,7 @@ const headerCopy: Record<ViaLanguage | "Hindi", HeaderCopy> = {
 const languageCodes: Record<ViaLanguage | "Hindi", string> = {
   Dutch: "NL", English: "EN", French: "FR", Spanish: "ES", Chinese: "中文", Hindi: "हिं",
 }
-const languageFlags: Record<ViaLanguage | "Hindi", string> = {
-  Dutch: "NL", English: "GB", French: "FR", Spanish: "ES", Chinese: "CN", Hindi: "IN",
-}
-
-function LanguageFlag({ language }: { language: ViaLanguage | "Hindi" }) {
-  const code = languageFlags[language].toLowerCase()
-  return <img src={`https://flagcdn.com/24x18/${code}.png`} width={24} height={18} alt="" aria-hidden="true" referrerPolicy="no-referrer" style={{ display: "block", width: "24px", height: "18px", objectFit: "cover", borderRadius: "2px" }} />
-}
+import LanguageFlag from "./via-language-flag"
 
 const pill = {
   minHeight: "38px",
@@ -332,11 +324,11 @@ export default function ViaSiteHeader() {
           {calendarLinks.map(([label, href]) => <Link key={href} href={href} style={{ ...pill, minHeight: 30,padding:"5px 10px",fontSize:12,fontWeight:600,letterSpacing:".01em",border:"1px solid rgba(153,188,143,.30)",background:"linear-gradient(155deg,rgba(57,101,70,.24),rgba(154,124,57,.09))",boxShadow:"inset 0 1px rgba(255,255,255,.08),0 2px 7px rgba(0,0,0,.13)" }}>{label}</Link>)}
           <div style={{ position: "relative" }}>
             <button type="button" style={{...styles.language,minHeight:30,padding:"4px 8px",border:"1px solid rgba(181,157,91,.4)",background:"linear-gradient(145deg,rgba(55,104,70,.3),rgba(151,119,54,.16))"}} aria-label="VIA taal en kalender vertalen" aria-expanded={languageOpen} onClick={() => setLanguageOpen(open => !open)}>
-              <LanguageFlag language={interfaceCodes.indexOf(uiLocale)>5?"Hindi":language} /><span>{uiLocale.toUpperCase()}</span>
+              <LanguageFlag code={uiLocale} /><span>{uiLocale.toUpperCase()}</span>
             </button>
             {languageOpen ? <div role="menu" aria-label={ui("interface")} style={{ ...styles.menu, top: "42px", width: 170, maxHeight:"48dvh",overflowY:"auto",zIndex: 220 }}>
               <button type="button" role="menuitem" onClick={() => { resetViaWorldLocale(); setLanguageOpen(false) }}>Auto</button>
-              {interfaceCodes.map((code,i) => <button key={code} type="button" lang={code} role="menuitemradio" aria-checked={code===uiLocale} data-via-language={code} onClick={()=>{selectInterface(code);setLanguageOpen(false)}} className={code===uiLocale?"is-active":""}><LanguageFlag language={VIA_LANGUAGES[i]??"Hindi"}/><span>{languageNames[i]}</span></button>)}
+              {interfaceCodes.map((code,i) => <button key={code} type="button" lang={code} role="menuitemradio" aria-checked={code===uiLocale} data-via-language={code} onClick={()=>{selectInterface(code);setLanguageOpen(false)}} className={code===uiLocale?"is-active":""}><LanguageFlag code={code}/><span>{languageNames[i]}</span></button>)}
             </div> : null}
           </div>
         </nav>
@@ -370,11 +362,11 @@ export default function ViaSiteHeader() {
           {/^\/(social|notifications|messages|discover|saved|profile|wallet|collection|nft|studio|my-via|communities|live|market|settings|drafts|wereldkalender|mijn-agenda)(\/|$)/.test(pathname) ? <ViaHeaderBalance publicKey={session?.publicKey} /> : null}
           <div className="via-site-header-language-wrap">
             <button type="button" onClick={() => setLanguageOpen((open) => !open)} style={styles.language} className={`via-site-header-language ${pathname === "/notifications" || pathname === "/radio" || pathname === "/messages" || pathname === "/profile" ? "via-site-header-language-notifications" : ""}`} aria-label={ui("interface")} aria-expanded={languageOpen}>
-              <span className="via-site-header-language-flag" aria-hidden="true"><LanguageFlag language={interfaceCodes.indexOf(uiLocale)>5?"Hindi":language} /></span><span className="via-site-header-language-code">{uiLocale.toUpperCase()}</span>
+              <span className="via-site-header-language-flag" aria-hidden="true"><LanguageFlag code={uiLocale} /></span><span className="via-site-header-language-code">{uiLocale.toUpperCase()}</span>
             </button>
             {languageOpen ? <div className="via-site-header-language-menu" role="menu" aria-label={ui("interface")}>
               <button type="button" role="menuitem" onClick={() => { resetViaWorldLocale(); setLanguageOpen(false) }}>Auto</button>
-              {interfaceCodes.map((code,i) => <button key={code} type="button" lang={code} role="menuitemradio" aria-checked={code===uiLocale} data-via-language={code} onClick={()=>{selectInterface(code);setLanguageOpen(false)}} className={code===uiLocale?"is-active":""}><LanguageFlag language={VIA_LANGUAGES[i]??"Hindi"}/><span>{languageNames[i]}</span></button>)}
+              {interfaceCodes.map((code,i) => <button key={code} type="button" lang={code} role="menuitemradio" aria-checked={code===uiLocale} data-via-language={code} onClick={()=>{selectInterface(code);setLanguageOpen(false)}} className={code===uiLocale?"is-active":""}><LanguageFlag code={code}/><span>{languageNames[i]}</span></button>)}
             </div> : null}
           </div>
 

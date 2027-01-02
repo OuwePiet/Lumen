@@ -1,6 +1,6 @@
 "use client"
-import {useUI,languageNames} from "../via-ui"
-import {LanguagePreferences} from "../via-reading-picker"
+import {useUI} from "../via-ui"
+import {LanguagePreferences,PublicationPicker} from "../via-reading-picker"
 
 import Link from "next/link"
 import { useEffect, useState } from "react"
@@ -9,23 +9,21 @@ import {
   readViaLocalSettings,
   saveViaLocalSettings,
   VIA_FEEDS,
-  VIA_LANGUAGES,
   VIA_STUDIO_DRAFT_KEY,
   type ViaFeed,
-  type ViaLanguage,
+  type PublicationLanguage,
 } from "../via-local-settings"
 
 const action = "inline-flex min-h-11 items-center justify-center rounded-[11px] border border-[#8fd4a9]/45 bg-transparent px-4 py-2 text-sm font-semibold text-[#9adbb2] transition-colors hover:border-[#8fd4a9]/70 hover:bg-[#0c1711]/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8fd4a9]/20"
 const quietAction = "inline-flex min-h-10 items-center rounded-[10px] border border-zinc-700/80 bg-transparent px-3 py-2 text-sm text-zinc-300 transition-colors hover:border-[#8fd4a9]/50 hover:text-[#9adbb2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8fd4a9]/15"
 const QUALITY_SHIELD_STORAGE_KEY = "via:notifications:quality-shield"
 
-const VIA_LANGUAGE_FLAGS: Record<ViaLanguage, string> = { Dutch: "🇳🇱", English: "🇬🇧", French: "🇫🇷", Spanish: "🇪🇸", Chinese: "🇨🇳", Hindi: "🇮🇳" }
 
 const selectClass = "min-h-11 w-full rounded-[10px] border border-zinc-700/80 bg-[#050807] px-3 py-2 text-sm text-zinc-100 outline-none focus:border-[#8fd4a9]/55 focus:ring-2 focus:ring-[#8fd4a9]/10"
 
 export function ViaSettingsContent({ embedded = false }: { embedded?: boolean }) {
   const {ui}=useUI()
-  const [language, setLanguage] = useState<ViaLanguage>(DEFAULT_VIA_SETTINGS.defaultLanguage)
+  const [language, setLanguage] = useState<PublicationLanguage>(DEFAULT_VIA_SETTINGS.defaultLanguage)
   const [feed, setFeed] = useState<ViaFeed>(DEFAULT_VIA_SETTINGS.defaultFeed)
   const [qualityShield, setQualityShield] = useState(false)
   const [status, setStatus] = useState("")
@@ -111,11 +109,7 @@ export function ViaSettingsContent({ embedded = false }: { embedded?: boolean })
           <p className="mt-2 text-sm leading-6 text-zinc-400">VIA Studio · {ui("local")}</p>
 
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
-            <label className="grid gap-2 text-sm font-semibold text-zinc-200">{ui("author")}
-              <select value={language} onChange={(event) => setLanguage(event.target.value as ViaLanguage)} className={selectClass}>
-                {VIA_LANGUAGES.map((item) => <option key={item} value={item}>{VIA_LANGUAGE_FLAGS[item]} {languageNames[VIA_LANGUAGES.indexOf(item)]}</option>)}
-              </select>
-            </label>
+            <PublicationPicker value={language} onChange={setLanguage}/>
             <label className="grid gap-2 text-sm font-semibold text-zinc-200">{ui("feed")}
               <select value={feed} onChange={(event) => setFeed(event.target.value as ViaFeed)} className={selectClass}>
                 {VIA_FEEDS.map((item) => <option key={item} value={item}>{ui(item==="Hot Feed"?"hot":item==="New"?"recent":"following")}</option>)}

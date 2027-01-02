@@ -6,11 +6,13 @@ export const VIA_LANGUAGES = ["Dutch", "English", "French", "Spanish", "Chinese"
 export const VIA_FEEDS = ["Hot Feed", "Following", "New"] as const
 
 export type ViaLanguage = (typeof VIA_LANGUAGES)[number]
+export const PUBLICATION_LANGUAGES = [...VIA_LANGUAGES,"Tamil","Telugu","Bengali","Marathi","Gujarati","Kannada","Malayalam","Punjabi"] as const
+export type PublicationLanguage = (typeof PUBLICATION_LANGUAGES)[number]
 export type ViaFeed = (typeof VIA_FEEDS)[number]
 
 export type ViaLocalSettings = {
   interfaceLanguage: ViaLanguage
-  defaultLanguage: ViaLanguage
+  defaultLanguage: PublicationLanguage
   handPreference?: "left" | "right" | "both"
   defaultFeed: ViaFeed
 }
@@ -66,7 +68,7 @@ export function readViaLocalSettings(): ViaLocalSettings {
     const storedFeed = rawFeed === "Recent" ? "New" : rawFeed
     return {
       interfaceLanguage: !auto && VIA_LANGUAGES.includes(storedInterfaceLanguage as ViaLanguage) ? storedInterfaceLanguage as ViaLanguage : detectViaInterfaceLanguage(),
-      defaultLanguage: VIA_LANGUAGES.includes(storedLanguage as ViaLanguage) ? storedLanguage as ViaLanguage : DEFAULT_VIA_SETTINGS.defaultLanguage,
+      defaultLanguage: PUBLICATION_LANGUAGES.includes(storedLanguage as PublicationLanguage) ? storedLanguage as PublicationLanguage : DEFAULT_VIA_SETTINGS.defaultLanguage,
       handPreference: parsed.handPreference === "left" || parsed.handPreference === "right" ? parsed.handPreference : "both",
       defaultFeed: VIA_FEEDS.includes(storedFeed as ViaFeed) ? storedFeed as ViaFeed : DEFAULT_VIA_SETTINGS.defaultFeed,
     }
