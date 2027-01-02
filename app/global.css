@@ -713,3 +713,12 @@ summary:focus-visible {
 @keyframes viaSnowbank { 0%,100% { opacity:0; transform:translateY(12px); } 12%,48% { opacity:1; transform:translateY(0); } 62%,90% { opacity:0; transform:translateY(12px); } }
 @media(max-width:768px) { .via-hero-flex {gap:12px;} .via-hero-greeting {transform:rotate(-2deg);flex-basis:100%;} }
 @media(prefers-reduced-motion:reduce) { .via-home-snowbank {animation:none;opacity:.7;} .via-hero-greeting {transform:none;} }
+
+/* Keep the mobile navigation above the featured cards (10) and below dialogs (120). */
+@media (max-width:699px) {
+  .via-shell-home:has(.via-home-modern) > .via-shell-navigation { z-index:11; }
+  .via-shell-home:has(.via-home-modern) .via-thumb-dock { background:#10291f; }
+  .via-shell-home .via-home-menu-unified[data-home-menu-open="true"] { overscroll-behavior:contain; }
+  html:has(.via-shell-home [data-home-menu-open="true"]),
+  body:has(.via-shell-home [data-home-menu-open="true"]) { overflow:hidden; }
+}
