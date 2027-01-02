@@ -1,7 +1,9 @@
 "use client"
 
 import { useEffect } from "react"
-import { readViaLocalSettings, VIA_SETTINGS_EVENT, type ViaLanguage } from "../via-local-settings"
+import { interfaceCode, interfaceCodes } from "../via-ui"
+import labels from "../via-ui-labels.json"
+import { VIA_LANGUAGES, VIA_SETTINGS_EVENT, type ViaLanguage } from "../via-local-settings"
 
 type Copy = {
   exact: Record<string, string>
@@ -358,18 +360,24 @@ function translate(source: string, copy: Copy) {
   return source
 }
 
-function translateRoot(root: HTMLElement, language: ViaLanguage | "Hindi") {
-  const copy = COPY[language]
+const extraKeys = ["Collection","Create & Mint","Market","Received Bids","My Bids","Find NFT creator","NFT collection","Sort","View","For sale","Not for sale","All","Loading public NFTs…"]
+const extraRows: Record<string,string[]> = {"ta":["தொகுப்பு","உருவாக்கு & மின்ட்","சந்தை","பெற்ற ஏலங்கள்","என் ஏலங்கள்","NFT படைப்பாளரைத் தேடு","NFT தொகுப்பு","வரிசைப்படுத்து","காட்சி","விற்பனைக்கு","விற்பனைக்கு இல்லை","அனைத்தும்","பொது NFTகள் ஏற்றப்படுகின்றன…"],"te":["సేకరణ","సృష్టించండి & మింట్","మార్కెట్","అందిన బిడ్లు","నా బిడ్లు","NFT సృష్టికర్తను వెతకండి","NFT సేకరణ","క్రమబద్ధీకరించు","వీక్షణ","అమ్మకానికి","అమ్మకానికి కాదు","అన్నీ","పబ్లిక్ NFTలు లోడ్ అవుతున్నాయి…"],"bn":["সংগ্রহ","তৈরি ও মিন্ট","বাজার","প্রাপ্ত দর","আমার দর","NFT নির্মাতা খুঁজুন","NFT সংগ্রহ","সাজান","দৃশ্য","বিক্রয়ের জন্য","বিক্রয়ের জন্য নয়","সব","পাবলিক NFT লোড হচ্ছে…"],"mr":["संग्रह","तयार करा व मिंट","बाजार","प्राप्त बोली","माझ्या बोली","NFT निर्माता शोधा","NFT संग्रह","क्रमवारी","दृश्य","विक्रीसाठी","विक्रीसाठी नाही","सर्व","सार्वजनिक NFT लोड होत आहेत…"],"gu":["સંગ્રહ","બનાવો અને મિન્ટ કરો","બજાર","મળેલી બોલીઓ","મારી બોલીઓ","NFT સર્જક શોધો","NFT સંગ્રહ","ક્રમ","દૃશ્ય","વેચાણ માટે","વેચાણ માટે નથી","બધું","જાહેર NFT લોડ થઈ રહ્યા છે…"],"kn":["ಸಂಗ್ರಹ","ರಚಿಸಿ ಮತ್ತು ಮಿಂಟ್ ಮಾಡಿ","ಮಾರುಕಟ್ಟೆ","ಸ್ವೀಕರಿಸಿದ ಬಿಡ್‌ಗಳು","ನನ್ನ ಬಿಡ್‌ಗಳು","NFT ರಚನೆಕಾರರನ್ನು ಹುಡುಕಿ","NFT ಸಂಗ್ರಹ","ವಿಂಗಡಿಸಿ","ನೋಟ","ಮಾರಾಟಕ್ಕೆ","ಮಾರಾಟಕ್ಕಿಲ್ಲ","ಎಲ್ಲಾ","ಸಾರ್ವಜನಿಕ NFTಗಳು ಲೋಡ್ ಆಗುತ್ತಿವೆ…"],"ml":["ശേഖരം","സൃഷ്ടിക്കുക & മിന്റ്","വിപണി","ലഭിച്ച ബിഡുകൾ","എന്റെ ബിഡുകൾ","NFT സ്രഷ്ടാവിനെ കണ്ടെത്തുക","NFT ശേഖരം","ക്രമീകരിക്കുക","കാഴ്ച","വിൽപ്പനയ്ക്ക്","വിൽപ്പനയ്ക്കില്ല","എല്ലാം","പൊതു NFTകൾ ലോഡ് ചെയ്യുന്നു…"],"pa":["ਸੰਗ੍ਰਹਿ","ਬਣਾਓ ਅਤੇ ਮਿੰਟ ਕਰੋ","ਬਾਜ਼ਾਰ","ਪ੍ਰਾਪਤ ਬੋਲੀਆਂ","ਮੇਰੀਆਂ ਬੋਲੀਆਂ","NFT ਸਿਰਜਣਹਾਰ ਲੱਭੋ","NFT ਸੰਗ੍ਰਹਿ","ਕ੍ਰਮਬੱਧ ਕਰੋ","ਦ੍ਰਿਸ਼","ਵਿਕਰੀ ਲਈ","ਵਿਕਰੀ ਲਈ ਨਹੀਂ","ਸਭ","ਜਨਤਕ NFT ਲੋਡ ਹੋ ਰਹੇ ਹਨ…"]}
+function translateRoot(root: HTMLElement, locale: string) {
+  const i = Math.max(0,interfaceCodes.indexOf(locale))
+  const language = VIA_LANGUAGES[i] ?? "English"
+  const base = COPY[language]
+  const row = extraRows[locale]
+  const copy: Copy = row ? {...base,exact:{...Object.fromEntries(extraKeys.map((key,n)=>[key,row[n]])), "Unavailable":labels.na[i],"Link copied":labels.copied[i],"Voice settings":labels.settings[i],"Search":labels.search[i]}} : base
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
   let node = walker.nextNode()
   while (node) {
     const textNode = node as Text
     const current = textNode.nodeValue ?? ""
     const trimmed = current.trim()
-    if (trimmed && !textNode.parentElement?.closest("[data-via-localized], script, style")) {
+    if (trimmed && !textNode.parentElement?.closest("[data-via-localized], [data-via-user-content], textarea, input, [contenteditable], script, style")) {
       const source = lastRendered.get(textNode) === trimmed ? (textSource.get(textNode) ?? trimmed) : trimmed
       textSource.set(textNode, source)
-      const next = language === "English" ? source : translate(source, copy)
+      const next = locale === "en" ? source : translate(source, copy)
       lastRendered.set(textNode, next)
       if (trimmed !== next) {
         const leading = current.slice(0, current.length - current.trimStart().length)
@@ -392,7 +400,7 @@ function translateRoot(root: HTMLElement, language: ViaLanguage | "Hindi") {
       }
       const source = originals.get(attribute) ?? current
       if (!originals.has(attribute)) originals.set(attribute, source)
-      const next = language === "English" ? source : translate(source, copy)
+      const next = locale === "en" ? source : translate(source, copy)
       if (next !== current) element.setAttribute(attribute, next)
     }
   }
@@ -406,7 +414,7 @@ export default function CreatorCollectionLocalizer() {
     let queued = false
     const apply = () => {
       queued = false
-      translateRoot(root, readViaLocalSettings().interfaceLanguage)
+      translateRoot(root, interfaceCode())
     }
     const schedule = () => {
       if (queued) return
