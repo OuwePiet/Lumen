@@ -2,8 +2,9 @@
 
 import messages from "../via-ui-labels.json"
 import { VIA_LANGUAGES } from "../via-local-settings"
+import { interfaceCode, interfaceCodes } from "../via-ui"
 import { useEffect } from "react"
-import { readViaLocalSettings, VIA_SETTINGS_EVENT, type ViaLanguage } from "../via-local-settings"
+import { VIA_SETTINGS_EVENT, type ViaLanguage } from "../via-local-settings"
 
 type Copy = {
   exact: Record<string, string>
@@ -357,9 +358,23 @@ function translated(source: string, copy: Copy) {
   return source
 }
 
-function translateRoot(root: HTMLElement, language: ViaLanguage | "Hindi") {
-  const i=VIA_LANGUAGES.indexOf(language)
-  const copy = {...COPY[language],exact:{...COPY[language].exact,"Open original post":messages.original[i],"Filter posts":messages.filter[i],"Loading DeSo posts...":messages.loading[i]}}
+function translateRoot(root: HTMLElement, locale: string) {
+  const i = Math.max(0, interfaceCodes.indexOf(locale))
+  const language = VIA_LANGUAGES[i] ?? "English"
+  const base = COPY[language] ?? COPY.English
+  const shared: Record<string, keyof typeof messages> = {
+    "Post Office":"post", "Following":"following", "Hot":"hot", "Recent":"recent",
+    "Posts":"short", "Feed":"feed", "Notifications":"alerts", "Saved":"done",
+    "Open original post":"original", "Filter posts":"filter", "Loading DeSo posts...":"loading",
+    "Loading DeSo posts…":"loading", "Loading…":"loading", "More actions":"more",
+    "Translate":"translate", "Translating…":"wait", "Copy link":"link", "Copied":"copied",
+    "Close":"close", "Search":"search", "Load more":"load", "Send":"send",
+    "Participation & safety":"security"
+  }
+  const exact = {...base.exact, ...Object.fromEntries(Object.entries(shared).map(([source,key])=>[source,messages[key][i] ?? messages[key][1]]))}
+  const copy: Copy = {...base,exact}
+  const publicFeed = ["Openbare populaire berichten","Public popular feed","Fil populaire public","Publicaciones populares públicas","公开热门动态","सार्वजनिक लोकप्रिय फ़ीड","பிரபலமான பொதுப் பதிவுகள்","ప్రజాదరణ పొందిన పబ్లిక్ పోస్టులు","জনপ্রিয় পাবলিক পোস্ট","लोकप्रिय सार्वजनिक पोस्ट","લોકપ્રિય જાહેર પોસ્ટ","ಜನಪ್ರಿಯ ಸಾರ್ವಜನಿಕ ಪೋಸ್ಟ್‌ಗಳು","ജനപ്രിയ പൊതു പോസ്റ്റുകൾ","ਪ੍ਰਸਿੱਧ ਜਨਤਕ ਪੋਸਟਾਂ"]
+  copy.exact["Public Hot feed"] = publicFeed[i]
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
   let node = walker.nextNode()
   while (node) {
@@ -375,7 +390,7 @@ function translateRoot(root: HTMLElement, language: ViaLanguage | "Hindi") {
       const previous = appliedText.get(textNode)
       if (!originalText.has(textNode) || (previous !== undefined && trimmed !== previous)) originalText.set(textNode, trimmed)
       const source = originalText.get(textNode) ?? trimmed
-      const next = language === "English" ? source : translated(source, copy)
+      const next = locale === "en" ? source : translated(source, copy)
       appliedText.set(textNode, next)
       if (next !== trimmed) {
         const leading = current.slice(0, current.length - current.trimStart().length)
@@ -397,7 +412,7 @@ function translateRoot(root: HTMLElement, language: ViaLanguage | "Hindi") {
       }
       const source = originals.get(attribute) ?? current
       if (!originals.has(attribute)) originals.set(attribute, source)
-      const next = language === "English" ? source : translated(source, copy)
+      const next = locale === "en" ? source : translated(source, copy)
       if (next !== current) element.setAttribute(attribute, next)
     }
   }
@@ -411,7 +426,7 @@ export default function SocialLocalizer() {
     let queued = false
     const apply = () => {
       queued = false
-      translateRoot(root, readViaLocalSettings().interfaceLanguage)
+      translateRoot(root, interfaceCode())
     }
     const schedule = () => {
       if (queued) return
