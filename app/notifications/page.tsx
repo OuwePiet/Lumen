@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import { useUI } from "../via-ui"
 import {readNativeUnread,readNativeNotifications} from "./native-notifications"
 import {NOTIFICATION_SEEN_EVENT,readSeenNotificationIndex} from "../notification-indicator"
 import styles from "./notification-center.module.css"
@@ -73,7 +74,8 @@ export default function NotificationsPage() {
     }
   }, [])
 
-  const copy = COPY[language]
+  const {ui} = useUI()
+  const copy = {...COPY[language],title:ui("alerts")}
   const title = <span className="inline-flex min-w-0 items-center gap-2">{copy.title}{unreadCount !== null ? <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-950/60 px-2 py-0.5 text-sm font-semibold text-emerald-300" aria-label={String(unreadCount) + " ongelezen meldingen"}><span aria-hidden="true" className="h-2 w-2 rounded-full bg-emerald-400" />{unreadCount}</span> : null}</span>
 
   return (
