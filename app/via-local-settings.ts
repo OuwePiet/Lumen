@@ -30,6 +30,9 @@ let explicitWorldLocale: string | undefined
 let automaticWorldLocale = false
 const WORLD_LOCALE_KEY = "via:language:locale"
 export function readViaWorldLocale(): string {
+  if (typeof window !== "undefined" && !automaticWorldLocale) {
+    try { if (!explicitWorldLocale && !window.localStorage.getItem(WORLD_LOCALE_KEY) && window.localStorage.getItem(VIA_SETTINGS_KEY)) return ({Dutch:"nl",English:"en",French:"fr",Spanish:"es",Chinese:"zh",Hindi:"hi"})[readViaLocalSettings().interfaceLanguage] } catch {}
+  }
   if (automaticWorldLocale) { try { return Intl.getCanonicalLocales(readViaBrowserLocale())[0] || "en" } catch { return "en" } }
   if (explicitWorldLocale) return explicitWorldLocale
   try { const stored = typeof window !== "undefined" ? window.localStorage.getItem(WORLD_LOCALE_KEY) : null; if (stored && stored !== "auto") return Intl.getCanonicalLocales(stored)[0] || "en" } catch {}
@@ -72,11 +75,11 @@ export function readViaLocalSettings(): ViaLocalSettings {
   }
 }
 
-export function saveViaLocalSettings(settings: Partial<ViaLocalSettings>, explicitLanguage = false) {
+export function saveViaLocalSettings(settings: Partial<ViaLocalSettings>, explicitLanguage = false, localeOverride?: string) {
   if (explicitLanguage && settings.interfaceLanguage) {
     automaticWorldLocale = false
-    explicitWorldLocale = ({ Dutch: "nl", English: "en", French: "fr", Spanish: "es", Chinese: "zh", Hindi: "hi" } as const)[settings.interfaceLanguage]
-    try { window.localStorage.setItem(WORLD_LOCALE_KEY, explicitWorldLocale) } catch {}
+    explicitWorldLocale = localeOverride ?? ({ Dutch: "nl", English: "en", French: "fr", Spanish: "es", Chinese: "zh", Hindi: "hi" } as const)[settings.interfaceLanguage]
+    try { window.localStorage.setItem(WORLD_LOCALE_KEY, explicitWorldLocale); explicitWorldLocale = undefined } catch {}
   }
   const current = readViaLocalSettings()
   const next = { ...current, ...settings }
@@ -92,6 +95,6 @@ export function saveViaLocalSettings(settings: Partial<ViaLocalSettings>, explic
 export function resetViaWorldLocale() {
   explicitWorldLocale = undefined
   automaticWorldLocale = true
-  try { window.localStorage.setItem(WORLD_LOCALE_KEY, "auto") } catch {}
+  try { window.localStorage.setItem(WORLD_LOCALE_KEY, "auto"); automaticWorldLocale = false } catch {}
   saveViaLocalSettings({ interfaceLanguage: detectViaInterfaceLanguage() })
 }

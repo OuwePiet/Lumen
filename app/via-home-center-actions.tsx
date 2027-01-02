@@ -1,4 +1,5 @@
 "use client"
+import {useUI} from "./via-ui"
 
 import Link from "next/link"
 import ViaHeaderMicrophone from "./via-header-microphone"
@@ -45,7 +46,8 @@ export default function ViaHomeCenterActions() {
     return () => window.removeEventListener(VIA_SETTINGS_EVENT, sync)
   }, [])
 
-  const t = copy[language]
+  const {ui}=useUI()
+  const t = {...copy[language],ideas:ui("ideas"),storage:ui("storage")}
 
   return (
     <>

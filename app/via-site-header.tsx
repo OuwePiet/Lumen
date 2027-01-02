@@ -11,6 +11,7 @@ import {
 import ViaIdentityStatusMarks from "./via-identity-status"
 import ViaHelpButton from "./via-help-button"
 import ViaHeaderMicrophone from "./via-header-microphone"
+import {useUI,interfaceCode,selectInterface,languageNames,interfaceCodes} from "./via-ui"
 import ViaHeaderBalance from "./via-header-balance"
 import { viaModernIdentity } from "./deso-identity-modern"
 import {
@@ -151,6 +152,7 @@ function shortPublicKey(publicKey: string) {
 }
 
 export default function ViaSiteHeader() {
+  const {ui,locale:uiLocale}=useUI()
   const pathname = usePathname()
   const router = useRouter()
   const accountWrapRef = useRef<HTMLDivElement | null>(null)
@@ -183,20 +185,26 @@ export default function ViaSiteHeader() {
   useEffect(() => {
     const syncSettings = () => {
       const next = readViaLocalSettings().interfaceLanguage
-      document.documentElement.lang = ({ Dutch: "nl", English: "en", French: "fr", Spanish: "es", Chinese: "zh", Hindi: "hi" } as const)[next]
+      document.documentElement.lang = interfaceCode()
       setLanguage(next)
     }
     syncSettings()
+    const refresh = () => window.dispatchEvent(new Event(VIA_SETTINGS_EVENT))
+    const storage = (e:StorageEvent) => {if (!e.key || ["via:settings:v1","via:language:locale","via:reading:v1"].includes(e.key)) refresh()}
+    window.addEventListener("storage",storage)
+    window.addEventListener("pageshow",refresh)
     const unsubscribeIdentity = viaModernIdentity.subscribe((user) => {
       setSession(user ? { ...user } : null)
       refreshKnownAccounts()
     })
     window.addEventListener(VIA_SETTINGS_EVENT, syncSettings)
-    window.addEventListener("languagechange", syncSettings)
+    window.addEventListener("languagechange", refresh)
     return () => {
       unsubscribeIdentity()
       window.removeEventListener(VIA_SETTINGS_EVENT, syncSettings)
-      window.removeEventListener("languagechange", syncSettings)
+      window.removeEventListener("languagechange", refresh)
+      window.removeEventListener("storage",storage)
+      window.removeEventListener("pageshow",refresh)
     }
   }, [])
 
@@ -275,11 +283,6 @@ export default function ViaSiteHeader() {
     return () => controller.abort()
   }, [isHomepage, knownAccounts])
 
-  function changeLanguage(next: ViaLanguage) {
-    saveViaLocalSettings({ interfaceLanguage: next }, true)
-    document.documentElement.lang = ({ Dutch: "nl", English: "en", French: "fr", Spanish: "es", Chinese: "zh", Hindi: "hi" } as const)[next]
-    setLanguage(next)
-  }
 
   async function chooseAccount(publicKey: string) {
     await viaModernIdentity.setActiveUser(publicKey)
@@ -329,13 +332,11 @@ export default function ViaSiteHeader() {
           {calendarLinks.map(([label, href]) => <Link key={href} href={href} style={{ ...pill, minHeight: 30,padding:"5px 10px",fontSize:12,fontWeight:600,letterSpacing:".01em",border:"1px solid rgba(153,188,143,.30)",background:"linear-gradient(155deg,rgba(57,101,70,.24),rgba(154,124,57,.09))",boxShadow:"inset 0 1px rgba(255,255,255,.08),0 2px 7px rgba(0,0,0,.13)" }}>{label}</Link>)}
           <div style={{ position: "relative" }}>
             <button type="button" style={{...styles.language,minHeight:30,padding:"4px 8px",border:"1px solid rgba(181,157,91,.4)",background:"linear-gradient(145deg,rgba(55,104,70,.3),rgba(151,119,54,.16))"}} aria-label="VIA taal en kalender vertalen" aria-expanded={languageOpen} onClick={() => setLanguageOpen(open => !open)}>
-              <LanguageFlag language={language} /><span>{languageCodes[language]}</span>
+              <LanguageFlag language={interfaceCodes.indexOf(uiLocale)>5?"Hindi":language} /><span>{uiLocale.toUpperCase()}</span>
             </button>
-            {languageOpen ? <div role="menu" aria-label="VIA taal" style={{ ...styles.menu, top: "42px", width: 140, zIndex: 220 }}>
+            {languageOpen ? <div role="menu" aria-label={ui("interface")} style={{ ...styles.menu, top: "42px", width: 170, maxHeight:"48dvh",overflowY:"auto",zIndex: 220 }}>
               <button type="button" role="menuitem" onClick={() => { resetViaWorldLocale(); setLanguageOpen(false) }}>Auto</button>
-              {VIA_LANGUAGES.map(item => <button key={item} type="button" role="menuitemradio" aria-checked={item === language} onClick={() => { changeLanguage(item); setLanguageOpen(false) }} style={{ ...styles.menuButton, display: "flex", alignItems: "center", gap: 8 }}>
-                <LanguageFlag language={item} />{languageCodes[item]}
-              </button>)}
+              {interfaceCodes.map((code,i) => <button key={code} type="button" lang={code} role="menuitemradio" aria-checked={code===uiLocale} data-via-language={code} onClick={()=>{selectInterface(code);setLanguageOpen(false)}} className={code===uiLocale?"is-active":""}><LanguageFlag language={VIA_LANGUAGES[i]??"Hindi"}/><span>{languageNames[i]}</span></button>)}
             </div> : null}
           </div>
         </nav>
@@ -368,14 +369,12 @@ export default function ViaSiteHeader() {
           {pathname === "/nft-recovery-proef" ? <button type="button" aria-label="Gebruikersnaam dicteren" title="Gebruikersnaam dicteren" style={pill} onClick={() => window.dispatchEvent(new Event("via:recovery:voice"))}>🎙</button> : !isHomepage ? <ViaHeaderMicrophone onTranscript={text => { setSearchQuery(text); setSearchOpen(true) }} onFallback={() => setSearchOpen(true)} /> : null}
           {/^\/(social|notifications|messages|discover|saved|profile|wallet|collection|nft|studio|my-via|communities|live|market|settings|drafts|wereldkalender|mijn-agenda)(\/|$)/.test(pathname) ? <ViaHeaderBalance publicKey={session?.publicKey} /> : null}
           <div className="via-site-header-language-wrap">
-            <button type="button" onClick={() => setLanguageOpen((open) => !open)} style={styles.language} className={`via-site-header-language ${pathname === "/notifications" || pathname === "/radio" || pathname === "/messages" || pathname === "/profile" ? "via-site-header-language-notifications" : ""}`} aria-label="VIA language" aria-expanded={languageOpen}>
-              <span className="via-site-header-language-flag" aria-hidden="true"><LanguageFlag language={language} /></span><span className="via-site-header-language-code">{languageCodes[language]}</span>
+            <button type="button" onClick={() => setLanguageOpen((open) => !open)} style={styles.language} className={`via-site-header-language ${pathname === "/notifications" || pathname === "/radio" || pathname === "/messages" || pathname === "/profile" ? "via-site-header-language-notifications" : ""}`} aria-label={ui("interface")} aria-expanded={languageOpen}>
+              <span className="via-site-header-language-flag" aria-hidden="true"><LanguageFlag language={interfaceCodes.indexOf(uiLocale)>5?"Hindi":language} /></span><span className="via-site-header-language-code">{uiLocale.toUpperCase()}</span>
             </button>
-            {languageOpen ? <div className="via-site-header-language-menu" role="menu" aria-label="VIA language">
+            {languageOpen ? <div className="via-site-header-language-menu" role="menu" aria-label={ui("interface")}>
               <button type="button" role="menuitem" onClick={() => { resetViaWorldLocale(); setLanguageOpen(false) }}>Auto</button>
-              {VIA_LANGUAGES.map((item) => <button key={item} type="button" role="menuitemradio" aria-checked={item === language} onClick={() => { changeLanguage(item); setLanguageOpen(false) }} className={item === language ? "is-active" : ""} data-via-language={item}>
-                <span aria-hidden="true"><LanguageFlag language={item} /></span><span>{languageCodes[item]}</span>
-              </button>)}
+              {interfaceCodes.map((code,i) => <button key={code} type="button" lang={code} role="menuitemradio" aria-checked={code===uiLocale} data-via-language={code} onClick={()=>{selectInterface(code);setLanguageOpen(false)}} className={code===uiLocale?"is-active":""}><LanguageFlag language={VIA_LANGUAGES[i]??"Hindi"}/><span>{languageNames[i]}</span></button>)}
             </div> : null}
           </div>
 

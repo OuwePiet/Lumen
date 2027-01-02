@@ -1,4 +1,5 @@
 "use client"
+import {useUI} from "../via-ui"
 
 import Link from "next/link"
 import MintFlow from "../studio/mint-flow"
@@ -43,6 +44,7 @@ const hubLink = {
 } as const
 
 export default function CollectionHub({ children }: { children: ReactNode }) {
+  const {ui}=useUI()
   const [tab, setTab] = useState<"browse" | "mint">("browse")
   const [category, setCategory] = useState("")
   const [language, setLanguage] = useState<ViaLanguage>("English")
@@ -65,7 +67,7 @@ export default function CollectionHub({ children }: { children: ReactNode }) {
         {tab === "mint" && <div className="via-super-nft-categories" aria-label={language === "Dutch" ? "NFT-categorieen" : "NFT categories"}>
           {categories.map((category) => <button key={category} type="button" onClick={() => setCategory(category)} className="via-super-nft-category">{category}</button>)}
         </div>}
-        <p style={{color:"#b3beb8",fontSize:13,margin:"10px 0"}}>{language === "Dutch" ? "Keuze / Voorwaarden / Kosten" : "Choice / Terms / Costs"} — DeSo SDK 3.4.1</p>
+        <p style={{color:"#b3beb8",fontSize:13,margin:"10px 0"}}>{ui("terms")} — DeSo SDK 3.4.1</p>
         <nav className="via-collection-hub-nav" style={{ display: "flex", flexWrap: "wrap", gap: 6 }} aria-label={t.navLabel}>
           <button type="button" style={hubLink} aria-pressed={tab === "browse"} onClick={() => setTab("browse")}>{language === "Dutch" ? "NFT's" : "NFTs"}</button>
           <button type="button" style={{...hubLink, minWidth: 104}} aria-pressed={tab === "mint"} onClick={() => setTab("mint")}>{t.mint}</button>

@@ -1,4 +1,5 @@
 "use client"
+import {useUI} from "./via-ui"
 import { useEffect, useState } from "react"
 
 function useLocalDate() {
@@ -12,9 +13,10 @@ function useLocalDate() {
   return date
 }
 export function ViaNewYearGreeting() {
+  const {ui}=useUI()
   const date = useLocalDate()
   if (!date || date.getMonth() !== 0) return null
-  return <aside className="via-hero-greeting">Een gelukkig en gezond {date.getFullYear()} gewenst, VIA</aside>
+  return <aside className="via-hero-greeting">{ui("year").replace("#",String(date.getFullYear()))}</aside>
 }
 export function ViaSnowbank() {
   const date = useLocalDate()

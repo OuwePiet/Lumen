@@ -1,4 +1,5 @@
 "use client"
+import {useUI} from "./via-ui"
 
 import { useEffect, useMemo, useState } from "react"
 import { fetchViaRates, isViaRateStale, VIA_RATE_REFRESH_MS, type ViaRates } from "./via-live-rates"
@@ -95,8 +96,8 @@ export default function ViaWorldClock({ iphoneInline = false }: { iphoneInline?:
     }
   }, [])
 
-  const locale = localeByLanguage[language]
-  const t = labels[language]
+  const {ui,locale} = useUI()
+  const t = {...labels[language],clock:ui("clock"),date:ui("date")}
   const clocks = useMemo(() => zones.map((zone) => ({ ...zone, time: now ? formatTime(now, zone.timeZone, locale) : "—" })), [now, locale])
   const localDate = useMemo(() => now ? formatLocalDate(now, locale) : "—", [now, locale])
   const stale = rates && now ? isViaRateStale(rates.checkedAt, now.getTime()) : false
