@@ -1,10 +1,13 @@
 "use client"
+import {useEffect,useState} from "react"
 import {useUI,readingCodes,chooseReading,useReadingChoice,selectInterface,languageNames,interfaceCodes} from "./via-ui"
 export function ReadingPicker(){
   const {ui,locale}=useUI()
   const value=useReadingChoice()
   const current=locale
-  const names=typeof Intl.DisplayNames==="function"?new Intl.DisplayNames([locale],{type:"language"}):null
+  const [ready,setReady]=useState(false)
+  useEffect(()=>setReady(true),[])
+  const names=ready && typeof Intl.DisplayNames==="function"?new Intl.DisplayNames([locale],{type:"language"}):null
   return <label className="block min-w-0 text-sm">{ui("reader")}
     <select className="block w-full min-h-11 rounded-lg bg-[#0b2015] px-2 text-white" value={value} onChange={e=>chooseReading(e.target.value)}>
       <option value="">{ui("follow")} ({current.toUpperCase()})</option>

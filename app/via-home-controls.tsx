@@ -472,8 +472,8 @@ export default function ViaHomeControls() {
   const t = {...copy[language],notifications:ui("alerts"),messages:ui("messages"),profile:ui("profile"),bookmarks:ui("saved"),discover:ui("discover"),games:ui("play"),...(interfaceCodes.indexOf(uiLocale)>5?{communities:ui("hub"),world:ui("global"),myVia:"VIA",wallet:"MyWallet",advertising:"Sponsor VIA",music:"VIA Play"}:{}),social:ui("post"),home:ui("home"),calendar:ui("calendar"),ideas:ui("ideas"),storage:ui("storage"),login:ui("signin")+" · DeSo"}
   const menuText = accountMenuCopy[language]
   const menuNames = Object.fromEntries([...standardNav, ...viaExtraNav].map(([key]) => [key, t[key]])) as Record<string, string>
-  Object.assign(menuNames, { sponsor: language === "Dutch" ? "Sponsoring Platform" : "Sponsor Platform", language: language === "Dutch" ? "Taal" : "Language", handbook: "Handboek VIA", calendar: t.calendar, wereldspiegel: "WereldSpiegel", viaAuto: "VIA Auto" })
-  const sortedMenuKeys = [...standardNav.map(([key]) => key), ...viaExtraNav.map(([key]) => key), "sponsor", "language", "handbook", "calendar", "wereldspiegel", "viaAuto"].filter((key) => key !== "home").sort((a, b) => menuNames[a].localeCompare(menuNames[b], language === "Dutch" ? "nl" : "en", { sensitivity: "base" }))
+  Object.assign(menuNames, { sponsor: language === "Dutch" ? "Sponsoring Platform" : "Sponsor Platform", language: language === "Dutch" ? "Taal" : "Language", handbook: ui("guide"), calendar: t.calendar, wereldspiegel: "WereldSpiegel", viaAuto: "VIA Auto" })
+  const sortedMenuKeys = [...standardNav.map(([key]) => key), ...viaExtraNav.map(([key]) => key), "sponsor", "language", "handbook", "calendar", "wereldspiegel", "viaAuto"].filter((key) => key !== "home").sort((a, b) => menuNames[a].localeCompare(menuNames[b], uiLocale, { sensitivity: "base" }))
   const menuOrder = (key: string) => key === "home" ? 0 : sortedMenuKeys.indexOf(key) + 1
   const avatar = safeProfileImage(profile?.profilePic) ?? (session?.publicKey && !profile ? "https://node.deso.org/api/v0/get-single-profile-picture/"+encodeURIComponent(session.publicKey) : undefined)
   const accountName = profile?.username ? `@${profile.username}` : session ? shortPublicKey(session.publicKey) : "DeSo"
@@ -508,7 +508,7 @@ export default function ViaHomeControls() {
       </div>
 
       <nav className="via-home-iphone-utility-row" aria-label="VIA iPhone quick controls">
-        <Link prefetch={false} href="/help" aria-label="Handboek VIA" title="Handboek VIA"><CircleHelp aria-hidden="true" /></Link>
+        <Link prefetch={false} href="/help" aria-label={ui("guide")} title={ui("guide")}><CircleHelp aria-hidden="true" /></Link>
         <Link prefetch={false} href="/music" aria-label="VIA Play" title="VIA Play"><Music2 aria-hidden="true" /></Link>
         <Link prefetch={false} href="/radio" aria-label="World Radio" title="World Radio"><RadioTower aria-hidden="true" /></Link>
         <div className="via-home-iphone-account-wrap">

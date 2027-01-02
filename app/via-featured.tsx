@@ -294,8 +294,8 @@ export default function ViaFeatured({ initialItems }: { initialItems: CityItem[]
 
   const sponsorBySlot = new Map(activeSponsors.map((sponsor) => [sponsor.slot, sponsor]))
 
-  const {ui}=useUI()
-  const t = {...sponsorCopy[language],featured:ui("featured"),worldCity:ui("city")}
+  const {ui,index}=useUI()
+  const t = {...sponsorCopy[language],...(index>=6?{sponsor:ui("sponsor"),spotlight:ui("sponsor"),commercial:ui("offer"),bestPerformer:ui("best"),recognition:"VIA",specialBadge:ui("badge")} : {}),featured:ui("featured"),worldCity:ui("city")}
 
   function saveSponsorDraft(form: HTMLFormElement) {
     const data = new FormData(form)

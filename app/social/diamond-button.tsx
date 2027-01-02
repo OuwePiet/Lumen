@@ -1,4 +1,5 @@
 "use client"
+import {useUI} from "../via-ui"
 import {sendDiamonds,waitForTransactionFound,identity,getDiamondsForPost,getSinglePost} from "deso-protocol"
 import { DIAMOND_LEVEL_MAP } from "deso-protocol"
 
@@ -26,6 +27,7 @@ const diamondValues = Object.entries(DIAMOND_LEVEL_MAP).map(([level, nanos]) => 
 
 
 export default function DiamondButton({ postHash, receiverPublicKey, initialCount, variant = "default" }: Props) {
+  const {ui}=useUI()
   const [count, setCount] = useState(initialCount)
   useEffect(() => setCount(initialCount), [initialCount])
   const [menuOpen, setMenuOpen] = useState(false)
@@ -127,7 +129,7 @@ export default function DiamondButton({ postHash, receiverPublicKey, initialCoun
       setStatus("submitting")
       if (!reader || (await identity.snapshot()).currentUser?.publicKey !== reader) {
         setStatus("error")
-        setMessage("Controleer je DeSo-account. Er is geen diamant verstuurd.")
+        setMessage(ui("accountCheck"))
         return
       }
       const result = await sendDiamonds({
@@ -156,11 +158,9 @@ export default function DiamondButton({ postHash, receiverPublicKey, initialCoun
     } catch (error) {
       setStatus("error")
       if (!hash && (error as { type?: string } | null)?.type === "IDENTITY_WINDOW_CLOSED") {
-        setMessage("Het DeSo-toestemmingsvenster is gesloten voordat je toestemming gaf.")
+        setMessage(ui("closed"))
       } else {
-        setMessage(hash
-          ? "DeSo heeft de transactie ontvangen. De bevestiging kon niet worden opgehaald. Niet opnieuw versturen. Transactie " + hash
-          : "Uitkomst onbekend. Niet opnieuw versturen. Controleer het bericht op DeSo.")
+        setMessage(ui("uncertain")+(hash?" "+hash:""))
       }
     } finally {
       sendLock.current = false
@@ -169,14 +169,14 @@ export default function DiamondButton({ postHash, receiverPublicKey, initialCoun
 
   return <>
     <Popover.Root open={menuOpen} onOpenChange={changeMenu}>
-      <Popover.Trigger type="button" title="Diamanten" aria-label={"Diamanten · " + count}
+      <Popover.Trigger type="button" title={ui("diamond")} aria-label={ui("diamond")+" · " + count}
         className="inline-flex h-9 min-w-9 items-center justify-center gap-1 rounded-full border border-zinc-800 px-2 text-xs text-zinc-300 hover:border-[#8fd4a9] data-[popup-open]:border-[#8fd4a9] data-[popup-open]:bg-[#285f40]">
         <Gem className="size-4" aria-hidden="true" />
-        <span>{count}{variant === "default" ? " Diamanten" : ""}</span>
+        <span>{count}{variant === "default" ? " "+ui("diamond") : ""}</span>
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner side="top" sideOffset={6} collisionPadding={8} className="z-50">
-          <Popover.Popup aria-label="Diamant geven" className="w-max max-w-[calc(100vw-1rem)] rounded-2xl border border-[#376047] bg-[#0d1c14] p-1.5 text-zinc-100 shadow-xl">
+          <Popover.Popup aria-label={ui("diamond")} className="w-max max-w-[calc(100vw-1rem)] rounded-2xl border border-[#376047] bg-[#0d1c14] p-1.5 text-zinc-100 shadow-xl">
             {recipientOpen ? (
               <div className="mb-1 flex flex-wrap items-center gap-x-1 px-1 text-xs">
                 <span>{recipientCopy.recipient}</span>
@@ -187,7 +187,7 @@ export default function DiamondButton({ postHash, receiverPublicKey, initialCoun
             <div className="flex flex-wrap items-center gap-0.5">
               {ownPost ? (
                 <span className="px-2 py-1 text-xs text-zinc-300">
-                  {language === "Dutch" ? "Je kunt geen diamant aan je eigen bericht geven." : "You can’t give a Diamond to your own post."}
+                  {ui("own")}
                 </span>
               ) : diamondValues.map(({ level, nanos }) => {
                 const price = diamondUsd(nanos) ?? `L${level}`
@@ -212,13 +212,13 @@ export default function DiamondButton({ postHash, receiverPublicKey, initialCoun
     </Popover.Root>
     {variant === "icon" ? (
       <Popover.Root onOpenChange={open => { if (open) void loadEarnings() }}>
-        <Popover.Trigger type="button" aria-label="Diamantopbrengst van dit bericht" title="Diamantopbrengst van dit bericht"
+        <Popover.Trigger type="button" aria-label={ui("income")} title={ui("income")}
           className="inline-flex h-9 min-w-9 items-center justify-center gap-1 rounded-full border border-zinc-800 px-2 text-xs text-zinc-300 hover:border-[#8fd4a9]">
           <TrendingUp className="size-4" aria-hidden="true" />{earningsLabel}
         </Popover.Trigger>
         <Popover.Portal>
           <Popover.Positioner side="top" sideOffset={6} collisionPadding={8} className="z-50">
-            <Popover.Popup aria-label="Diamantopbrengst" className="max-w-[calc(100vw-1rem)] rounded-xl border border-[#376047] bg-[#0d1c14] px-3 py-2 text-xs text-zinc-100 shadow-xl">
+            <Popover.Popup aria-label={ui("income")} className="max-w-[calc(100vw-1rem)] rounded-xl border border-[#376047] bg-[#0d1c14] px-3 py-2 text-xs text-zinc-100 shadow-xl">
               <div className="flex flex-wrap items-center gap-1">
                 <PublicAccountLabel key={receiverPublicKey} publicKey={receiverPublicKey} />
                 <span role="status">{earnings === null

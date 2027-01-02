@@ -94,4 +94,15 @@
 "following":["Volgend","Following","Abonnements","Siguiendo","关注","फ़ॉलो कर रहे हैं"],
 "done":["Opgeslagen","Saved","Enregistré","Guardado","已保存","सहेजा गया"],
 "confirmClear":["Lokaal concept verwijderen?","Delete local draft?","Supprimer le brouillon local ?","¿Eliminar el borrador local?","删除本地草稿？","स्थानीय ड्राफ़्ट हटाएँ?"],
-"back":["Terug","Back","Retour","Volver","返回","वापस"]}
+"back":["Terug","Back","Retour","Volver","返回","वापस"],
+"partial":["Nog niet alles is vertaald.","Some text is not translated yet.","Certains textes restent à traduire.","Aún faltan traducciones.","部分内容尚未翻译。","कुछ पाठ का अनुवाद बाकी है।","சில பகுதிகள் இன்னும் மொழிபெயர்க்கப்படவில்லை.","కొన్ని భాగాల అనువాదం మిగిలి ఉంది.","কিছু অংশের অনুবাদ বাকি।","काही मजकूर अनुवादित झालेला नाही.","કેટલાક અનુવાદ બાકી છે.","ಕೆಲವು ಅನುವಾದಗಳು ಬಾಕಿ ಇವೆ.","ചില ഭാഗങ്ങൾ ഇനിയും പരിഭാഷപ്പെടുത്താനുണ്ട്.","ਕੁਝ ਹਿੱਸਿਆਂ ਦਾ ਅਨੁਵਾਦ ਬਾਕੀ ਹੈ।"],
+"original":["Origineel bericht openen","Open original post","Ouvrir la publication originale","Abrir publicación original","查看原帖","मूल पोस्ट खोलें"],
+"diamond":["Diamanten","Diamonds","Diamants","Diamantes","钻石","हीरे"],
+"income":["Diamantopbrengst","Diamond earnings","Revenus en diamants","Ingresos en diamantes","钻石收益","हीरों से आय"],
+"accountCheck":["Controleer je DeSo-account. Er is geen diamant verstuurd.","Check your DeSo account. No diamond was sent.","Vérifiez votre compte DeSo. Aucun diamant envoyé.","Comprueba tu cuenta de DeSo. No se envió ningún diamante.","请检查 DeSo 账户。未发送钻石。","अपना DeSo खाता जाँचें। कोई हीरा नहीं भेजा गया।"],
+"closed":["Het toestemmingsvenster is gesloten.","The approval window was closed.","La fenêtre d’autorisation a été fermée.","Se cerró la ventana de autorización.","授权窗口已关闭。","अनुमति विंडो बंद हो गई।"],
+"own":["Je kunt je eigen bericht geen diamant geven.","You cannot give your own post a diamond.","Vous ne pouvez pas offrir de diamant à votre propre publication.","No puedes dar un diamante a tu propia publicación.","不能给自己的帖子送钻石。","आप अपनी पोस्ट को हीरा नहीं दे सकते।"],
+"sponsor":["Sponsor VIA","Sponsor VIA","Soutenir VIA","Patrocinar VIA","赞助 VIA","VIA को प्रायोजित करें","VIA ஆதரவு","VIA మద్దతు","VIA সমর্থন","VIA समर्थन","VIA સમર્થન","VIA ಬೆಂಬಲ","VIA പിന്തുണ","VIA ਸਹਿਯੋਗ"],
+"best":["Beste maker","Top creator","Créateur à la une","Creador destacado","优秀创作者","शीर्ष रचनाकार","சிறந்த படைப்பாளர்","ఉత్తమ సృష్టికర్త","সেরা নির্মাতা","उत्कृष्ट निर्माता","શ્રેષ્ઠ સર્જક","ಉತ್ತಮ ರಚನೆಕಾರ","മികച്ച സ്രഷ്ടാവ്","ਸਰਬੋਤਮ ਰਚਨਾਕਾਰ"],
+"badge":["Speciale onderscheiding","Special badge","Distinction spéciale","Distinción especial","特别徽章","विशेष सम्मान","சிறப்புப் பதக்கம்","ప్రత్యేక పతకం","বিশেষ পদক","विशेष सन्मान","વિશેષ સન્માન","ವಿಶೇಷ ಗೌರವ","പ്രത്യേക ബഹുമതി","ਵਿਸ਼ੇਸ਼ ਸਨਮਾਨ"],
+"offer":["Betaald na goedkeuring","Payment after approval","Paiement après approbation","Pago tras la aprobación","批准后付款","मंज़ूरी के बाद भुगतान","ஒப்புதலுக்குப் பின் கட்டணம்","ఆమోదం తర్వాత చెల్లింపు","অনুমোদনের পর অর্থপ্রদান","मंजुरीनंतर पैसे द्या","મંજૂરી પછી ચુકવણી","ಅನುಮೋದನೆಯ ನಂತರ ಪಾವತಿ","അംഗീകാരത്തിന് ശേഷം പണം നൽകുക","ਮਨਜ਼ੂਰੀ ਤੋਂ ਬਾਅਦ ਭੁਗਤਾਨ"]}
