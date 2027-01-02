@@ -157,13 +157,16 @@ export default function WalletPage() {
   }, [])
 
   const wallet = walletSnapshot?.publicKey === session?.publicKey ? walletSnapshot : null
-  const copy = copies[language]
+  const {ui,locale}=useUI()
+  const extra: Record<string,string[]> = {"ta":["என் பணப்பை","DeSo பணப்பை","என் VIA-க்குத் திரும்பு","DeSo கணக்கு இணைக்கப்படவில்லை","DeSo Identity மூலம் உள்நுழைய மேலுள்ள VIA கணக்கு பொத்தானைப் பயன்படுத்தவும்.","பெறுக","நாணயங்கள்"],"te":["నా వాలెట్","DeSo వాలెట్","నా VIAకి తిరిగి","DeSo ఖాతా కనెక్ట్ కాలేదు","DeSo Identity ద్వారా లాగిన్ చేయడానికి పై VIA ఖాతా బటన్ ఉపయోగించండి.","స్వీకరించండి","నాణేలు"],"bn":["আমার ওয়ালেট","DeSo ওয়ালেট","আমার VIA-তে ফিরুন","DeSo অ্যাকাউন্ট সংযুক্ত নেই","DeSo Identity দিয়ে লগ ইন করতে উপরের VIA অ্যাকাউন্ট বোতাম ব্যবহার করুন।","গ্রহণ","কয়েন"],"mr":["माझे वॉलेट","DeSo वॉलेट","माझ्या VIA वर परत","DeSo खाते जोडलेले नाही","DeSo Identity ने लॉग इन करण्यासाठी वरील VIA खाते बटण वापरा.","प्राप्त करा","नाणी"],"gu":["મારું વૉલેટ","DeSo વૉલેટ","મારા VIA પર પાછા","DeSo ખાતું જોડાયેલું નથી","DeSo Identity વડે લૉગ ઇન કરવા ઉપરનું VIA ખાતા બટન વાપરો.","મેળવો","સિક્કા"],"kn":["ನನ್ನ ವಾಲೆಟ್","DeSo ವಾಲೆಟ್","ನನ್ನ VIA ಗೆ ಹಿಂತಿರುಗಿ","DeSo ಖಾತೆ ಸಂಪರ್ಕಗೊಂಡಿಲ್ಲ","DeSo Identity ಮೂಲಕ ಲಾಗಿನ್ ಮಾಡಲು ಮೇಲಿನ VIA ಖಾತೆ ಬಟನ್ ಬಳಸಿ.","ಸ್ವೀಕರಿಸಿ","ನಾಣ್ಯಗಳು"],"ml":["എന്റെ വാലറ്റ്","DeSo വാലറ്റ്","എന്റെ VIA യിലേക്ക് മടങ്ങുക","DeSo അക്കൗണ്ട് ബന്ധിപ്പിച്ചിട്ടില്ല","DeSo Identity വഴി പ്രവേശിക്കാൻ മുകളിലെ VIA അക്കൗണ്ട് ബട്ടൺ ഉപയോഗിക്കുക.","സ്വീകരിക്കുക","നാണയങ്ങൾ"],"pa":["ਮੇਰਾ ਵਾਲਿਟ","DeSo ਵਾਲਿਟ","ਮੇਰੇ VIA ਵੱਲ ਵਾਪਸ","DeSo ਖਾਤਾ ਜੁੜਿਆ ਨਹੀਂ ਹੈ","DeSo Identity ਨਾਲ ਲੌਗ ਇਨ ਕਰਨ ਲਈ ਉੱਪਰਲਾ VIA ਖਾਤਾ ਬਟਨ ਵਰਤੋ।","ਪ੍ਰਾਪਤ ਕਰੋ","ਸਿੱਕੇ"]}
+  const row=extra[locale]
+  const copy = {...copies[language],...(row?{title:row[0],intro:row[1],back:row[2],noAccount:row[3],noAccountText:row[4]}:{})}
   const bought = wallet?.creatorCoinHoldings.filter((holding) => holding.hasPurchased) ?? []
   const received = wallet?.creatorCoinHoldings.filter((holding) => !holding.hasPurchased) ?? []
   const balanceUsd = wallet && desoUsd !== null ? wallet.balanceDeSo * desoUsd : null
   const balanceEur = wallet && desoEur !== null ? wallet.balanceDeSo * desoEur : null
 
-  const actions = ["Send","Receive","Coins","NFTs","Storage","Recipient"]
+  const actions = [ui("send"),row?.[5]??({nl:"Ontvangen",fr:"Recevoir",es:"Recibir",zh:"接收",hi:"प्राप्त करें"} as Record<string,string>)[locale]??"Receive",row?.[6]??copy.coins,"NFTs",ui("storage"),ui("recipient")]
   const activeAccount = useRef(session?.publicKey)
   activeAccount.current = session?.publicKey
   const [panel, setPanel] = useState<"receive" | "send" | "history" | null>(null)
@@ -177,7 +180,6 @@ export default function WalletPage() {
   const [historyError, setHistoryError] = useState("")
   const lock = useRef(false), historyLock = useRef(false), alive = useRef(true)
   const generation = useRef(0)
-  const {ui}=useUI()
   useEffect(() => { alive.current = true; return () => { alive.current = false; generation.current++ } }, [])
   useEffect(() => { generation.current++; setCopied(false); setPanel(null); setRecipient(""); setAmount(""); setStatus(""); setHistory([]); setCursor(null); setHistoryError("") }, [session?.publicKey])
   async function execute() {
@@ -231,7 +233,7 @@ export default function WalletPage() {
       <div className="mx-auto max-w-4xl">
         <header className="mb-8 flex flex-wrap items-start justify-between gap-5">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#8fd4a9]">VIA · WALLET</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#8fd4a9]">VIA · {copy.title}</p>
             <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-[2.25rem]">{copy.title}</h1>
             <p className="mt-3 max-w-2xl text-sm leading-6 text-zinc-400 sm:text-base">{copy.intro}</p>
           </div>
