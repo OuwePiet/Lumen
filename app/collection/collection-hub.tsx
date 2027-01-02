@@ -66,7 +66,7 @@ export default function CollectionHub({ children }: { children: ReactNode }) {
         <h1 style={{ display: "flex", alignItems: "center", gap: 2, margin: "0 0 4px", color: "#f1f6f3", fontSize: "clamp(20px,3vw,26px)", lineHeight: 1.08 }}><img src="/via-logo-menu-transparent.png" alt="VIA" style={{width:100,height:52,objectFit:"contain"}} />deeds</h1>
         <p style={{ margin: "0 0 8px", color: "#b3beb8", fontSize: 14, lineHeight: 1.55 }}>{t.intro}</p>
         {tab === "mint" && <div className="via-super-nft-categories" aria-label={language === "Dutch" ? "NFT-categorieen" : "NFT categories"}>
-          {categories.map((category) => <button key={category} type="button" onClick={() => setCategory(category)} aria-pressed={category === selectedCategory} className="via-super-nft-category">{category}</button>)}
+          {categories.filter((_,index)=>![8,10,11].includes(index)).map((category) => <button key={category} type="button" onClick={() => setCategory(category)} aria-pressed={category === selectedCategory} className="via-super-nft-category">{category}</button>)}
         </div>}
         <p style={{color:"#b3beb8",fontSize:13,margin:"10px 0"}}>{ui("terms")} — DeSo SDK 3.4.1</p>
         <nav className="via-collection-hub-nav" style={{ display: "flex", flexWrap: "wrap", gap: 6 }} aria-label={t.navLabel}>
@@ -77,6 +77,8 @@ export default function CollectionHub({ children }: { children: ReactNode }) {
         </nav>
         <style>{`
           .via-super-nft-categories { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+          .via-collection-modern button[aria-pressed="true"] { background:#22c55e !important; color:#052e16 !important; border-color:#22c55e !important; }
+          .via-collection-modern button[aria-pressed="false"] { background:var(--via-surface) !important; color:#b9e8c9 !important; border:1px solid rgba(143,212,169,.4) !important; }
           .via-super-nft-category { padding:12px 8px; border:1px solid rgba(143,212,169,.28); border-radius:10px; background:rgba(4,12,7,.72); color:#e3eae5; text-align:center; font-size:14px; }
           @media (max-width: 480px) { .via-super-nft-categories { grid-template-columns:repeat(2,minmax(0,1fr)); } }
           @media (max-width: 720px) {
