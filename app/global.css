@@ -722,3 +722,7 @@ summary:focus-visible {
   html:has(.via-shell-home [data-home-menu-open="true"]),
   body:has(.via-shell-home [data-home-menu-open="true"]) { overflow:hidden; }
 }
+
+.via-home-language-menu[role="menu"],.via-site-header-language-menu[role="menu"] { width: min(174px,82vw)!important; max-height:min(48dvh,360px)!important; overflow-y:auto!important; overscroll-behavior:contain; }
+.via-home-language-menu button[lang],.via-site-header-language-menu button[lang]{min-height:42px;white-space:normal;overflow-wrap:anywhere}
+.via-hero-copy,.via-modern-mobile-quick a,.via-home-menu-unified a,.via-modern-cta a{overflow-wrap:anywhere}

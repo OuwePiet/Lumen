@@ -1,4 +1,6 @@
 "use client"
+import {useUI,languageNames} from "../via-ui"
+import {LanguagePreferences} from "../via-reading-picker"
 
 import Link from "next/link"
 import { useEffect, useState } from "react"
@@ -22,10 +24,11 @@ const VIA_LANGUAGE_FLAGS: Record<ViaLanguage, string> = { Dutch: "🇳🇱", Eng
 const selectClass = "min-h-11 w-full rounded-[10px] border border-zinc-700/80 bg-[#050807] px-3 py-2 text-sm text-zinc-100 outline-none focus:border-[#8fd4a9]/55 focus:ring-2 focus:ring-[#8fd4a9]/10"
 
 export function ViaSettingsContent({ embedded = false }: { embedded?: boolean }) {
+  const {ui}=useUI()
   const [language, setLanguage] = useState<ViaLanguage>(DEFAULT_VIA_SETTINGS.defaultLanguage)
   const [feed, setFeed] = useState<ViaFeed>(DEFAULT_VIA_SETTINGS.defaultFeed)
   const [qualityShield, setQualityShield] = useState(false)
-  const [status, setStatus] = useState("Settings are stored only in this browser.")
+  const [status, setStatus] = useState("")
 
   useEffect(() => {
     const settings = readViaLocalSettings()
@@ -37,7 +40,7 @@ export function ViaSettingsContent({ embedded = false }: { embedded?: boolean })
   function save() {
     try {
       saveViaLocalSettings({ defaultLanguage: language, defaultFeed: feed })
-      setStatus("VIA preferences saved on this device.")
+      setStatus(ui("done"))
     } catch {
       setStatus("Preferences could not be saved in this browser.")
     }
@@ -51,7 +54,7 @@ export function ViaSettingsContent({ embedded = false }: { embedded?: boolean })
       })
       setLanguage(DEFAULT_VIA_SETTINGS.defaultLanguage)
       setFeed(DEFAULT_VIA_SETTINGS.defaultFeed)
-      setStatus("Creator defaults reset to English / Hot Feed. VIA interface language was kept.")
+      setStatus(ui("done"))
     } catch {
       setStatus("Preferences could not be reset in this browser.")
     }
@@ -84,7 +87,7 @@ export function ViaSettingsContent({ embedded = false }: { embedded?: boolean })
       <button type="button" className={quietAction} onClick={(event) => {
         const panel = event.currentTarget.closest("details")
         if (panel) panel.open = false
-      }}>Terug naar Postkantoor</button>
+      }}>{ui("post")}</button>
       <p className="text-xs text-zinc-400" role="status" aria-live="polite">{status}</p>
     </div>
   )
@@ -94,68 +97,69 @@ export function ViaSettingsContent({ embedded = false }: { embedded?: boolean })
       <div className="mx-auto max-w-4xl">
         <header className="mb-8 flex flex-wrap items-start justify-between gap-5">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#8fd4a9]">VIA · SETTINGS</p>
-            <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-[2.25rem]">Settings</h1>
-            <p className="mt-3 max-w-2xl text-sm leading-6 text-zinc-400 sm:text-base">Real local preferences only. VIA does not store your DeSo seed phrase, private key or signing secret here.</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#8fd4a9]">VIA · {ui("settings")}</p>
+            <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-[2.25rem]">{ui("settings")}</h1>
+            <p className="mt-3 max-w-2xl text-sm leading-6 text-zinc-400 sm:text-base">{ui("secure")}</p>
           </div>
-          {!embedded ? <Link href="/my-via" className={quietAction}>Back to My VIA</Link> : null}
+          {!embedded ? <Link href="/my-via" className={quietAction}>{ui("back")}</Link> : null}
         </header>
+        <LanguagePreferences/>
 
         <section className="rounded-[14px] border border-zinc-800/80 bg-zinc-950/50 p-5 sm:p-6" aria-labelledby="creator-defaults">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#8fd4a9]">Creator defaults</p>
-          <h2 id="creator-defaults" className="mt-2 text-2xl font-semibold">Post language and feed</h2>
-          <p className="mt-2 text-sm leading-6 text-zinc-400">These defaults are used when VIA Studio opens without an already saved draft.</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#8fd4a9]">{ui("settings")}</p>
+          <h2 id="creator-defaults" className="mt-2 text-2xl font-semibold">{ui("author")}</h2>
+          <p className="mt-2 text-sm leading-6 text-zinc-400">VIA Studio · {ui("local")}</p>
 
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
-            <label className="grid gap-2 text-sm font-semibold text-zinc-200">Default post language
+            <label className="grid gap-2 text-sm font-semibold text-zinc-200">{ui("author")}
               <select value={language} onChange={(event) => setLanguage(event.target.value as ViaLanguage)} className={selectClass}>
-                {VIA_LANGUAGES.map((item) => <option key={item} value={item}>{VIA_LANGUAGE_FLAGS[item]} {item}</option>)}
+                {VIA_LANGUAGES.map((item) => <option key={item} value={item}>{VIA_LANGUAGE_FLAGS[item]} {languageNames[VIA_LANGUAGES.indexOf(item)]}</option>)}
               </select>
             </label>
-            <label className="grid gap-2 text-sm font-semibold text-zinc-200">Default feed
+            <label className="grid gap-2 text-sm font-semibold text-zinc-200">{ui("feed")}
               <select value={feed} onChange={(event) => setFeed(event.target.value as ViaFeed)} className={selectClass}>
-                {VIA_FEEDS.map((item) => <option key={item} value={item}>{item === "Hot Feed" ? "Hot" : item === "New" ? "Recent" : item}</option>)}
+                {VIA_FEEDS.map((item) => <option key={item} value={item}>{ui(item==="Hot Feed"?"hot":item==="New"?"recent":"following")}</option>)}
               </select>
             </label>
           </div>
 
           <div className="mt-5 flex flex-wrap gap-2">
-            <button type="button" onClick={save} className={action}>Save preferences</button>
-            <button type="button" onClick={reset} className={quietAction}>Reset defaults</button>
+            <button type="button" onClick={save} className={action}>{ui("save")}</button>
+            <button type="button" onClick={reset} className={quietAction}>{ui("reset")}</button>
           </div>
         </section>
 
         <section className="mt-5 rounded-[14px] border border-zinc-800/80 bg-zinc-950/45 p-5 sm:p-6" aria-labelledby="notification-safety">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#8fd4a9]">Notifications</p>
-          <h2 id="notification-safety" className="mt-2 text-2xl font-semibold">Quality Shield</h2>
-          <p className="mt-2 text-sm leading-6 text-zinc-400">Use the same locally stored Quality Shield preference as VIA Notifications.</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#8fd4a9]">{ui("alerts")}</p>
+          <h2 id="notification-safety" className="mt-2 text-2xl font-semibold">{ui("shield")}</h2>
+          <p className="mt-2 text-sm leading-6 text-zinc-400">{ui("alerts")} · {ui("local")}</p>
           <label className="mt-4 inline-flex items-center gap-3 text-sm text-zinc-200">
             <input type="checkbox" checked={qualityShield} onChange={(event) => {
               const next = event.target.checked
               setQualityShield(next)
               window.localStorage.setItem(QUALITY_SHIELD_STORAGE_KEY, next ? "on" : "off")
-              setStatus(next ? "Quality Shield enabled." : "Quality Shield disabled.")
+              setStatus(ui("done"))
             }} className="h-4 w-4 accent-[#8fd4a9]" />
-            <span>Enable Quality Shield</span>
+            <span>{ui("shield")}</span>
           </label>
         </section>
 
         <section className="mt-5 rounded-[14px] border border-zinc-800/80 bg-zinc-950/45 p-5 sm:p-6" aria-labelledby="local-data">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#8fd4a9]">Local data</p>
-          <h2 id="local-data" className="mt-2 text-2xl font-semibold">Studio draft</h2>
-          <p className="mt-2 text-sm leading-6 text-zinc-400">Studio drafts are browser-local. Removing one here does not publish, delete or change anything on DeSo.</p>
-          <button type="button" onClick={exportDraft} className={`${quietAction} mt-4 mr-2`}>Export saved Studio draft</button>
-          <button type="button" onClick={clearDraft} className={`${quietAction} mt-4`}>Clear local Studio draft</button>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#8fd4a9]">{ui("local")}</p>
+          <h2 id="local-data" className="mt-2 text-2xl font-semibold">{ui("draft")}</h2>
+          <p className="mt-2 text-sm leading-6 text-zinc-400">{ui("local")}</p>
+          <button type="button" onClick={exportDraft} className={`${quietAction} mt-4 mr-2`}>{ui("export")}</button>
+          <button type="button" onClick={clearDraft} className={`${quietAction} mt-4`}>{ui("clear")}</button>
         </section>
 
         <section className="mt-5 rounded-[14px] border border-zinc-800/80 bg-zinc-950/45 p-5 sm:p-6" aria-labelledby="security">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#8fd4a9]">Security</p>
-          <h2 id="security" className="mt-2 text-2xl font-semibold">Account boundaries</h2>
-          <p className="mt-2 text-sm leading-6 text-zinc-400">Login, account switching and transaction approval stay with DeSo Identity. VIA Settings stores only these local creator preferences and local draft controls.</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#8fd4a9]">{ui("security")}</p>
+          <h2 id="security" className="mt-2 text-2xl font-semibold">{ui("security")}</h2>
+          <p className="mt-2 text-sm leading-6 text-zinc-400">{ui("secure")}</p>
           <div className="mt-4 flex flex-wrap gap-2">
-            <Link href="/profile" className={quietAction}>Profile</Link>
-            <Link href="/wallet" className={quietAction}>Read-only Wallet</Link>
-            <Link href="/live" className={quietAction}>Status & diagnostics</Link>
+            <Link href="/profile" className={quietAction}>{ui("profile")}</Link>
+            <Link href="/wallet" className={quietAction}>MyWallet</Link>
+            <Link href="/live" className={quietAction}>{ui("more")}</Link>
           </div>
         </section>
 

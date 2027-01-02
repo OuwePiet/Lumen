@@ -1,4 +1,5 @@
 "use client"
+import {useUI,interfaceCode,selectInterface,languageNames,interfaceCodes} from "./via-ui"
 import {readNativeUnread,readNativeNotifications} from "./notifications/native-notifications"
 
 import Link from "next/link"
@@ -217,6 +218,7 @@ function shortPublicKey(publicKey: string) {
 }
 
 export default function ViaHomeControls() {
+  const {ui,locale:uiLocale}=useUI()
   const router = useRouter()
   const pathname = usePathname()
   const loginLock = useRef(false)
@@ -431,11 +433,6 @@ export default function ViaHomeControls() {
     return () => controller.abort()
   }, [knownAccounts,accountsOpen,session?.publicKey])
 
-  function changeLanguage(next: ViaLanguage) {
-    saveViaLocalSettings({ interfaceLanguage: next }, true)
-    setLanguage(next)
-    setLanguageOpen(false)
-  }
 
   async function openDeSoIdentity() {
     if (pathname !== "/") { router.push("/"); return }
@@ -472,7 +469,7 @@ export default function ViaHomeControls() {
     router.push("/public")
   }
 
-  const t = copy[language]
+  const t = {...copy[language],notifications:ui("alerts"),messages:ui("messages"),profile:ui("profile"),bookmarks:ui("saved"),discover:ui("discover"),games:ui("play"),...(interfaceCodes.indexOf(uiLocale)>5?{communities:ui("hub"),world:ui("global"),myVia:"VIA",wallet:"MyWallet",advertising:"Sponsor VIA",music:"VIA Play"}:{}),social:ui("post"),home:ui("home"),calendar:ui("calendar"),ideas:ui("ideas"),storage:ui("storage"),login:ui("signin")+" · DeSo"}
   const menuText = accountMenuCopy[language]
   const menuNames = Object.fromEntries([...standardNav, ...viaExtraNav].map(([key]) => [key, t[key]])) as Record<string, string>
   Object.assign(menuNames, { sponsor: language === "Dutch" ? "Sponsoring Platform" : "Sponsor Platform", language: language === "Dutch" ? "Taal" : "Language", handbook: "Handboek VIA", calendar: t.calendar, wereldspiegel: "WereldSpiegel", viaAuto: "VIA Auto" })
@@ -527,11 +524,11 @@ export default function ViaHomeControls() {
 
       <div className="via-home-iphone-clock-inline"><ViaWorldClock iphoneInline /></div>
 
-      <div className="via-thumb-dock" data-hand={hand} aria-label="VIA mobiele bediening"><Link href="/social">Post</Link><Link href="/collection">Deeds</Link><ViaHeaderMicrophone onTranscript={setDockQuery} onFallback={()=>setDockQuery(v=>v||" ")} /><button type="button" aria-expanded={homeMenuOpen} aria-controls="via-home-menu-panel" onClick={()=>setHomeMenuOpen(v=>!v)}>Menu</button><button type="button" aria-label="Handvoorkeur wijzigen" onClick={()=>saveViaLocalSettings({handPreference:hand==="both"?"right":hand==="right"?"left":"both"})}>{hand==="left"?"Links":hand==="right"?"Rechts":"Beide"}</button></div>
-      {dockQuery && <form className="via-thumb-search" action="/discover"><input name="q" aria-label="Zoeken" value={dockQuery} onChange={e=>setDockQuery(e.target.value)} /><button type="submit">Zoek</button><button type="button" onClick={()=>setDockQuery("")}>Sluiten</button></form>}
+      <div className="via-thumb-dock" data-hand={hand} aria-label="VIA mobiele bediening"><Link href="/social">{ui("short")}</Link><Link href="/collection">Deeds</Link><ViaHeaderMicrophone onTranscript={setDockQuery} onFallback={()=>setDockQuery(v=>v||" ")} /><button type="button" aria-expanded={homeMenuOpen} aria-controls="via-home-menu-panel" onClick={()=>setHomeMenuOpen(v=>!v)}>{ui("menu")}</button><button type="button" aria-label={ui("hand")} onClick={()=>saveViaLocalSettings({handPreference:hand==="both"?"right":hand==="right"?"left":"both"})}>{ui(hand)}</button></div>
+      {dockQuery && <form className="via-thumb-search" action="/discover"><input name="q" aria-label={ui("search")} value={dockQuery} onChange={e=>setDockQuery(e.target.value)} /><button type="submit">{ui("search")}</button><button type="button" onClick={()=>setDockQuery("")}>{ui("close")}</button></form>}
       {homeMenuOpen && <button className="via-thumb-backdrop" aria-label="Menu sluiten" onClick={()=>setHomeMenuOpen(false)} />}
       <div id="via-home-menu-panel" className="via-home-menu-unified" data-home-menu-open={homeMenuOpen}>
-      <button type="button" className="via-home-compact-menu" aria-expanded={homeMenuOpen} onClick={()=>setHomeMenuOpen(v=>!v)}>{homeMenuOpen ? (language === "Dutch" ? "Sluiten" : "Close") : "Menu"} <span aria-hidden="true">☰</span></button>
+      <button type="button" className="via-home-compact-menu" aria-expanded={homeMenuOpen} onClick={()=>setHomeMenuOpen(v=>!v)}>{homeMenuOpen ? ui("close") : ui("menu")} <span aria-hidden="true">☰</span></button>
       <section style={{ display: "grid", gap: "6px" }}>
         {t.standard ? <span className="via-home-standard-label" style={sectionLabel}>{t.standard}</span> : null}
         <nav aria-label="VIA standard navigation" style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "7px" }}>
@@ -576,15 +573,13 @@ export default function ViaHomeControls() {
           ))}
           <div className="via-home-sponsor-control" style={{ order: menuOrder("sponsor") }}><SponsorPlatform compact showIcon={false} /></div>
           <div className="via-home-language-control" style={{ order: menuOrder("language") }}>
-            <button type="button" onClick={() => setLanguageOpen((open) => !open)} aria-label="VIA language" aria-expanded={languageOpen} style={{ ...buttonStyle, minHeight: "34px", padding: "5px 8px", gap: "5px", cursor: "pointer", width: "100%", justifyContent: "center" }}>
-              <LanguageFlag language={language} />
-              <span>{languageCodes[language]}</span>
+            <button type="button" onClick={() => setLanguageOpen((open) => !open)} aria-label={ui("interface")} aria-expanded={languageOpen} style={{ ...buttonStyle, minHeight: "34px", padding: "5px 8px", gap: "5px", cursor: "pointer", width: "100%", justifyContent: "center" }}>
+              <LanguageFlag language={interfaceCodes.indexOf(uiLocale)>5?"Hindi":language} />
+              <span>{uiLocale.toUpperCase()}</span>
             </button>
-            {languageOpen ? <div className="via-home-language-menu" role="menu" aria-label="VIA language">
+            {languageOpen ? <div className="via-home-language-menu" role="menu" aria-label={ui("interface")}>
               <button type="button" role="menuitem" onClick={() => { resetViaWorldLocale(); setLanguageOpen(false) }}>Auto</button>
-              {VIA_LANGUAGES.map((item) => <button key={item} type="button" role="menuitemradio" aria-checked={item === language} onClick={() => changeLanguage(item)} className={item === language ? "is-active" : ""}>
-                <LanguageFlag language={item} /><span>{languageCodes[item]}</span>
-              </button>)}
+              {interfaceCodes.map((code,i) => <button key={code} type="button" lang={code} role="menuitemradio" aria-checked={code===uiLocale} data-via-language={code} onClick={()=>{selectInterface(code);setLanguageOpen(false)}} className={code===uiLocale?"is-active":""}><LanguageFlag language={VIA_LANGUAGES[i]??"Hindi"}/><span>{languageNames[i]}</span></button>)}
             </div> : null}
           </div>
         </nav>
@@ -598,15 +593,15 @@ export default function ViaHomeControls() {
           ))}
         </nav>
         <nav className="via-home-handbook-row" aria-label="VIA handboek en kalender" style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "7px" }}>
-          <Link prefetch={false} href="/help" style={{ ...buttonStyle, width: "100%", justifyContent: "center", paddingInline: "9px", order: menuOrder("handbook") }}>Handboek VIA</Link>
+          <Link prefetch={false} href="/help" style={{ ...buttonStyle, width: "100%", justifyContent: "center", paddingInline: "9px", order: menuOrder("handbook") }}>{ui("guide")}</Link>
           <Link prefetch={false} href="/wereldkalender" style={{ ...buttonStyle, width: "100%", justifyContent: "center", paddingInline: "9px", order: menuOrder("calendar") }}>{t.calendar}</Link>
           <Link prefetch={false} href="/wereldspiegel" style={{ ...buttonStyle, width: "100%", justifyContent: "center", paddingInline: "9px", order: menuOrder("wereldspiegel") }}>WereldSpiegel</Link>
           {[
             ["VIA Auto", "VIA Auto", "VIA Auto", "VIA Auto", "VIA 汽车"],
           ].map((labels, index) => {
             const languageIndex = ({ Dutch: 0, English: 1, French: 2, Spanish: 3, Chinese: 4 } as Record<ViaLanguage, number>)[language]
-            return <span key={index} aria-disabled="true" title="Binnenkort" style={{ ...disabledButtonStyle, order: menuOrder("viaAuto"), width: "100%", minWidth: 0, boxSizing: "border-box", flexDirection: "column", justifyContent: "center", padding: "5px 4px", gap: 1, overflow: "hidden", textAlign: "center", lineHeight: 1.2 }}>
-              <span style={{ display: "block", maxWidth: "100%", fontSize: 10, overflowWrap: "anywhere" }}>{labels[languageIndex]}</span><span style={{ display: "block", fontSize: 8, opacity: .85 }}>Binnenkort</span>
+            return <span key={index} aria-disabled="true" title={ui("soon")} style={{ ...disabledButtonStyle, order: menuOrder("viaAuto"), width: "100%", minWidth: 0, boxSizing: "border-box", flexDirection: "column", justifyContent: "center", padding: "5px 4px", gap: 1, overflow: "hidden", textAlign: "center", lineHeight: 1.2 }}>
+              <span style={{ display: "block", maxWidth: "100%", fontSize: 10, overflowWrap: "anywhere" }}>{labels[languageIndex]??"VIA Auto"}</span><span style={{ display: "block", fontSize: 8, opacity: .85 }}>{ui("soon")}</span>
             </span>
           })}
         </nav>

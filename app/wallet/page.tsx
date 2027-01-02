@@ -1,4 +1,5 @@
 "use client"
+import {useUI} from "../via-ui"
 
 import Link from "next/link"
 import { waitForTransactionFound, identity, sendDeso, getSingleProfile, getTransactionInfo } from "deso-protocol"
@@ -176,7 +177,7 @@ export default function WalletPage() {
   const [historyError, setHistoryError] = useState("")
   const lock = useRef(false), historyLock = useRef(false), alive = useRef(true)
   const generation = useRef(0)
-  const t = (nl: string, en: string) => language === "Dutch" ? nl : en
+  const {ui}=useUI()
   useEffect(() => { alive.current = true; return () => { alive.current = false; generation.current++ } }, [])
   useEffect(() => { generation.current++; setCopied(false); setPanel(null); setRecipient(""); setAmount(""); setStatus(""); setHistory([]); setCursor(null); setHistoryError("") }, [session?.publicKey])
   async function execute() {
@@ -188,17 +189,17 @@ export default function WalletPage() {
     try {
       const raw = recipient.trim()
       const key = raw.startsWith("BC1") ? raw : (await getSingleProfile({Username:raw.replace(/^@/,"")})).Profile?.PublicKeyBase58Check
-      if (!key) throw Error(t("Ontvanger niet gevonden","Recipient not found"))
+      if (!key) throw Error(ui("missing"))
       if (!current() || (await identity.snapshot()).currentUser?.publicKey !== publicKey || !current()) return
       const result = await sendDeso({SenderPublicKeyBase58Check:publicKey,RecipientPublicKeyOrUsername:key,AmountNanos:nanos})
       if (!current()) return
       const tx = result.submittedTransactionResponse?.TxnHashHex
-      if (!tx) throw Error(t("Geen transactiehash","No transaction hash"))
+      if (!tx) throw Error(ui("noHash"))
       await waitForTransactionFound(tx)
       if (!current()) return
-      setStatus(t("Transactie gevonden op DeSo","Transaction found on DeSo"))
+      setStatus(ui("found"))
       if (tx) { setPanel(null); setAmount(""); setRecipient(""); void readDeSoWallet(publicKey).then(data => { if(current()) { setWallet(data); setLastUpdated(Date.now()) } }).catch(()=>{}) }
-    } catch (e) { if(current()) setStatus(t("Transactie niet bevestigd: ","Transaction not confirmed: ")+String(e instanceof Error ? e.message : e)) }
+    } catch (e) { if(current()) setStatus(ui("uncertain")+" "+String(e instanceof Error ? e.message : e)) }
     finally { lock.current=false; if(alive.current) setBusy(false) }
   }
   async function loadHistory(more=false) {
@@ -214,7 +215,7 @@ export default function WalletPage() {
       setHistory(old=>Array.from(new Map([...(more?old:[]),...entries].map(x=>[x.TransactionIDBase58Check,x])).values()))
       const next=r.LastPublicKeyTransactionIndex
       setCursor(entries.length && typeof next==="number" && Number.isInteger(next) && next>0 && (!more||next!==cursor)?next:null)
-    } catch(e) { if(current()) setHistoryError(t("Geschiedenis niet beschikbaar: ","History unavailable: ")+String(e instanceof Error?e.message:e)) }
+    } catch(e) { if(current()) setHistoryError(ui("noHist")+" "+String(e instanceof Error?e.message:e)) }
     finally { historyLock.current=false; if(alive.current) setHistoryBusy(false) }
   }
   async function copyPublicKey() {
@@ -239,8 +240,8 @@ export default function WalletPage() {
 
         {session ? (
           <nav aria-label="Wallet" className="mb-5 grid grid-cols-3 gap-2 sm:gap-3">
-              <button type="button" className={quietAction} disabled={busy} onClick={()=>setPanel("send")}><ArrowUpRight aria-hidden="true" className="mr-2 h-5 w-5" />{t("Overboeken","Transfer DESO")}</button>
-<button type="button" className={quietAction} disabled={historyBusy} onClick={()=>{setPanel("history");void loadHistory()}}>{t("Geschiedenis","History")}</button>
+              <button type="button" className={quietAction} disabled={busy} onClick={()=>setPanel("send")}><ArrowUpRight aria-hidden="true" className="mr-2 h-5 w-5" />{ui("transfer")}</button>
+<button type="button" className={quietAction} disabled={historyBusy} onClick={()=>{setPanel("history");void loadHistory()}}>{ui("history")}</button>
 <button type="button" className={quietAction} onClick={()=>setPanel("receive")}><ArrowDownLeft aria-hidden="true" className="mr-2 h-5 w-5" />{actions[1]}</button>
               {[["Coins","Coins","/profile/coin"],["NFT's","NFTs","/collection"],["Opslag","Storage","/storage"]].map(([nl,en,href],index) => <Link key={href} href={href} className="flex min-h-16 items-center justify-center rounded-xl border border-[#a38e5e]/40 bg-[#14271e] p-3 text-center text-sm font-semibold text-[#e8d6a7]">{[<Coins key="coins" aria-hidden="true" className="mr-2 h-5 w-5" />,<Gem key="nft" aria-hidden="true" className="mr-2 h-5 w-5" />,<Database key="storage" aria-hidden="true" className="mr-2 h-5 w-5" />][index]}{actions[index+2]}</Link>)}
             </nav>
@@ -248,19 +249,19 @@ export default function WalletPage() {
 
         {session && panel === "receive" ? <section className="mb-5 rounded-xl border border-zinc-700 p-4"><p>{copy.publicKey}</p><p className="break-all select-all">{session.publicKey}</p><button type="button" onClick={() => void copyPublicKey()} className={quietAction}>{copied ? copy.copied : copy.copyKey}</button></section> : null}
         {session && panel === "send" ? <section className="mb-5 grid gap-3 rounded-xl border border-zinc-700 p-4">
-          <label>{t("Ontvanger","Recipient")}<input className="block w-full rounded border border-zinc-700 bg-transparent p-2" value={recipient} disabled={busy} onChange={e=>setRecipient(e.target.value)} /></label>
-          <label>{t("Bedrag","Amount")} (DESO)<input className="block w-full rounded border border-zinc-700 bg-transparent p-2" inputMode="decimal" value={amount} disabled={busy} onChange={e=>setAmount(e.target.value)} /></label>
-          <button type="button" className={quietAction} disabled={busy || !recipient.trim() || !(parseStrictDesoToNanos(amount)??0)} onClick={()=>void execute()}>{t("Verzenden","Send")}</button>
-          <button type="button" className={quietAction} disabled={busy} onClick={()=>setPanel(null)}>{t("Sluiten","Close")}</button>
+          <label>{ui("recipient")}<input className="block w-full rounded border border-zinc-700 bg-transparent p-2" value={recipient} disabled={busy} onChange={e=>setRecipient(e.target.value)} /></label>
+          <label>{ui("amount")} (DESO)<input className="block w-full rounded border border-zinc-700 bg-transparent p-2" inputMode="decimal" value={amount} disabled={busy} onChange={e=>setAmount(e.target.value)} /></label>
+          <button type="button" className={quietAction} disabled={busy || !recipient.trim() || !(parseStrictDesoToNanos(amount)??0)} onClick={()=>void execute()}>{ui("send")}</button>
+          <button type="button" className={quietAction} disabled={busy} onClick={()=>setPanel(null)}>{ui("close")}</button>
         </section> : null}
         {session && status ? <p role="status" className="mb-4 break-words">{status}</p> : null}
         {session && panel === "history" ? <section className="mb-5 grid gap-2 rounded-xl border border-zinc-700 p-4">
-          <h2>{t("Geschiedenis","History")}</h2>
+          <h2>{ui("history")}</h2>
           {historyError && <p role="alert">{historyError}</p>}
           {history.map(x=><div key={x.TransactionIDBase58Check} className="flex flex-wrap justify-between gap-2 border-b border-zinc-700 py-2"><span>{x.TransactionType}</span><small>{x.BlockInfo?.TimestampSecs?new Date(x.BlockInfo.TimestampSecs*1000).toLocaleString(readViaWorldLocale()):"-"}</small></div>)}
           {historyBusy && <p>{copy.loading}</p>}
-          {!historyBusy && !historyError && !history.length && <p>{t("Geen transacties","No transactions")}</p>}
-          {cursor!==null && <button type="button" className={quietAction} disabled={historyBusy} onClick={()=>void loadHistory(true)}>{t("Meer laden","Load more")}</button>}
+          {!historyBusy && !historyError && !history.length && <p>{ui("noTx")}</p>}
+          {cursor!==null && <button type="button" className={quietAction} disabled={historyBusy} onClick={()=>void loadHistory(true)}>{ui("load")}</button>}
         </section> : null}
         {!session ? (
           <section className="rounded-[16px] border border-[var(--via-border)] bg-[var(--via-surface)] p-6">

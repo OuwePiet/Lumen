@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 import { readViaLocalSettings, VIA_SETTINGS_EVENT, type ViaLanguage } from "./via-local-settings"
 
+import {useUI} from "./via-ui"
 import { getFeaturedCities } from "../lib/via/featured-cities"
 
 type CityItem = ReturnType<typeof getFeaturedCities>["items"][number]
@@ -94,7 +95,7 @@ const sponsorCopy: Record<ViaLanguage | "Hindi", SponsorCopy> = {
   English: {
     featured: "Featured in VIA",
     spotlight: "Sponsored spotlight",
-    commercial: "Commerciële plaatsing · betaald na goedkeuring",
+    commercial: "Commercial placement · payment after approval",
     sponsor: "Sponsor VIA",
     bestPerformer: "Best performer",
     recognition: "VIA creator recognition",
@@ -293,7 +294,8 @@ export default function ViaFeatured({ initialItems }: { initialItems: CityItem[]
 
   const sponsorBySlot = new Map(activeSponsors.map((sponsor) => [sponsor.slot, sponsor]))
 
-  const t = sponsorCopy[language]
+  const {ui}=useUI()
+  const t = {...sponsorCopy[language],featured:ui("featured"),worldCity:ui("city")}
 
   function saveSponsorDraft(form: HTMLFormElement) {
     const data = new FormData(form)
@@ -503,16 +505,19 @@ function SponsorDisplayCard({ sponsor, copy }: { sponsor: ActiveSponsor; copy: S
 }
 
 function CityCard({ item, copy }: { item: CityItem; copy: SponsorCopy }) {
+  const {locale}=useUI()
+  const region:Record<string,string>={Japan:"JP",Brazil:"BR",Australia:"AU","South Africa":"ZA","United States":"US",Nigeria:"NG","South Korea":"KR",India:"IN",France:"FR",Mexico:"MX",Netherlands:"NL",Singapore:"SG"}
+  const country=typeof Intl.DisplayNames==="function" && region[item.country]?new Intl.DisplayNames([locale],{type:"region"}).of(region[item.country]):item.country
   const content = (
     <article style={{ position: "relative", minHeight: "124px", overflow: "hidden", border: "1px solid rgba(143,212,169,.14)", borderRadius: "15px", background: "linear-gradient(145deg, rgba(5,14,9,.78), rgba(2,5,4,.9))" }}>
       {item.imageUrl ? (
-        <img src={item.imageUrl} alt={`${item.city}, ${item.country}`} loading="lazy" decoding="async" referrerPolicy="no-referrer" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+        <img src={item.imageUrl} alt={`${item.city}, ${country}`} loading="lazy" decoding="async" referrerPolicy="no-referrer" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
       ) : null}
       <div aria-hidden="true" style={{ position: "absolute", inset: 0, background: item.imageUrl ? "linear-gradient(to top, rgba(5,15,11,.95) 0%, rgba(5,15,11,.34) 48%, rgba(16,185,129,.04) 100%)" : "radial-gradient(circle at 70% 25%, rgba(143,212,169,.12), transparent 44%)" }} />
       <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", justifyContent: "flex-end", padding: "12px 13px" }}>
         <span style={eyebrow}>{item.seasonal ? copy.christmasCity : copy.worldCity}</span>
         <strong style={{ marginTop: "3px", color: "#f0f4f1", fontSize: "14px" }}>{item.city}</strong>
-        <span style={{ marginTop: "1px", color: "#b7c1bb", fontSize: "9px" }}>{item.country}</span>
+        <span style={{ marginTop: "1px", color: "#b7c1bb", fontSize: "9px" }}>{country}</span>
         <small style={{ fontSize: "11px", marginTop: 4, color: "#fff", textShadow: "0 1px 3px #000" }}>
           <a href={item.descriptionUrl} target="_blank" rel="noopener noreferrer" title={item.title} aria-label={copy.source + " " + item.city + " - " + item.artist} style={{textDecoration:"underline"}}>{item.artist}</a>
           {" | "}{item.licenseUrl ? <a href={item.licenseUrl} target="_blank" rel="noopener noreferrer" style={{textDecoration:"underline"}}>{item.license}</a> : item.license}
