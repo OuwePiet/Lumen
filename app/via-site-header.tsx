@@ -317,7 +317,7 @@ export default function ViaSiteHeader() {
     router.refresh()
   }
 
-  const t = headerCopy[language]
+  const t = {...headerCopy[language],home:ui("home"),notifications:ui("alerts"),feed:ui("post"),profile:ui("profile"),saved:ui("saved"),settings:ui("settings"),games:ui("play"),discover:ui("discover"),...(interfaceCodes.indexOf(uiLocale)>5?{login:ui("signin")+" DeSo",search:ui("search"),publicEntrance:ui("public"),world:ui("global"),wallet:"MyWallet",communities:ui("hub")}: {})}
   const avatar = safeProfileImage(profile?.profilePic)
   const accountLabel = profile?.username ? `@${profile.username}` : t.connected
   const otherAccounts = knownAccounts.filter((account) => account.publicKey !== session?.publicKey)
@@ -797,6 +797,7 @@ export default function ViaSiteHeader() {
 }
 
 function ViaPhoneNavigation({pathname,language}:{pathname:string;language:ViaLanguage}) {
+  const {ui}=useUI()
   const [hand,setHand]=useState<"left"|"right"|"both">("both")
   useEffect(()=>{
     const sync=()=>setHand(readViaLocalSettings().handPreference ?? "both")
@@ -805,20 +806,21 @@ function ViaPhoneNavigation({pathname,language}:{pathname:string;language:ViaLan
     return ()=>window.removeEventListener(VIA_SETTINGS_EVENT,sync)
   },[])
   const items=[
-    {href:"/",label:"Home",Icon:House},
-    {href:"/notifications",label:language==="Dutch"?"Meldingen":"Notifications",Icon:Bell},
+    {href:"/",label:ui("home"),Icon:House},
+    {href:"/notifications",label:ui("alerts"),Icon:Bell},
     {href:"/collection",label:"NFTs",Icon:Images},
-    {href:"/profile",label:language==="Dutch"?"Ik":"Me",Icon:UserRound}
+    {href:"/profile",label:ui("me"),Icon:UserRound}
   ]
   const order=hand==="left"?[0,1,2,3]:hand==="right"?[3,2,1,0]:[0,2,1,3]
   return <nav className="via-phone-nav" aria-label="VIA mobile navigation">
     {order.map(i=>{const {href,label,Icon}=items[i];return <Link key={href} href={href} aria-current={pathname===href||href!=="/"&&pathname.startsWith(href+"/")?"page":undefined}><Icon size={21}/><span>{label}</span></Link>})}
-    <details className="via-phone-hand"><summary aria-label="Hand preference">↔</summary><div>{(["left","both","right"] as const).map(value=><button key={value} type="button" aria-pressed={hand===value} onClick={e=>{saveViaLocalSettings({handPreference:value});e.currentTarget.closest("details")?.removeAttribute("open")}}>{language==="Dutch"?({left:"Links",both:"Beide",right:"Rechts"}[value]):value}</button>)}</div></details>
+    <details className="via-phone-hand"><summary aria-label={ui("hand")}>↔</summary><div>{(["left","both","right"] as const).map(value=><button key={value} type="button" aria-pressed={hand===value} onClick={e=>{saveViaLocalSettings({handPreference:value});e.currentTarget.closest("details")?.removeAttribute("open")}}>{ui(value)}</button>)}</div></details>
     <style>{`
       .via-phone-nav{display:none}
       @media(max-width:720px){
         .via-phone-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) 44px;position:fixed;bottom:0;left:0;right:0;z-index:850;background:#08170e;border-top:1px solid #3a6549;padding:4px 4px calc(4px + env(safe-area-inset-bottom));color:#c2dfcb}
         .via-phone-nav a,.via-phone-hand summary{min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:inherit;text-decoration:none;font-size:10px}
+        .via-phone-nav a span{max-width:100%;overflow-wrap:anywhere;line-height:1.15;text-align:center}
         .via-phone-nav a[aria-current="page"]{color:#90e0ac}
         .via-phone-hand div{position:absolute;bottom:100%;right:4px;background:#102019;border:1px solid #709980;padding:4px}
         .via-phone-hand button{min-height:44px;min-width:60px;color:inherit}
