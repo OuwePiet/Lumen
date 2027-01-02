@@ -21,6 +21,7 @@ const BODY_LABELS = {
 }
 import { viaModernIdentity, type ViaModernIdentityUser } from "../deso-identity-modern"
 import { fetchViaRates, isViaRateStale } from "../via-live-rates"
+import { useUI } from "../via-ui"
 import type { ViaLanguage } from "../via-local-settings"
 import LikeButton from "../social/like-button"
 import PostComposer from "../social/post-composer"
@@ -488,7 +489,10 @@ function notificationDestination(item: NotificationItem, reader?: string) {
 const notificationCache = new Map<string, NotificationResponse>()
 
 export default function NotificationCenter({ language }: { language: ViaLanguage }) {
-  const copy = COPY[language]
+  const {locale,ui} = useUI()
+  const extra: Record<string,string[]> = {"ta":["DeSo மூலம் உள்நுழைந்து உங்கள் கணக்கின் அறிவிப்புகளைப் பார்க்கவும்.","புதுப்பிக்கவும்","புதுப்பிக்கிறது…","அறிவிப்புகள் ஏற்றப்படுகின்றன…","சமீபத்திய அறிவிப்புகள் இல்லை."],"te":["మీ ఖాతా నోటిఫికేషన్లను చూడటానికి DeSo ద్వారా లాగిన్ చేయండి.","రిఫ్రెష్","రిఫ్రెష్ అవుతోంది…","నోటిఫికేషన్లు లోడ్ అవుతున్నాయి…","ఇటీవలి నోటిఫికేషన్లు లేవు."],"bn":["আপনার অ্যাকাউন্টের বিজ্ঞপ্তি দেখতে DeSo দিয়ে লগ ইন করুন।","রিফ্রেশ","রিফ্রেশ হচ্ছে…","বিজ্ঞপ্তি লোড হচ্ছে…","সাম্প্রতিক বিজ্ঞপ্তি নেই।"],"mr":["तुमच्या खात्याच्या सूचना पाहण्यासाठी DeSo ने लॉग इन करा.","रीफ्रेश","रीफ्रेश होत आहे…","सूचना लोड होत आहेत…","अलीकडील सूचना नाहीत."],"gu":["તમારા ખાતાની સૂચનાઓ જોવા DeSo વડે લૉગ ઇન કરો.","રીફ્રેશ","રીફ્રેશ થઈ રહ્યું છે…","સૂચનાઓ લોડ થઈ રહી છે…","તાજેતરની સૂચનાઓ નથી."],"kn":["ನಿಮ್ಮ ಖಾತೆಯ ಅಧಿಸೂಚನೆಗಳನ್ನು ನೋಡಲು DeSo ಮೂಲಕ ಲಾಗಿನ್ ಮಾಡಿ.","ರಿಫ್ರೆಶ್","ರಿಫ್ರೆಶ್ ಆಗುತ್ತಿದೆ…","ಅಧಿಸೂಚನೆಗಳು ಲೋಡ್ ಆಗುತ್ತಿವೆ…","ಇತ್ತೀಚಿನ ಅಧಿಸೂಚನೆಗಳಿಲ್ಲ."],"ml":["നിങ്ങളുടെ അക്കൗണ്ടിലെ അറിയിപ്പുകൾ കാണാൻ DeSo വഴി പ്രവേശിക്കുക.","പുതുക്കുക","പുതുക്കുന്നു…","അറിയിപ്പുകൾ ലോഡ് ചെയ്യുന്നു…","സമീപകാല അറിയിപ്പുകളില്ല."],"pa":["ਆਪਣੇ ਖਾਤੇ ਦੀਆਂ ਸੂਚਨਾਵਾਂ ਵੇਖਣ ਲਈ DeSo ਨਾਲ ਲੌਗ ਇਨ ਕਰੋ।","ਤਾਜ਼ਾ ਕਰੋ","ਤਾਜ਼ਾ ਹੋ ਰਿਹਾ ਹੈ…","ਸੂਚਨਾਵਾਂ ਲੋਡ ਹੋ ਰਹੀਆਂ ਹਨ…","ਕੋਈ ਹਾਲੀਆ ਸੂਚਨਾ ਨਹੀਂ।"]}
+  const row = extra[locale]
+  const copy: Copy = {...COPY[language], notificationLabel:ui("alerts"), ...(row ? {login:row[0],refresh:row[1],refreshing:row[2],loadingNotifications:row[3],noRecent:row[4],close:ui("close"),copyLink:ui("link"),linkCopied:ui("copied"),rewardAction:ui("reward")} : {})}
   const categories = useMemo(() => (Object.keys(copy.categories) as Category[]).map((id) => ({ id, label: copy.categories[id] })), [copy])
   const [session, setSession] = useState<ViaModernIdentityUser | null>(null)
   const [items, setItems] = useState<NotificationItem[]>([])
