@@ -704,4 +704,12 @@ summary:focus-visible {
 [data-via-collection-page] .via-creator-nft-grid { grid-template-columns:repeat(2,minmax(0,1fr))!important; }
 @media(min-width:700px){ [data-via-collection-page] .via-creator-nft-grid { grid-template-columns:repeat(3,minmax(0,1fr))!important; } }
 @media(min-width:960px){ [data-via-collection-page] .via-creator-nft-grid { grid-template-columns:repeat(4,minmax(0,1fr))!important; } }
-@media(min-width:1600px){ [data-via-collection-page] .via-collection-modern { max-width:1480px!important; } [data-via-collection-page] .via-creator-nft-grid { grid-template-columns:repeat(5,minmax(0,1fr))!important; } }
+@media(min-width:1600px){ [data-via-collection-page] .via-collection-modern { max-width:1480px!important; } [data-via-collection-page] .via-creator-nft-grid { grid-template-columns:repeat(5,minmax(0,1fr))!important; } }/* Homepage-only seasonal details */
+.via-home-modern { padding-bottom: max(72px, env(safe-area-inset-bottom)); }
+.via-hero-flex { display:flex; align-items:center; justify-content:space-between; gap:24px; flex-wrap:wrap; }
+.via-hero-copy { flex:1 1 280px; min-width:0; }
+.via-hero-greeting { flex:0 1 300px; font-family:Caveat,"Segoe Print","Bradley Hand",cursive; font-size:clamp(1.35rem,2.4vw,1.8rem); font-style:italic; font-weight:600; color:#a7f3d0; transform:rotate(-4deg); line-height:1.35; padding:12px 18px; border-left:2px solid rgba(52,211,153,.3); }
+.via-home-snowbank { height:28px; pointer-events:none; overflow:hidden; margin-top:12px; animation:viaSnowbank 50s ease-in-out infinite; }
+@keyframes viaSnowbank { 0%,100% { opacity:0; transform:translateY(12px); } 12%,48% { opacity:1; transform:translateY(0); } 62%,90% { opacity:0; transform:translateY(12px); } }
+@media(max-width:768px) { .via-hero-flex {gap:12px;} .via-hero-greeting {transform:rotate(-2deg);flex-basis:100%;} }
+@media(prefers-reduced-motion:reduce) { .via-home-snowbank {animation:none;opacity:.7;} .via-hero-greeting {transform:none;} }

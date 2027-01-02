@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { viaModernIdentity, type ViaModernIdentityUser } from "./deso-identity-modern"
 
-import { acceptNFTBid, identity } from "deso-protocol"
+import { waitForTransactionFound, acceptNFTBid, identity } from "deso-protocol"
 
 type Bid = {
   serialNumber: number
@@ -58,12 +58,15 @@ export default function NFTReceivedBids({ postHash, bids, editions, hasUnlockabl
     lock.current=true;setStatus("preparing")
     const key=session.publicKey
     let submitting=false
-    const assertAccount=async()=>{if((await viaModernIdentity.currentUser())?.publicKey!==key||(await identity.snapshot()).currentUser?.publicKey!==key)throw new Error("Account changed")}
+    const assertAccount=async()=>{if((await identity.snapshot()).currentUser?.publicKey!==key)throw new Error("Account changed")}
     try{
       await assertAccount()
       setMessage("Preparing bid acceptance directly with DeSo...")
       submitting=true
-      await acceptNFTBid({UpdaterPublicKeyBase58Check:key,BidderPublicKeyBase58Check:bid.bidderPublicKey,NFTPostHashHex:postHash,SerialNumber:bid.serialNumber,BidAmountNanos:bid.bidAmountNanos,TransactionFees:[]},{localConstruction:false})
+      const result=await acceptNFTBid({UpdaterPublicKeyBase58Check:key,BidderPublicKeyBase58Check:bid.bidderPublicKey,NFTPostHashHex:postHash,SerialNumber:bid.serialNumber,BidAmountNanos:bid.bidAmountNanos,TransactionFees:[]},{localConstruction:false})
+      const txnHash = result.submittedTransactionResponse?.TxnHashHex
+      if (!txnHash) throw new Error("Missing DeSo transaction hash")
+      await waitForTransactionFound(txnHash)
       setStatus("done");setMessage("Accepted bid submitted to DeSo. Refresh to verify.")
     }catch{setStatus("error");setMessage(submitting?"Submission uncertain. Verify on DeSo before retrying.":"Bid acceptance not submitted. Review account and permissions.")}
     finally{lock.current=false}

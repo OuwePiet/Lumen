@@ -1,5 +1,6 @@
 "use client"
 
+import { BlogContent, parseBlog, blogMediaUrls } from "../../social/blog-content"
 import Link from "next/link"
 import CreatorSold from "../../creator-sold"
 import PublicAccountNFTs from "../../public-account-nfts"
@@ -40,6 +41,7 @@ type PublicProfile = {
 }
 
 type PublicPost = {
+  postExtraData?: Record<string, string>
   publicKey: string
   username: string
   postHash: string
@@ -287,10 +289,10 @@ export default function PublicProfilePage() {
                         {formatPostDate(post.timestampNanos) ? <time>{formatPostDate(post.timestampNanos)}</time> : null}
                         {post.isNft ? <span className="rounded-full border border-zinc-800 px-2 py-0.5">NFT</span> : null}
                       </div>
-                      {post.body ? <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-zinc-200">{post.body}</p> : null}
+                      {parseBlog(post.postExtraData) ? <BlogContent extra={post.postExtraData} ops={parseBlog(post.postExtraData)!} /> : post.body ? <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-zinc-200">{post.body}</p> : null}
                       {post.imageUrls.length > 0 ? (
                         <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                          {post.imageUrls.map((url) => (
+                          {post.imageUrls.filter(url => !blogMediaUrls(parseBlog(post.postExtraData), post.postExtraData).has(url)).map((url) => (
                             <img key={url} src={url} alt="" className="max-h-96 w-full rounded-[12px] border border-zinc-800 object-cover" loading="lazy" referrerPolicy="no-referrer" />
                           ))}
                         </div>

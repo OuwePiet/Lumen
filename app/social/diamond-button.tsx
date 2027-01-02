@@ -1,11 +1,11 @@
 "use client"
-import {sendDiamonds,identity,getDiamondsForPost,getSinglePost} from "deso-protocol"
+import {sendDiamonds,waitForTransactionFound,identity,getDiamondsForPost,getSinglePost} from "deso-protocol"
 import { DIAMOND_LEVEL_MAP } from "deso-protocol"
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { Popover } from "@base-ui/react/popover"
 import { Gem, TrendingUp } from "lucide-react"
-import { viaModernIdentity } from "../deso-identity-modern"
+
 import { getViaUsdRate, getViaUsdServerRate, subscribeViaUsdRate } from "../via-live-rates"
 import { readViaLocalSettings, VIA_SETTINGS_EVENT, type ViaLanguage } from "../via-local-settings"
 import PublicAccountLabel from "../public-account-label"
@@ -29,7 +29,7 @@ export default function DiamondButton({ postHash, receiverPublicKey, initialCoun
   const [count, setCount] = useState(initialCount)
   useEffect(() => setCount(initialCount), [initialCount])
   const [menuOpen, setMenuOpen] = useState(false)
-  const [status, setStatus] = useState<"idle" | "preparing" | "submitting" | "done" | "error">("idle")
+  const [status, setStatus] = useState<"idle" | "submitting" | "done" | "error">("idle")
   const [message, setMessage] = useState("")
   const desoUsd = useSyncExternalStore(subscribeViaUsdRate, getViaUsdRate, getViaUsdServerRate)
   const [recipientOpen, setRecipientOpen] = useState(false)
@@ -60,7 +60,8 @@ export default function DiamondButton({ postHash, receiverPublicKey, initialCoun
   function diamondUsd(nanos: number) {
     if (!Number.isFinite(nanos) || !desoUsd) return null
     const usd = (nanos / 1_000_000_000) * desoUsd
-    return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: usd < 1 ? 2 : 0, maximumFractionDigits: usd < 1 ? 2 : 0 }).format(Math.max(0.01, usd))
+    if (usd > 0 && usd < 0.01) return "<$0.01"
+    return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: usd < 1 ? 2 : 0, maximumFractionDigits: usd < 1 ? 2 : 0 }).format(usd)
   }
 
   function changeMenu(open: boolean) {
@@ -68,8 +69,10 @@ export default function DiamondButton({ postHash, receiverPublicKey, initialCoun
     setRecipientOpen(false)
   }
 
-  const busy = status === "preparing" || status === "submitting"
+  const busy = status === "submitting"
   const [earnings, setEarnings] = useState<number[] | "error" | null>(null)
+  const earningsRequest = useRef(false)
+  useEffect(() => setEarnings(null), [postHash])
   async function loadEarnings() {
     setEarnings(null)
     try {
@@ -77,6 +80,7 @@ export default function DiamondButton({ postHash, receiverPublicKey, initialCoun
       const limit = 100
       const seen = new Set<string>()
       for (let offset = 0; ; offset += limit) {
+        if (offset >= 10000) throw new Error("DeSo diamond read limit reached")
         const data = await getDiamondsForPost({ PostHashHex: postHash, Offset: offset, Limit: limit })
         const senders = data.DiamondSenders ?? []
         const page = senders.map(sender => sender.DiamondLevel)
@@ -117,47 +121,47 @@ export default function DiamondButton({ postHash, receiverPublicKey, initialCoun
   async function prepare(chosenLevel: number) {
     if (sendLock.current || (previousLevel !== null && chosenLevel <= previousLevel) || !diamondValues?.some(item => item.level === chosenLevel)) return
     sendLock.current = true
-    let sent = false, accepted = false
+    let hash: string | undefined
     try {
-      const session = (await identity.snapshot()).currentUser
-      if (!session) throw new Error("DESO_LOGIN_REQUIRED")
-        setStatus("preparing"); setMessage("")
-        sent = true
-        setStatus("submitting")
-        await sendDiamonds({
-            SenderPublicKeyBase58Check: session.publicKey,
-            ReceiverPublicKeyBase58Check: receiverPublicKey,
-            DiamondPostHashHex: postHash,
-            DiamondLevel: chosenLevel,
-            TransactionFees: [],
-          }, { localConstruction: false })
-        accepted = true
-        setEarnings(null)
-        changeMenu(false)
-        setMessage("")
-
-        for (const delay of [0, 750, 1500, 3000]) {
-          if (delay) await new Promise(resolve => window.setTimeout(resolve, delay))
-          if ((await identity.snapshot()).currentUser?.publicKey !== session.publicKey) break
-          try {
-            const { PostFound: post } = await getSinglePost({ PostHashHex: postHash, ReaderPublicKeyBase58Check: session.publicKey, FetchParents: false, CommentLimit: 0, CommentOffset: 0 })
-            const confirmedLevel = post?.PostEntryReaderState?.DiamondLevelBestowed
-            const confirmedCount = post?.DiamondCount
-            if ((await identity.snapshot()).currentUser?.publicKey !== session.publicKey || post?.PostHashHex !== postHash || typeof confirmedLevel !== "number" || !Number.isSafeInteger(confirmedLevel) || confirmedLevel < chosenLevel) continue
-            setPreviousDiamond({ reader: session.publicKey, hash: postHash, level: confirmedLevel })
-            if (typeof confirmedCount === "number" && Number.isSafeInteger(confirmedCount) && confirmedCount >= 0) setCount(confirmedCount)
-            setStatus("done")
-            setMessage("")
-            try { diamondLeafRain() } catch {}
-
-            return
-          } catch { /* Retry the read only. */ }
-        }
-        setStatus("done")
-        setMessage("DeSo heeft de transactie ontvangen. De diamant is nog niet zichtbaar. Controleer later opnieuw.")
+      setMessage("")
+      setStatus("submitting")
+      if (!reader || (await identity.snapshot()).currentUser?.publicKey !== reader) {
+        setStatus("error")
+        setMessage("Controleer je DeSo-account. Er is geen diamant verstuurd.")
+        return
+      }
+      const result = await sendDiamonds({
+        SenderPublicKeyBase58Check: reader,
+        ReceiverPublicKeyBase58Check: receiverPublicKey,
+        DiamondPostHashHex: postHash,
+        DiamondLevel: chosenLevel,
+        TransactionFees: [],
+      })
+      hash = result.submittedTransactionResponse?.TxnHashHex
+      changeMenu(false)
+      if (!hash) throw new Error("Missing DeSo transaction hash")
+      await waitForTransactionFound(hash)
+      setStatus("done")
+      setEarnings(null)
+      setPreviousDiamond({ reader, hash: postHash, level: chosenLevel })
+      try { diamondLeafRain() } catch {}
+      // Refresh display only. The SDK has already found the transaction.
+      try {
+        const { PostFound: post } = await getSinglePost({
+          PostHashHex: postHash, ReaderPublicKeyBase58Check: reader,
+          FetchParents: false, CommentLimit: 0, CommentOffset: 0,
+        })
+        if (post?.PostHashHex === postHash && Number.isSafeInteger(post.DiamondCount) && post.DiamondCount >= 0) setCount(post.DiamondCount)
+      } catch { /* Refresh again when the menu opens. */ }
     } catch (error) {
-      setStatus(accepted ? "done" : "error")
-      setMessage(accepted ? "DeSo received the Diamond. Check DeSo for its current status." : sent ? "The Diamond outcome is uncertain. Do not resend; check DeSo." : error instanceof Error && error.message === "DESO_IDENTITY_NO_RESPONSE" ? "DeSo Identity reageert niet. Er is vanuit VIA geen diamant verzonden. Controleer de DeSo-machtiging voordat je opnieuw probeert." : error instanceof Error ? error.message : "Diamond preparation stopped. Nothing was submitted.")
+      setStatus("error")
+      if (!hash && (error as { type?: string } | null)?.type === "IDENTITY_WINDOW_CLOSED") {
+        setMessage("Het DeSo-toestemmingsvenster is gesloten voordat je toestemming gaf.")
+      } else {
+        setMessage(hash
+          ? "DeSo heeft de transactie ontvangen. De bevestiging kon niet worden opgehaald. Niet opnieuw versturen. Transactie " + hash
+          : "Uitkomst onbekend. Niet opnieuw versturen. Controleer het bericht op DeSo.")
+      }
     } finally {
       sendLock.current = false
     }
@@ -210,7 +214,7 @@ export default function DiamondButton({ postHash, receiverPublicKey, initialCoun
       <Popover.Root onOpenChange={open => { if (open) void loadEarnings() }}>
         <Popover.Trigger type="button" aria-label="Diamantopbrengst van dit bericht" title="Diamantopbrengst van dit bericht"
           className="inline-flex h-9 min-w-9 items-center justify-center gap-1 rounded-full border border-zinc-800 px-2 text-xs text-zinc-300 hover:border-[#8fd4a9]">
-          <TrendingUp className="size-4" aria-hidden="true" />{earningsLabel ?? (count === 0 ? "$0" : null)}
+          <TrendingUp className="size-4" aria-hidden="true" />{earningsLabel}
         </Popover.Trigger>
         <Popover.Portal>
           <Popover.Positioner side="top" sideOffset={6} collisionPadding={8} className="z-50">

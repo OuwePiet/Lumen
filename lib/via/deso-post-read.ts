@@ -71,7 +71,7 @@ function safeHttpsUrls(value: unknown) {
 function safePostExtraData(value: unknown) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return {}
   const entries = Object.entries(value as Record<string, unknown>)
-    .filter(([key, item]) => key.length > 0 && key.length <= 128 && typeof item === "string" && item.length <= 10_000)
+    .filter(([key, item]) => key.length > 0 && key.length <= 128 && typeof item === "string" && item.length <= (key === "BlogDeltaRtfFormat" ? 100_000 : 10_000))
     .slice(0, 64) as Array<[string, string]>
   return Object.fromEntries(entries)
 }

@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { sendDeso, getSingleProfile, getTransactionInfo } from "deso-protocol"
+import { waitForTransactionFound, identity, sendDeso, getSingleProfile, getTransactionInfo } from "deso-protocol"
 
 import { ArrowUpRight, ArrowDownLeft, Coins, Gem, Database } from "lucide-react"
 
@@ -189,11 +189,14 @@ export default function WalletPage() {
       const raw = recipient.trim()
       const key = raw.startsWith("BC1") ? raw : (await getSingleProfile({Username:raw.replace(/^@/,"")})).Profile?.PublicKeyBase58Check
       if (!key) throw Error(t("Ontvanger niet gevonden","Recipient not found"))
-      if (!current() || (await viaModernIdentity.currentUser())?.publicKey !== publicKey || !current()) return
+      if (!current() || (await identity.snapshot()).currentUser?.publicKey !== publicKey || !current()) return
       const result = await sendDeso({SenderPublicKeyBase58Check:publicKey,RecipientPublicKeyOrUsername:key,AmountNanos:nanos})
       if (!current()) return
       const tx = result.submittedTransactionResponse?.TxnHashHex
-      setStatus(tx ? t("Verzonden; opname nog niet gecontroleerd","Submitted; inclusion not checked") : t("Verzending niet bevestigd","Submission not confirmed"))
+      if (!tx) throw Error(t("Geen transactiehash","No transaction hash"))
+      await waitForTransactionFound(tx)
+      if (!current()) return
+      setStatus(t("Transactie gevonden op DeSo","Transaction found on DeSo"))
       if (tx) { setPanel(null); setAmount(""); setRecipient(""); void readDeSoWallet(publicKey).then(data => { if(current()) { setWallet(data); setLastUpdated(Date.now()) } }).catch(()=>{}) }
     } catch (e) { if(current()) setStatus(t("Transactie niet bevestigd: ","Transaction not confirmed: ")+String(e instanceof Error ? e.message : e)) }
     finally { lock.current=false; if(alive.current) setBusy(false) }
