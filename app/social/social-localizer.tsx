@@ -359,7 +359,7 @@ function translated(source: string, copy: Copy) {
 
 function translateRoot(root: HTMLElement, language: ViaLanguage | "Hindi") {
   const i=VIA_LANGUAGES.indexOf(language)
-  const copy = {...COPY[language],exact:{...COPY[language].exact,"Filter posts":messages.filter[i],"Loading DeSo posts...":messages.loading[i]}}
+  const copy = {...COPY[language],exact:{...COPY[language].exact,"Open original post":messages.original[i],"Filter posts":messages.filter[i],"Loading DeSo posts...":messages.loading[i]}}
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
   let node = walker.nextNode()
   while (node) {
